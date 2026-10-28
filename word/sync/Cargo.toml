@@ -1,0 +1,13 @@
+[package]
+name = "folio-word-sync"
+description = "Live co-editing on WordCraft: commands with the selection they ran on, replayed on every copy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+wordcraft-engine = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = "0.23"

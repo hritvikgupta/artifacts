@@ -1,0 +1,261 @@
+/** Creating and removing items — the one place both the web app and agents go through. */
+import fs from 'node:fs'
+import path from 'node:path'
+import { HTTPException } from 'hono/http-exception'
+import { nanoid } from 'nanoid'
+import type { Actor } from './auth.ts'
+import { hocuspocus } from './collab.ts'
+import { codeChannel, createCodeState } from './code/files.ts'
+import type { Files } from './code/versions.ts'
+import { DATA_DIR, db, FILES_DIR, now } from './db.ts'
+import { docName } from './docs/docs.ts'
+import { type Cell, sheets } from './sheets/engine.ts'
+import { createDesign, starterBoard } from './design/design.ts'
+import { addCriteria, addOptions } from './compare/compare.ts'
+import { cleanTiles } from './dashboards/dashboard.ts'
+import { addEdges, addGroups, addNodes, checkDiagram, type DiagramData, DIRECTIONS } from './diagrams/diagram.ts'
+import { cleanQuestions, type FormData } from './forms/form.ts'
+import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
+import { cleanPlaces } from './maps/maps.ts'
+import { decks } from './slides/engine.ts'
+import { words } from './words/engine.ts'
+import { createItem, deleteItem, getItem, type Item } from './spaces.ts'
+
+export const MAX_PDF_BYTES = 50 * 1024 * 1024
+
+export async function createSheetItem(spaceId: string, actor: Actor, title: string, tabs?: Array<{ name: string; rows?: Cell[][] }>) {
+  const item = createItem(spaceId, 'sheet', title, actor)
+  try {
+    sheets.create(item.id, item.title, tabs)
+  } catch (err) {
+    deleteItem(item.id)
+    sheets.drop(item.id)
+    throw new HTTPException(400, { message: `Could not build the spreadsheet: ${(err as Error).message}` })
+  }
+  return item
+}
+
+/** A workbook from a file someone brought: the format follows `fileName`'s extension. */
+export function createSheetFromFile(spaceId: string, actor: Actor, title: string, bytes: Uint8Array, fileName: string) {
+  const item = createItem(spaceId, 'sheet', title, actor)
+  try {
+    sheets.createFromFile(item.id, item.title, bytes, fileName)
+  } catch (err) {
+    deleteItem(item.id)
+    sheets.drop(item.id)
+    throw new HTTPException(400, { message: `Could not open ${fileName}: ${(err as Error).message}` })
+  }
+  return item
+}
+
+/**
+ * A document (WordCraft): blank, written in Markdown, or read from a file — a .docx, .odt, .rtf,
+ * .html, .txt, or a Word 97-2003 .doc.
+ */
+export function createDocItem(spaceId: string, actor: Actor, title: string, source: { markdown?: string; file?: { bytes: Uint8Array; name: string } } = {}) {
+  const item = createItem(spaceId, 'doc', title, actor)
+  const file = source.file ?? (source.markdown?.trim() ? { bytes: Buffer.from(source.markdown), name: 'document.md' } : undefined)
+  try {
+    words.create(item.id, file)
+  } catch (err) {
+    deleteItem(item.id)
+    words.drop(item.id)
+    throw new HTTPException(400, { message: `Could not make the document: ${(err as Error).message}` })
+  }
+  return item
+}
+
+/**
+ * A slide deck (DeckCraft): a title slide, or the slides of a file — a .pptx, DeckCraft's own file,
+ * or an outline (.md: each heading starts a slide, list items are its bullets; .txt: unindented
+ * lines start slides, tab-indented lines are bullets).
+ */
+export function createSlidesItem(spaceId: string, actor: Actor, title: string, file?: { bytes: Uint8Array; name: string }) {
+  const item = createItem(spaceId, 'slides', title, actor)
+  try {
+    decks.create(item.id, item.title, file)
+  } catch (err) {
+    deleteItem(item.id)
+    decks.drop(item.id)
+    throw new HTTPException(400, { message: `Could not build the deck: ${(err as Error).message}` })
+  }
+  return item
+}
+
+/** A design: its system, components and artboards (one starter screen when none are given). */
+export async function createDesignItem(spaceId: string, actor: Actor, title: string, input?: Parameters<typeof createDesign>[2]) {
+  const item = createItem(spaceId, 'design', title, actor)
+  try {
+    await createDesign(item, actor, input?.boards.length ? input : { boards: [{ name: 'Main', html: starterBoard(item.title), width: 1440, height: 900, kind: 'page' }] })
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+  return item
+}
+
+/** A map of places; with none yet, an empty one an agent fills. */
+export function createMapItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; places?: Array<Record<string, unknown>> } = {}) {
+  const places = cleanPlaces(input.places ?? [])
+  return createItem(spaceId, 'map', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), places })
+}
+
+/** A comparison: criteria, then options with their values on them; with none yet, an empty one an agent fills. */
+export function createCompareItem(
+  spaceId: string, actor: Actor, title: string,
+  input: { subtitle?: string; verdict?: string; criteria?: Array<Record<string, unknown>>; options?: Array<Record<string, unknown>> } = {},
+) {
+  // Keys left out are made from the labels, unique ("price", "price_2"); at most one pick.
+  const { criteria, options } = addOptions(addCriteria({ criteria: [], options: [] }, input.criteria ?? []), input.options ?? [])
+  return createItem(spaceId, 'compare', title, actor, {
+    ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}),
+    ...(input.verdict?.trim() ? { verdict: input.verdict.trim().slice(0, 1000) } : {}),
+    criteria,
+    options,
+  })
+}
+
+/** A dashboard or report: tiles reading ranges of the space's sheets, and text; with none yet, an empty one an agent fills. */
+export function createDashboardItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; tiles?: Array<Record<string, unknown>> } = {}) {
+  const tiles = cleanTiles(input.tiles ?? [], spaceId)
+  return createItem(spaceId, 'dashboard', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), tiles })
+}
+
+/** A form or survey; with no questions yet, an empty one an agent fills. */
+export function createFormItem(spaceId: string, actor: Actor, title: string, input: Partial<Omit<FormData, 'questions' | 'sheet' | 'sheet_rows'>> & { questions?: Array<Record<string, unknown>> } = {}) {
+  const questions = cleanQuestions(input.questions ?? [])
+  const s = (v: string | undefined, max: number) => (v?.trim() ? v.trim().slice(0, max) : undefined)
+  const data = { description: s(input.description, 1000), submit_label: s(input.submit_label, 40), thank_you: s(input.thank_you, 1000), anonymous: input.anonymous || undefined, questions }
+  return createItem(spaceId, 'form', title, actor, Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)))
+}
+
+/** A diagram of nodes and edges (and groups around nodes); with none yet, an empty one an agent fills. */
+export function createDiagramItem(
+  spaceId: string, actor: Actor, title: string,
+  input: { subtitle?: string; direction?: string; nodes?: Array<Record<string, unknown>>; edges?: Array<Record<string, unknown>>; groups?: Array<Record<string, unknown>> } = {},
+) {
+  const direction = (DIRECTIONS as readonly string[]).includes(input.direction ?? '') ? (input.direction as DiagramData['direction']) : 'TB'
+  const d: DiagramData = {
+    subtitle: input.subtitle?.trim().slice(0, 300) || undefined,
+    direction,
+    nodes: [],
+    edges: [],
+    groups: [],
+  }
+  // Ids left out are made from the labels, unique ("step", "step-2").
+  const built = addEdges(addNodes(addGroups(d, input.groups ?? []), input.nodes ?? []), input.edges ?? [])
+  Object.assign(d, built)
+  checkDiagram(d)
+  return createItem(spaceId, 'diagram', title, actor, Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== undefined && !(k === 'groups' && !d.groups.length))))
+}
+
+/** A timeline or roadmap: phases, tasks and milestones on dates, and what waits on what; with none yet, an empty one an agent fills. */
+export function createTimelineItem(
+  spaceId: string, actor: Actor, title: string,
+  input: { subtitle?: string; entries?: Array<Record<string, unknown>>; dependencies?: Array<{ from: string; to: string }> } = {},
+) {
+  const d = { subtitle: input.subtitle?.trim().slice(0, 300) || undefined, entries: spans(addEntries({ entries: [], dependencies: [] }, input.entries ?? []).entries), dependencies: (input.dependencies ?? []).map((x) => ({ from: x.from, to: x.to })) }
+  checkTimeline(d)
+  return createItem(spaceId, 'timeline', title, actor, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)))
+}
+
+export function filePath(fileId: string) {
+  return path.join(FILES_DIR, `${fileId}.pdf`)
+}
+
+/** A code item: its files (a README for one made empty), as version 1. */
+export function createCodeItem(spaceId: string, actor: Actor, title: string, files?: Files, message = 'Created') {
+  const item = createItem(spaceId, 'code', title, actor)
+  try {
+    createCodeState(item.id, files && Object.keys(files).length ? files : { 'README.md': `# ${item.title}\n` }, actor, message)
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+  return item
+}
+
+/** A starter for a page someone adds themselves: it already does something when clicked. */
+const STARTER_PAGE = (title: string) => `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title.replace(/[<&]/g, '')}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>${title.replace(/[<&]/g, '')}</h1>
+    <p>Clicked <strong id="count">0</strong> times.</p>
+    <button id="add" type="button">Click me</button>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
+`
+const STARTER_CSS = `body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #18181b; }
+main { max-width: 40rem; margin: 4rem auto; padding: 0 1.5rem; }
+button { font: inherit; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #d4d4d8; background: #fff; cursor: pointer; }
+`
+const STARTER_JS = `let count = 0
+document.getElementById('add').addEventListener('click', () => {
+  count += 1
+  document.getElementById('count').textContent = String(count)
+})
+`
+
+/** A working page: index.html (where it starts) and any CSS, JavaScript or SVG files beside it. */
+export function createPageItem(spaceId: string, actor: Actor, title: string, files?: Files, message = 'Created') {
+  if (files && !Object.hasOwn(files, 'index.html')) throw new HTTPException(400, { message: 'A page needs an index.html: the page starts there.' })
+  const item = createItem(spaceId, 'page', title, actor)
+  try {
+    createCodeState(item.id, files ?? { 'index.html': STARTER_PAGE(item.title), 'style.css': STARTER_CSS, 'app.js': STARTER_JS }, actor, message)
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+  return item
+}
+
+export function createPdfItem(spaceId: string, actor: Actor, title: string, bytes: Buffer, fileName: string) {
+  if (bytes.length > MAX_PDF_BYTES) throw new HTTPException(413, { message: 'PDFs up to 50 MB.' })
+  if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new HTTPException(400, { message: 'That file is not a PDF.' })
+  const fileId = `f_${nanoid(12)}`
+  fs.writeFileSync(filePath(fileId), bytes)
+  db.prepare('INSERT INTO files (id, space_id, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    fileId, spaceId, fileName, 'application/pdf', bytes.length, now(),
+  )
+  return createItem(spaceId, 'pdf', title || fileName.replace(/\.pdf$/i, ''), actor, { fileId, fileName, size: bytes.length })
+}
+
+export async function removeItem(item: Item) {
+  if (item.type === 'sheet') sheets.drop(item.id)
+  if (item.type === 'doc') {
+    words.drop(item.id)
+    hocuspocus.closeConnections(docName(item.id))
+    hocuspocus.closeConnections(`word.${item.id}`)
+  }
+  if (item.type === 'sheet') hocuspocus.closeConnections(`sheet.${item.id}`)
+  if (item.type === 'code' || item.type === 'page') hocuspocus.closeConnections(codeChannel(item.id))
+  if (item.type === 'slides') {
+    decks.drop(item.id)
+    hocuspocus.closeConnections(`deck.${item.id}`)
+    fs.rmSync(path.join(DATA_DIR, 'decks', item.id), { recursive: true, force: true })
+  }
+  if (item.type === 'pdf' && typeof item.data.fileId === 'string') {
+    fs.rmSync(filePath(item.data.fileId), { force: true })
+    db.prepare('DELETE FROM files WHERE id = ?').run(item.data.fileId)
+  }
+  deleteItem(item.id)
+}
+
+export function itemUrl(base: string, item: Item) {
+  return `${base}/s/${item.space_id}/${item.id}`
+}
+
+export function requireExistingItem(itemId: string) {
+  const item = getItem(itemId)
+  if (!item) throw new HTTPException(404, { message: `No item ${itemId}.` })
+  return item
+}

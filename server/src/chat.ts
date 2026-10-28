@@ -1,0 +1,113 @@
+/**
+ * The chats: each document in a space has its own, beside it, like a group chat about that document;
+ * the space has one too, for what is not about any one document (item_id null). People @mention an
+ * agent to hand it work (agents.ts delivers it); the agent answers in the same chat.
+ */
+import { HTTPException } from 'hono/http-exception'
+import { nanoid } from 'nanoid'
+import { deliverMention, setRecentLoader, visibleAgents } from './agents.ts'
+import type { Actor } from './auth.ts'
+import { db, now } from './db.ts'
+import { emitSpace } from './events.ts'
+import { getItem, roleIn, roleOf } from './spaces.ts'
+
+export type Mention = { kind: 'user' | 'agent'; id: string; name: string }
+
+export type ChatMessage = {
+  id: string
+  space_id: string
+  author: { id: string; name: string; color: string; agent: string | null; agent_id: string | null; agent_kind: string | null }
+  body: string
+  mentions: Mention[]
+  item_id: string | null
+  reply_to: string | null
+  created_at: number
+}
+
+type Row = {
+  id: string; space_id: string; user_id: string; agent_id: string | null; agent: string | null; body: string; mentions: string
+  item_id: string | null; reply_to: string | null; created_at: number; user_name: string; user_color: string; agent_kind: string | null
+}
+
+const SELECT = `SELECT m.*, u.name AS user_name, u.color AS user_color, k.kind AS agent_kind
+  FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN api_keys k ON k.id = m.agent_id`
+
+const toMessage = (r: Row): ChatMessage & { user_id: string } => ({
+  id: r.id,
+  space_id: r.space_id,
+  user_id: r.user_id,
+  author: { id: r.user_id, name: r.user_name, color: r.user_color, agent: r.agent, agent_id: r.agent_id, agent_kind: r.agent_kind },
+  body: r.body,
+  mentions: JSON.parse(r.mentions),
+  item_id: r.item_id,
+  reply_to: r.reply_to,
+  created_at: r.created_at,
+})
+
+/** One chat's messages oldest first (a document's, or the space's own when `itemId` is null): the latest `limit`, or the `limit` before `before`. */
+export function listMessages(spaceId: string, itemId: string | null, opts: { before?: number; limit?: number } = {}) {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200)
+  const rows = db
+    .prepare(`${SELECT} WHERE m.space_id = ? AND m.item_id IS ? AND m.created_at < ? ORDER BY m.created_at DESC LIMIT ?`)
+    .all(spaceId, itemId, opts.before ?? Number.MAX_SAFE_INTEGER, limit) as Row[]
+  return rows.reverse().map(toMessage)
+}
+
+/** Everything said in one chat after `after` and up to `until`, oldest first. */
+export function chatSince(spaceId: string, itemId: string | null, after: number, until: number) {
+  const rows = db.prepare(`${SELECT} WHERE m.space_id = ? AND m.item_id IS ? AND m.created_at > ? AND m.created_at <= ? ORDER BY m.created_at`).all(spaceId, itemId, after, until) as Row[]
+  return rows.map(toMessage)
+}
+
+export function getMessage(id: string) {
+  const row = db.prepare(`${SELECT} WHERE m.id = ?`).get(id) as Row | undefined
+  return row ? toMessage(row) : null
+}
+
+// An agent handed a mention gets the conversation before it in the same chat, for context.
+setRecentLoader((spaceId, itemId, before) => listMessages(spaceId, itemId, { before, limit: 15 }).map((m) => ({ ...m, author: { name: m.author.name, agent: m.author.agent } })))
+
+/**
+ * Posts a message. A person's @mentions of agents in the space go to those agents' inboxes; an
+ * agent's own mentions are only text (agents don't set each other off). An agent working on a
+ * mention answers it unless it says otherwise.
+ */
+export function postMessage(actor: Actor, spaceId: string, input: { body: string; mentions?: Array<{ kind: 'user' | 'agent'; id: string }>; item_id?: string; reply_to?: string }) {
+  const body = input.body.trim()
+  if (!body) throw new HTTPException(400, { message: 'A message needs some text.' })
+  if (body.length > 8000) throw new HTTPException(400, { message: 'A message is at most 8,000 characters.' })
+  const replyTo = input.reply_to ?? actor.task?.messageId ?? null
+  const answering = replyTo ? (db.prepare('SELECT item_id FROM messages WHERE id = ? AND space_id = ?').get(replyTo, spaceId) as { item_id: string | null } | undefined) : null
+  if (replyTo && !answering) throw new HTTPException(400, { message: `No message ${replyTo} in this space.` })
+  // A reply goes in the chat of the message it answers.
+  const itemId = input.item_id ?? answering?.item_id ?? null
+  if (itemId && getItem(itemId)?.space_id !== spaceId) throw new HTTPException(400, { message: `No item ${itemId} in this space.` })
+
+  // A person @mentions only the agents they are shown: the space's owner any, others their own (if they can edit).
+  const agents = visibleAgents(spaceId, actor, roleOf(spaceId, actor))
+  const mentions: Mention[] = []
+  for (const m of input.mentions ?? []) {
+    if (mentions.some((x) => x.kind === m.kind && x.id === m.id)) continue
+    if (m.kind === 'agent') {
+      const a = agents.find((x) => x.id === m.id)
+      if (!a) throw new HTTPException(403, { message: 'You can @mention your own agents in this space (with edit access), and the space’s owner any of its agents.' })
+      mentions.push({ kind: 'agent', id: a.id, name: a.name })
+    } else {
+      const u = db.prepare('SELECT id, name FROM users WHERE id = ?').get(m.id) as { id: string; name: string } | undefined
+      if (!u || !roleIn(spaceId, u.id)) throw new HTTPException(400, { message: 'That person is not in this space.' })
+      mentions.push({ kind: 'user', id: u.id, name: u.name })
+    }
+  }
+
+  const id = `m_${nanoid(12)}`
+  db.prepare(
+    `INSERT INTO messages (id, space_id, user_id, agent_id, agent, body, mentions, item_id, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, spaceId, actor.user.id, actor.agentId ?? null, actor.agent, body, JSON.stringify(mentions), itemId, replyTo, now())
+  const message = getMessage(id)!
+  emitSpace(spaceId, { type: 'chat', message })
+  if (!actor.agentId) {
+    const asked = mentions.filter((m) => m.kind === 'agent').map((m) => m.id)
+    if (asked.length) deliverMention(asked, message)
+  }
+  return message
+}

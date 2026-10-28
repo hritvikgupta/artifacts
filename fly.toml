@@ -1,0 +1,36 @@
+# Artifacts on Fly: one machine, always on. The database is SQLite on the volume, the built-in
+# agent's queue and the collaboration socket live in the process, so a second machine or a stopped
+# one would split or drop them.
+
+app = "tryartifacts"
+primary_region = "ewr"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # The address links point at (spaces, items, published pages); renders load pages from it too.
+  PUBLIC_URL = "https://tryartifacts.com"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[mounts]]
+  source = "artifacts_data"
+  destination = "/app/server/data"
+
+[[vm]]
+  memory = "2gb"
+  cpu_kind = "shared"
+  cpus = 2

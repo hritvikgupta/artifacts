@@ -1,0 +1,436 @@
+export type Role = 'view' | 'comment' | 'edit' | 'owner'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page'
+
+export type User = { id: string; email: string; name: string; color: string }
+export type Member = User & { role: Role; joined_at: number }
+export type Space = {
+  id: string
+  title: string
+  description: string
+  owner_id: string
+  owner_name: string
+  created_by_agent: string | null
+  share_token?: string
+  share_role: Role
+  /** The brand its public pages and shared links show. */
+  brand_id: string | null
+  created_at: number
+  updated_at: number
+}
+export type SpaceSummary = Space & { role: Role | null; guest?: number; item_count: number; member_count: number }
+export type Item = {
+  id: string
+  space_id: string
+  type: ItemType
+  title: string
+  position: number
+  /** A PDF's file; a map's subtitle and places; a comparison's criteria and options. */
+  data: {
+    fileId?: string
+    fileName?: string
+    size?: number
+    subtitle?: string
+    places?: Place[]
+    verdict?: string
+    criteria?: Criterion[]
+    options?: CompareOption[]
+    tiles?: DashboardTile[]
+    direction?: DiagramData['direction']
+    nodes?: DiagramNode[]
+    edges?: DiagramEdge[]
+    groups?: DiagramGroup[]
+    entries?: TimelineEntry[]
+    dependencies?: TimelineDependency[]
+  }
+  created_by: string
+  created_by_agent: string | null
+  created_at: number
+  updated_at: number
+  /** This person's role on the item: the space's, or more when the item was shared with them on its own. */
+  role?: Role | null
+  /** On the web at its public address (Publish). */
+  published?: boolean
+}
+/** `artifact` is Folio's built-in agent, in every space. */
+export type AgentKind = 'claude_code' | 'codex' | 'other' | 'artifact'
+export type AgentStatus = 'working' | 'online' | 'active' | 'offline'
+/** An agent in a space: its own role there, whose agent it is, and where it is now. */
+export type SpaceAgent = {
+  id: string
+  name: string
+  kind: AgentKind
+  role: Role
+  owner: { id: string; name: string; color: string }
+  joined_at: number
+  status: AgentStatus
+}
+/**
+ * A space as one person sees it. `guest`: they are not in the space and were given only `items`
+ * (each with their role on it); then `role` is null and there are no members or agents to see.
+ */
+export type SpaceDetail = { space: Space; role: Role | null; guest?: boolean; items: Item[]; members: Member[]; agents: SpaceAgent[] }
+/** One item's own invite link, the access it gives, and the people who have only that item. */
+export type ItemShare = { token: string; role: Role; members: Member[] }
+
+export type ChatMention = { kind: 'user' | 'agent'; id: string; name: string }
+export type ChatMessage = {
+  id: string
+  space_id: string
+  author: { id: string; name: string; color: string; agent: string | null; agent_id: string | null; agent_kind: AgentKind | null }
+  body: string
+  mentions: ChatMention[]
+  item_id: string | null
+  reply_to: string | null
+  created_at: number
+}
+/** A tool the built-in agent called on a request, and whether it worked (null while it runs). */
+export type AgentStep = { tool: string; ok: boolean | null }
+export type InboxEntry = { message_id: string; agent_id: string; status: 'waiting' | 'working' | 'done' | 'failed'; note: string | null; updated_at: number; steps: AgentStep[] }
+export type ChatPage = { messages: ChatMessage[]; inbox: InboxEntry[] }
+/** Each document has its own chat; the space's own chat (no document) is ''. */
+export const chatKey = (spaceId: string, itemId: string | null) => ['chat', spaceId, itemId ?? ''] as const
+
+/** A place on a map, each field as the agent's search result gave it; no lat and lng, no pin. */
+export type Place = {
+  id: string
+  title: string
+  area?: string
+  price?: string
+  price_note?: string
+  rating?: number
+  reviews?: number
+  meta?: string
+  description?: string
+  image?: string
+  url?: string
+  link_label?: string
+  lat?: number
+  lng?: number
+  pick?: boolean
+  why?: string
+}
+
+export type CriterionType = 'text' | 'number' | 'money' | 'percent' | 'rating' | 'yes_no'
+/** A row of a comparison: what every option is compared on; `key` is its id in an option's values. */
+export type Criterion = {
+  key: string
+  label: string
+  type: CriterionType
+  group?: string
+  unit?: string
+  currency?: string
+  max?: number
+  better?: 'higher' | 'lower'
+  highlight?: boolean
+  note?: string
+}
+/** One option's value on one criterion; null is "not found". */
+export type CompareCell = { value: string | number | boolean | null; note?: string; source?: string; image?: string }
+/** An option in a comparison, each value as the agent's sources gave it. */
+export type CompareOption = {
+  id: string
+  title: string
+  subtitle?: string
+  badge?: string
+  best_for?: string
+  image?: string
+  url?: string
+  link_label?: string
+  summary?: string
+  pros?: string[]
+  cons?: string[]
+  pick?: boolean
+  why?: string
+  values: Record<string, CompareCell>
+}
+
+export type TileKind = 'number' | 'line' | 'bar' | 'area' | 'pie' | 'table' | 'text'
+/** A tile on a dashboard's 12-column grid; its numbers come from `range` on the spreadsheet `sheet`. */
+export type DashboardTile = {
+  id: string
+  kind: TileKind
+  title: string
+  note?: string
+  sheet?: string
+  range?: string
+  compare_range?: string
+  compare_label?: string
+  better?: 'higher' | 'lower'
+  trend_range?: string
+  series_in?: 'columns' | 'rows'
+  stacked?: boolean
+  horizontal?: boolean
+  text?: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+export type ChartSeries = { name: string; values: Array<number | null>; text: string[] }
+/** What a tile shows, read from its sheet just now. */
+export type TileData =
+  | { kind: 'number'; value: number | null; text: string; compare?: { value: number | null; text: string }; trend?: Array<number | null> }
+  | { kind: 'chart'; categories: string[]; series: ChartSeries[] }
+  | { kind: 'table'; header: string[]; rows: string[][]; numeric: boolean[] }
+  | { kind: 'text' }
+export type ResolvedTile = DashboardTile & { data?: TileData; error?: string; problems?: string[] }
+
+export type QuestionType = 'short_text' | 'long_text' | 'number' | 'email' | 'date' | 'single_choice' | 'multi_choice' | 'dropdown' | 'rating' | 'nps' | 'yes_no' | 'ranking' | 'matrix'
+export type FormAnswer = string | number | boolean | string[] | Record<string, string> | null
+/** A form as the browser draws it: SurveyJS JSON, the reader's own answers, how many people answered. */
+export type FormInfo = {
+  survey: Record<string, unknown>
+  mine: { data: Record<string, FormAnswer>; updated_at: number } | null
+  /** How many answered (not given on public pages). */
+  responses?: number
+  closed: boolean
+  anonymous: boolean
+  sheet: string | null
+  can_see_responses: boolean
+  /** On a public page: false when it is opened through a shared link (sign in to answer). */
+  can_answer?: boolean
+}
+/** Per question, what people answered (the server's summary). */
+export type QuestionSummary = {
+  name: string
+  title: string
+  type: QuestionType
+  answered: number
+  counts?: Record<string, number>
+  other?: string[]
+  average?: number | null
+  min?: number | null
+  max?: number | null
+  nps?: number
+  average_place?: Record<string, number | null>
+  rows?: Record<string, Record<string, number>>
+  texts?: string[]
+}
+export type FormResponses = {
+  questions: Array<{ name: string; title: string; type: QuestionType }>
+  summary: QuestionSummary[]
+  responses: Array<{ id: string; who: string | null; at: number; data: Record<string, FormAnswer> }>
+}
+
+/** A node in a diagram; x and y only where people placed it (otherwise the layout places it). */
+export type DiagramNode = {
+  id: string
+  label: string
+  shape: 'box' | 'rounded' | 'pill' | 'diamond' | 'circle' | 'cylinder' | 'note'
+  description?: string
+  color?: 'blue' | 'green' | 'amber' | 'red' | 'violet' | 'gray'
+  group?: string
+  x?: number
+  y?: number
+}
+export type DiagramEdge = { id: string; from: string; to: string; label?: string; style?: 'solid' | 'dashed'; arrow?: 'end' | 'both' | 'none' }
+export type DiagramGroup = { id: string; label: string }
+export type DiagramData = { subtitle?: string; direction: 'TB' | 'LR' | 'BT' | 'RL'; nodes: DiagramNode[]; edges: DiagramEdge[]; groups: DiagramGroup[] }
+
+/** An entry on a timeline: a phase (spans its entries), a task (start to end, both days included) or a milestone (one day). */
+export type TimelineEntry = {
+  id: string
+  title: string
+  kind: 'phase' | 'task' | 'milestone'
+  start: string
+  end?: string
+  phase?: string
+  progress?: number
+  status?: 'planned' | 'active' | 'done' | 'at_risk' | 'blocked'
+  owner?: string
+  note?: string
+  url?: string
+}
+/** `to` starts after `from` finishes. */
+export type TimelineDependency = { from: string; to: string }
+
+export type PdfRect = { x: number; y: number; w: number; h: number }
+export type Anchor =
+  | { kind: 'text'; quote: string }
+  /** A picture, chart, diagram, shape or text box in a document: what it is (`key`) and which of the same (`n`, from 1). */
+  | { kind: 'figure'; key: string; n: number; label: string }
+  | { kind: 'pdf'; page: number; quote: string; rects: PdfRect[] }
+  /** A cell ("B4") or a range ("B4:D9") on a sheet's tab. */
+  | { kind: 'cell'; tab: string; sheetId: string; cell: string }
+  /** A chart, picture, shape or slicer on a sheet's tab. */
+  | { kind: 'object'; tab: string; object: 'chart' | 'picture' | 'shape' | 'slicer'; id: number; label: string }
+  | { kind: 'slide'; slide: number; slideId?: number; shape?: number; label?: string; quote?: string; from?: [number, number]; to?: [number, number]; cells?: { from: [number, number]; to: [number, number] } }
+  | { kind: 'element'; board: string; path: string; label: string }
+  /** A place on a map, by its id; `label` is its title. */
+  | { kind: 'place'; id: string; label: string }
+  /** An option in a comparison, or its value on one criterion (by key); `label` names it. */
+  | { kind: 'option'; id: string; criterion?: string; label: string }
+  /** A tile on a dashboard, by its id; `label` is its title. */
+  | { kind: 'tile'; id: string; label: string }
+  /** A question on a form, by its name; `label` is its title. */
+  | { kind: 'question'; name: string; label: string }
+  /** A node in a diagram, by its id; `label` is its label. */
+  | { kind: 'node'; id: string; label: string }
+  /** An entry on a timeline, by its id; `label` is its title. */
+  | { kind: 'entry'; id: string; label: string }
+  /** Lines `from`–`to` (from 1) of a file in a code item or a page; `quote` is what they said then. */
+  | { kind: 'lines'; path: string; from: number; to: number; quote: string }
+export type Author = { id: string; name: string; color: string; agent: string | null }
+export type Thread = {
+  id: string
+  item_id: string
+  item_title: string
+  item_type: ItemType
+  anchor: Anchor
+  resolved: boolean
+  comments: Array<{ id: string; author: Author; body: string; created_at: number }>
+}
+export type BrandLink = { label: string; url: string }
+/** The page's own colours, each #rrggbb or '' for Folio's. */
+export type PaletteSet = { page: string; surface: string; text: string; muted: string; border: string }
+export type Palette = { light: PaletteSet; dark: PaletteSet }
+export type BrandHeader = { style: 'plain' | 'brand' | 'dark'; logo_size: 'sm' | 'md' | 'lg'; show_title: boolean; nav: BrandLink[]; cta: BrandLink | null }
+export type BrandCover = { show: boolean; style: 'color' | 'image' }
+export const SOCIAL_NETWORKS = ['linkedin', 'x', 'instagram', 'facebook', 'youtube', 'github', 'tiktok', 'threads', 'bluesky', 'dribbble', 'behance', 'medium'] as const
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number]
+export type BrandSocial = { network: SocialNetwork; url: string }
+/** A brand as public pages wear it: pictures as addresses, the fonts' stylesheet. */
+export type BrandView = {
+  id: string
+  name: string
+  website: string
+  tagline: string
+  logo: string | null
+  logo_dark: string | null
+  icon: string | null
+  color: string
+  accent: string
+  theme: 'light' | 'dark' | 'auto'
+  palette: Palette
+  heading_font: string
+  body_font: string
+  font_href: string | null
+  header: BrandHeader
+  cover: BrandCover
+  cover_image: string | null
+  footer: string
+  links: BrandLink[]
+  email: string
+  social: BrandSocial[]
+  share_image: string | null
+  updated_at: number
+}
+/** One of a person's brands (Settings › Brands). */
+export type Brand = Omit<BrandView, BrandImageKind | 'font_href'> & {
+  owner_id: string
+  logo: string | null
+  logo_dark: string | null
+  icon: string | null
+  cover_image: string | null
+  share_image: string | null
+  is_default: boolean
+  created_at: number
+  updated_at: number
+  view: BrandView
+}
+export const BRAND_IMAGES = ['logo', 'logo_dark', 'icon', 'cover_image', 'share_image'] as const
+export type BrandImageKind = (typeof BRAND_IMAGES)[number]
+/** An item's publishing: its public address, its options, its space's brand and the owner's brands. */
+export type PublishInfo = {
+  published: boolean
+  slug: string | null
+  path: string | null
+  published_at: number | null
+  download: boolean
+  copy: boolean
+  /** Edited since it was published: the public page still shows the published version. */
+  changed: boolean
+  /** A design: everything on its canvas, and which of it is chosen to publish. */
+  frames: DesignFrame[] | null
+  brand_id: string | null
+  brands: Array<{ id: string; name: string; view: BrandView }>
+}
+/** A board on a design's canvas at one width: the board itself (frame 0) or one of its extra views. */
+export type DesignFrame = {
+  key: string
+  path: string
+  frame: number
+  title: string
+  width: number
+  height: number
+  kind: 'page' | 'screen' | 'component'
+  component: boolean
+  chosen?: boolean
+}
+/** What a public page shows first: the item, its brand, and what the page offers. */
+export type PublicMeta = {
+  via: 'publish' | 'link'
+  link_role: Role | null
+  item: Pick<Item, 'id' | 'type' | 'title' | 'updated_at' | 'created_by_agent' | 'data'>
+  space: { id: string; title: string }
+  owner_name: string
+  brand: BrandView | null
+  download: boolean
+  copy: boolean
+  viewer: { signed_in: boolean; name: string | null; open: string | null }
+}
+export type GoogleFont = { family: string; category: string; weights: string; italics: boolean }
+
+export type ApiKey = {
+  id: string
+  name: string
+  kind: AgentKind
+  prefix: string
+  created_at: number
+  last_used_at: number | null
+  space_count: number
+  /** The spaces it was added to, which are all it sees, and its role in each. */
+  spaces: Array<{ space_id: string; role: Role }>
+  /** Its Folio helper is connected: ready for @mentions. */
+  online: boolean
+}
+export const AGENT_KIND_LABEL: Record<AgentKind, string> = { claude_code: 'Claude Code', codex: 'Codex', other: 'Other agent', artifact: 'Built-in agent' }
+export const AGENT_STATUS_LABEL: Record<AgentStatus, string> = {
+  working: 'working on a request',
+  online: 'online, ready for @mentions',
+  active: 'working in this space',
+  offline: 'offline',
+}
+
+export class ApiError extends Error {
+  status: number
+  /** The error response body (e.g. a design save's stale files). */
+  data: unknown
+  constructor(status: number, message: string, data?: unknown) {
+    super(message)
+    this.status = status
+    this.data = data
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isForm = body instanceof FormData
+  const res = await fetch(`/api${path}`, {
+    method,
+    credentials: 'same-origin',
+    headers: body && !isForm ? { 'content-type': 'application/json' } : undefined,
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `Request failed (${res.status})`, data)
+  return data as T
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  del: <T>(path: string) => request<T>('DELETE', path),
+}
+
+export const ROLE_LABEL: Record<Role, string> = { view: 'Can view', comment: 'Can comment', edit: 'Can edit', owner: 'Owner' }
+/** The roles a space can give a person or an agent (it has one owner). */
+export const SHARE_ROLES: Role[] = ['view', 'comment', 'edit']
+const RANK: Record<Role, number> = { view: 0, comment: 1, edit: 2, owner: 3 }
+export const atLeast = (role: Role | null | undefined, min: Role) => !!role && RANK[role] >= RANK[min]
+
+/** A version of a code item's or a page's files: who made it, when, and the files it changed. */
+export type CodeVersion = { version: number; message: string; by: string; agent: string | null; created_at: number; changed: string[] }
+/** One file two versions differ in, as it was and as it is (null: it didn't exist). */
+export type CodeChange = { path: string; before: string | null; after: string | null }

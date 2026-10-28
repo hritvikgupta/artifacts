@@ -1,0 +1,71 @@
+/**
+ * The agent interface. Any MCP client (Claude Code, Codex, Cursor, a custom agent) connects to
+ * POST /mcp with `Authorization: Bearer fk_…` (its own key) or `ft_…` (a key for one @mention) and
+ * works in the spaces it has been added to, with the role it holds there, shown everywhere under its
+ * name (e.g. "Hritvik's Claude"). Each kind of item registers its own tools from mcp/tools/.
+ */
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { type Actor, actorFromApiKey } from '../auth.ts'
+import { registerAssetTools } from './tools/assets.ts'
+import { registerChatTools } from './tools/chat.ts'
+import { registerCodeTools } from './tools/code.ts'
+import { registerCommentTools } from './tools/comments.ts'
+import { registerCompareTools } from './tools/compare.ts'
+import { registerDashboardTools } from './tools/dashboards.ts'
+import { registerFormTools } from './tools/forms.ts'
+import { registerDesignTools } from './tools/designs.ts'
+import { registerDiagramTools } from './tools/diagrams.ts'
+import { registerDocTools } from './tools/docs.ts'
+import { registerGuideTools } from './tools/guides.ts'
+import { registerMapTools } from './tools/maps.ts'
+import { registerPdfTools } from './tools/pdfs.ts'
+import { registerSheetTools } from './tools/sheets.ts'
+import { registerSlideTools } from './tools/slides.ts'
+import { registerSpaceTools } from './tools/spaces.ts'
+import { registerTimelineTools } from './tools/timelines.ts'
+import { PUBLIC_URL } from './util.ts'
+
+export const INSTRUCTIONS = `Artifacts is a shared workspace where you publish work for a team as real files, not chat text.
+A space is one link. Inside it you add items: spreadsheets (real cells, formulas, formatting), Word-style documents,
+slide decks (presented live), designs (landing pages, app screens and other visuals on a design system), maps
+(places with a pin and a card each), comparisons (options side by side on the same criteria), dashboards and reports (live numbers and charts from
+the space's sheets), forms and surveys (questions people answer), diagrams
+(flowcharts, architectures, org charts), timelines and roadmaps (phases, tasks and milestones on dates), code
+(files people read, edit together and review as diffs), working pages (HTML, CSS and JavaScript that run: calculators,
+quizzes, trackers, small tools and games) and PDFs.
+People open the link, edit the same items live, leave comments and talk in each document's chat, where they
+@mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
+
+Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, code, pages, pdfs) and follow it:
+it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
+render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
+For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
+
+/** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
+export const TOOL_GROUPS = {
+  guide: registerGuideTools, spaces: registerSpaceTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, pdfs: registerPdfTools,
+  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools,
+}
+
+/** Folio's MCP server for one caller, with all its tools. */
+export function folioMcpServer(actor: Actor) {
+  const server = new McpServer({ name: 'artifacts', version: '0.2.0' }, { instructions: INSTRUCTIONS })
+  for (const register of Object.values(TOOL_GROUPS)) register({ server, actor })
+  return server
+}
+
+export async function handleMcp(request: Request): Promise<Response> {
+  const key = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+  const found = actorFromApiKey(key)
+  if (!found) {
+    return Response.json(
+      { jsonrpc: '2.0', error: { code: -32001, message: `Missing or unknown API key. Create one at ${PUBLIC_URL}/settings and send it as "Authorization: Bearer fk_…".` }, id: null },
+      { status: 401 },
+    )
+  }
+  const server = folioMcpServer({ user: found.user, agent: found.agent, agentId: found.agentId, task: found.task })
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+  await server.connect(transport)
+  return transport.handleRequest(request)
+}

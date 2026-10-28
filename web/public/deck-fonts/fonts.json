@@ -1,0 +1,303 @@
+[
+ {
+  "family": "Inter",
+  "style": "Regular",
+  "file": "inter/Inter-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#extras/ttf/Inter-Regular.ttf"
+ },
+ {
+  "family": "Inter",
+  "style": "Italic",
+  "file": "inter/Inter-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#extras/ttf/Inter-Italic.ttf"
+ },
+ {
+  "family": "Inter",
+  "style": "SemiBold",
+  "file": "inter/Inter-SemiBold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#extras/ttf/Inter-SemiBold.ttf"
+ },
+ {
+  "family": "Inter",
+  "style": "Bold",
+  "file": "inter/Inter-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#extras/ttf/Inter-Bold.ttf"
+ },
+ {
+  "family": "Carlito",
+  "style": "Regular",
+  "file": "carlito/Carlito-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/carlito"
+ },
+ {
+  "family": "Carlito",
+  "style": "Bold",
+  "file": "carlito/Carlito-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/carlito"
+ },
+ {
+  "family": "Carlito",
+  "style": "Italic",
+  "file": "carlito/Carlito-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/carlito"
+ },
+ {
+  "family": "Carlito",
+  "style": "Bold Italic",
+  "file": "carlito/Carlito-BoldItalic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/carlito"
+ },
+ {
+  "family": "Caladea",
+  "style": "Regular",
+  "file": "caladea/Caladea-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/caladea"
+ },
+ {
+  "family": "Caladea",
+  "style": "Bold",
+  "file": "caladea/Caladea-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/caladea"
+ },
+ {
+  "family": "Caladea",
+  "style": "Italic",
+  "file": "caladea/Caladea-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/caladea"
+ },
+ {
+  "family": "Caladea",
+  "style": "Bold Italic",
+  "file": "caladea/Caladea-BoldItalic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/caladea"
+ },
+ {
+  "family": "Liberation Sans",
+  "style": "Regular",
+  "file": "liberation-sans/LiberationSans-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSans-Regular.ttf"
+ },
+ {
+  "family": "Liberation Sans",
+  "style": "Bold",
+  "file": "liberation-sans/LiberationSans-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSans-Bold.ttf"
+ },
+ {
+  "family": "Liberation Sans",
+  "style": "Italic",
+  "file": "liberation-sans/LiberationSans-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSans-Italic.ttf"
+ },
+ {
+  "family": "Liberation Sans",
+  "style": "Bold Italic",
+  "file": "liberation-sans/LiberationSans-BoldItalic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSans-BoldItalic.ttf"
+ },
+ {
+  "family": "Liberation Serif",
+  "style": "Regular",
+  "file": "liberation-serif/LiberationSerif-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSerif-Regular.ttf"
+ },
+ {
+  "family": "Liberation Serif",
+  "style": "Bold",
+  "file": "liberation-serif/LiberationSerif-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSerif-Bold.ttf"
+ },
+ {
+  "family": "Liberation Serif",
+  "style": "Italic",
+  "file": "liberation-serif/LiberationSerif-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSerif-Italic.ttf"
+ },
+ {
+  "family": "Liberation Serif",
+  "style": "Bold Italic",
+  "file": "liberation-serif/LiberationSerif-BoldItalic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationSerif-BoldItalic.ttf"
+ },
+ {
+  "family": "Liberation Mono",
+  "style": "Regular",
+  "file": "liberation-mono/LiberationMono-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationMono-Regular.ttf"
+ },
+ {
+  "family": "Liberation Mono",
+  "style": "Bold",
+  "file": "liberation-mono/LiberationMono-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationMono-Bold.ttf"
+ },
+ {
+  "family": "Liberation Mono",
+  "style": "Italic",
+  "file": "liberation-mono/LiberationMono-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationMono-Italic.ttf"
+ },
+ {
+  "family": "Liberation Mono",
+  "style": "Bold Italic",
+  "file": "liberation-mono/LiberationMono-BoldItalic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz#liberation-fonts-ttf-2.1.5/LiberationMono-BoldItalic.ttf"
+ },
+ {
+  "family": "Montserrat",
+  "style": "Variable",
+  "file": "montserrat/Montserrat.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/montserrat"
+ },
+ {
+  "family": "Montserrat",
+  "style": "Italic Variable",
+  "file": "montserrat/Montserrat-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/montserrat"
+ },
+ {
+  "family": "Lato",
+  "style": "Regular",
+  "file": "lato/Lato-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/lato"
+ },
+ {
+  "family": "Lato",
+  "style": "Bold",
+  "file": "lato/Lato-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/lato"
+ },
+ {
+  "family": "Lato",
+  "style": "Italic",
+  "file": "lato/Lato-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/lato"
+ },
+ {
+  "family": "Open Sans",
+  "style": "Variable",
+  "file": "open-sans/OpenSans.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/opensans"
+ },
+ {
+  "family": "Open Sans",
+  "style": "Italic Variable",
+  "file": "open-sans/OpenSans-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/opensans"
+ },
+ {
+  "family": "Roboto",
+  "style": "Variable",
+  "file": "roboto/Roboto.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/roboto"
+ },
+ {
+  "family": "Roboto",
+  "style": "Italic Variable",
+  "file": "roboto/Roboto-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/roboto"
+ },
+ {
+  "family": "Merriweather",
+  "style": "Regular",
+  "file": "merriweather/Merriweather-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/SorkinType/Merriweather/tree/4481226b336843648b5b2ee64f75737f262ded15/fonts/ttf"
+ },
+ {
+  "family": "Merriweather",
+  "style": "Bold",
+  "file": "merriweather/Merriweather-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/SorkinType/Merriweather/tree/4481226b336843648b5b2ee64f75737f262ded15/fonts/ttf"
+ },
+ {
+  "family": "Merriweather",
+  "style": "Italic",
+  "file": "merriweather/Merriweather-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/SorkinType/Merriweather/tree/4481226b336843648b5b2ee64f75737f262ded15/fonts/ttf"
+ },
+ {
+  "family": "Playfair Display",
+  "style": "Variable",
+  "file": "playfair-display/PlayfairDisplay.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/playfairdisplay"
+ },
+ {
+  "family": "Playfair Display",
+  "style": "Italic Variable",
+  "file": "playfair-display/PlayfairDisplay-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/playfairdisplay"
+ },
+ {
+  "family": "Poppins",
+  "style": "Regular",
+  "file": "poppins/Poppins-Regular.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/poppins"
+ },
+ {
+  "family": "Poppins",
+  "style": "Bold",
+  "file": "poppins/Poppins-Bold.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/poppins"
+ },
+ {
+  "family": "Poppins",
+  "style": "Italic",
+  "file": "poppins/Poppins-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/poppins"
+ },
+ {
+  "family": "Nunito Sans",
+  "style": "Variable",
+  "file": "nunito-sans/NunitoSans.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/nunitosans"
+ },
+ {
+  "family": "Nunito Sans",
+  "style": "Italic Variable",
+  "file": "nunito-sans/NunitoSans-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/google/fonts/tree/7085eb89a950e85db5b166b7a58d414544b4140c/ofl/nunitosans"
+ }
+]

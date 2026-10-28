@@ -1,0 +1,19 @@
+# Installed inside the image: a macOS node_modules carries darwin binaries (better-sqlite3).
+**/node_modules
+/web/dist
+
+# The engines' Rust sources and builds (their WebAssembly is in server/vendor and web/src/vendor).
+/word
+/deck
+/grid
+
+# Not part of the app.
+/artifact-agent
+/design-agent
+
+# Data and keys stay out of the image: data lives on the Fly volume, keys are Fly secrets.
+/server/data
+**/.env*
+/.git
+**/.DS_Store
+*.log

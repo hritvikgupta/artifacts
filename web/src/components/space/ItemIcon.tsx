@@ -1,0 +1,26 @@
+import { AppWindow, ClipboardList, Code2, Columns3, FileText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet } from 'lucide-react'
+import type { ItemType } from '@/lib/api'
+import { cn } from '@/lib/utils'
+
+const ICONS = {
+  sheet: { Icon: Sheet, className: 'text-emerald-600' },
+  doc: { Icon: FileText, className: 'text-blue-600' },
+  pdf: { Icon: FileType2, className: 'text-rose-600' },
+  slides: { Icon: Presentation, className: 'text-orange-600' },
+  design: { Icon: Palette, className: 'text-fuchsia-600' },
+  map: { Icon: MapPinned, className: 'text-sky-600' },
+  compare: { Icon: Columns3, className: 'text-indigo-600' },
+  dashboard: { Icon: LayoutDashboard, className: 'text-teal-600' },
+  form: { Icon: ClipboardList, className: 'text-violet-600' },
+  diagram: { Icon: Workflow, className: 'text-cyan-600' },
+  timeline: { Icon: GanttChart, className: 'text-pink-600' },
+  code: { Icon: Code2, className: 'text-slate-600' },
+  page: { Icon: AppWindow, className: 'text-amber-600' },
+} as const
+
+export const TYPE_LABEL: Record<ItemType, string> = { sheet: 'Spreadsheet', doc: 'Document', pdf: 'PDF', slides: 'Slides', design: 'Design', map: 'Map', compare: 'Comparison', dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page' }
+
+export function ItemIcon({ type, className }: { type: ItemType; className?: string }) {
+  const { Icon, className: color } = ICONS[type]
+  return <Icon className={cn('size-4 shrink-0', color, className)} />
+}

@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /mcp
+Disallow: /home
+Disallow: /settings
+Disallow: /s/
+Disallow: /render/
+
+Sitemap: https://tryartifacts.com/sitemap.xml

@@ -1,0 +1,309 @@
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import Database from 'better-sqlite3'
+
+export const DATA_DIR = path.resolve(import.meta.dirname, '../data')
+export const FILES_DIR = path.join(DATA_DIR, 'files')
+fs.mkdirSync(FILES_DIR, { recursive: true })
+
+export const db = new Database(path.join(DATA_DIR, 'folio.db'))
+db.pragma('journal_mode = WAL')
+db.pragma('foreign_keys = ON')
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  color TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS api_keys (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  prefix TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS spaces (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  owner_id TEXT NOT NULL REFERENCES users(id),
+  created_by_agent TEXT,
+  share_token TEXT NOT NULL UNIQUE,
+  share_role TEXT NOT NULL DEFAULT 'comment',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS members (
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (space_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS items (
+  id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  position REAL NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_by_agent TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS items_space ON items(space_id, position);
+-- People given one item on its own (Share › this item) without joining its space.
+CREATE TABLE IF NOT EXISTS item_members (
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (item_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS item_members_user ON item_members(user_id);
+CREATE TABLE IF NOT EXISTS sheet_books (
+  item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  book BLOB NOT NULL,
+  rev INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS deck_books (
+  item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  deck BLOB NOT NULL,
+  rev INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS doc_state (
+  item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  state BLOB NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS threads (
+  id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  anchor TEXT NOT NULL,
+  quote TEXT NOT NULL DEFAULT '',
+  resolved INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS threads_item ON threads(item_id);
+CREATE TABLE IF NOT EXISTS comments (
+  id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  agent TEXT,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_thread ON comments(thread_id, created_at);
+CREATE TABLE IF NOT EXISTS agent_members (
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  agent_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  added_by TEXT NOT NULL REFERENCES users(id),
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (space_id, agent_id)
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  agent_id TEXT REFERENCES api_keys(id) ON DELETE SET NULL,
+  agent TEXT,
+  body TEXT NOT NULL,
+  mentions TEXT NOT NULL DEFAULT '[]',
+  item_id TEXT,
+  reply_to TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_space ON messages(space_id, created_at);
+CREATE TABLE IF NOT EXISTS agent_tasks (
+  token_hash TEXT PRIMARY KEY,
+  agent_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  message_id TEXT NOT NULL,
+  requester_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_inbox (
+  message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  agent_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  note TEXT,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (message_id, agent_id)
+);
+-- An agent's conversation in one chat (a document's, or the space's own: chat = ''): the model's
+-- messages, its tool calls and their results included, carried from one @mention to the next.
+CREATE TABLE IF NOT EXISTS agent_sessions (
+  agent_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+  space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  chat TEXT NOT NULL,
+  messages TEXT NOT NULL DEFAULT '[]',
+  -- The newest chat message it has read.
+  read_until INTEGER NOT NULL DEFAULT 0,
+  -- The model's context at its last step, in tokens; compacted when it gets near the model's window.
+  tokens INTEGER NOT NULL DEFAULT 0,
+  compactions INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (agent_id, space_id, chat)
+);
+CREATE INDEX IF NOT EXISTS messages_chat ON messages(space_id, item_id, created_at);
+CREATE TABLE IF NOT EXISTS form_responses (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (item_id, user_id)
+);
+`)
+
+// An agent's kind (claude_code, codex, other), asked when its key is made.
+if (!(db.prepare('PRAGMA table_info(api_keys)').all() as Array<{ name: string }>).some((c) => c.name === 'kind')) {
+  db.exec("ALTER TABLE api_keys ADD COLUMN kind TEXT NOT NULL DEFAULT 'other'")
+}
+
+// An item can be shared on its own: its own invite link (made the first time it is shared) and the
+// access that link gives.
+{
+  const columns = (db.prepare('PRAGMA table_info(items)').all() as Array<{ name: string }>).map((c) => c.name)
+  if (!columns.includes('share_token')) db.exec('ALTER TABLE items ADD COLUMN share_token TEXT')
+  if (!columns.includes('share_role')) db.exec("ALTER TABLE items ADD COLUMN share_role TEXT NOT NULL DEFAULT 'comment'")
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS items_share_token ON items(share_token)')
+}
+
+// A company's look on its public pages: name, logo, colours, fonts, footer. A person keeps several
+// (their company, each client); each space wears one, and its public pages and shared links show it.
+db.exec(`
+CREATE TABLE IF NOT EXISTS brands (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  website TEXT NOT NULL DEFAULT '',
+  logo TEXT,
+  logo_dark TEXT,
+  icon TEXT,
+  color TEXT NOT NULL DEFAULT '#111827',
+  theme TEXT NOT NULL DEFAULT 'light',
+  heading_font TEXT NOT NULL DEFAULT '',
+  body_font TEXT NOT NULL DEFAULT '',
+  footer TEXT NOT NULL DEFAULT '',
+  links TEXT NOT NULL DEFAULT '[]',
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS brands_owner ON brands(owner_id);
+-- A brand's pictures (logo, logo for dark backgrounds, icon): public, as the pages showing them are.
+CREATE TABLE IF NOT EXISTS brand_files (
+  id TEXT PRIMARY KEY,
+  brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+-- Answers to a published form from people without an account, one per browser (its visitor cookie).
+CREATE TABLE IF NOT EXISTS form_visitor_responses (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  visitor TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (item_id, visitor)
+);
+`)
+if (!(db.prepare('PRAGMA table_info(spaces)').all() as Array<{ name: string }>).some((c) => c.name === 'brand_id')) {
+  db.exec('ALTER TABLE spaces ADD COLUMN brand_id TEXT REFERENCES brands(id) ON DELETE SET NULL')
+}
+// A brand kit: a second colour, the page's colours (a light set and a dark set), the header, a cover
+// band, a tagline, the footer's social links and contact address, and the cover and link-preview pictures.
+{
+  const columns = (db.prepare('PRAGMA table_info(brands)').all() as Array<{ name: string }>).map((c) => c.name)
+  const add = (name: string, type: string) => columns.includes(name) || db.exec(`ALTER TABLE brands ADD COLUMN ${name} ${type}`)
+  add('accent', "TEXT NOT NULL DEFAULT ''")
+  add('palette', "TEXT NOT NULL DEFAULT '{}'")
+  add('header', "TEXT NOT NULL DEFAULT '{}'")
+  add('cover', "TEXT NOT NULL DEFAULT '{}'")
+  add('tagline', "TEXT NOT NULL DEFAULT ''")
+  add('social', "TEXT NOT NULL DEFAULT '[]'")
+  add('email', "TEXT NOT NULL DEFAULT ''")
+  add('cover_image', 'TEXT')
+  add('share_image', 'TEXT')
+}
+
+// An item published to the web: its public address (/p/<slug>) and what the page offers.
+{
+  const columns = (db.prepare('PRAGMA table_info(items)').all() as Array<{ name: string }>).map((c) => c.name)
+  if (!columns.includes('publish_slug')) db.exec('ALTER TABLE items ADD COLUMN publish_slug TEXT')
+  if (!columns.includes('published_at')) db.exec('ALTER TABLE items ADD COLUMN published_at INTEGER')
+  if (!columns.includes('publish_download')) db.exec('ALTER TABLE items ADD COLUMN publish_download INTEGER NOT NULL DEFAULT 0')
+  if (!columns.includes('publish_copy')) db.exec('ALTER TABLE items ADD COLUMN publish_copy INTEGER NOT NULL DEFAULT 0')
+  // The content's fingerprint when it was published, and the item's edit time then: a later change shows as "Publish changes".
+  if (!columns.includes('publish_hash')) db.exec('ALTER TABLE items ADD COLUMN publish_hash TEXT')
+  if (!columns.includes('publish_seen_at')) db.exec('ALTER TABLE items ADD COLUMN publish_seen_at INTEGER')
+  // A design's boards (and their extra views) chosen to publish: JSON list of "<path>#<frame>".
+  if (!columns.includes('publish_boards')) db.exec('ALTER TABLE items ADD COLUMN publish_boards TEXT')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS items_publish_slug ON items(publish_slug)')
+}
+// The published version of an item, in parts (its pages, tabs, data, files): what its public page
+// and Make a copy serve, until the owner publishes changes.
+db.exec(`
+CREATE TABLE IF NOT EXISTS published_parts (
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  body BLOB NOT NULL,
+  PRIMARY KEY (item_id, name)
+);
+`)
+
+// Agents became members of spaces themselves (before, a key had its owner's access everywhere). The
+// first time, each existing agent joins every space its owner is in, at most as an editor.
+if ((db.prepare('SELECT COUNT(*) AS n FROM agent_members').get() as { n: number }).n === 0) {
+  db.exec(`INSERT OR IGNORE INTO agent_members (space_id, agent_id, role, added_by, joined_at)
+    SELECT m.space_id, k.id, CASE WHEN m.role IN ('owner', 'edit') THEN 'edit' ELSE m.role END, k.user_id, ${Date.now()}
+    FROM api_keys k JOIN members m ON m.user_id = k.user_id`)
+}
+
+// The platform's own agent, "artifact": in every space, answering @mentions within the asker's access.
+// It belongs to a system account nobody signs in as (its password is a hash of nothing known); its own
+// key is never handed out — it works only with the key Folio makes for each @mention.
+export const ARTIFACT_AGENT_ID = 'k_artifact'
+export const ARTIFACT_OWNER_ID = 'u_folio_platform'
+{
+  const t = Date.now()
+  db.prepare(`INSERT OR IGNORE INTO users (id, email, name, password_hash, color, created_at) VALUES (?, 'platform@folio.invalid', 'Artifacts', ?, '#3764e0', ?)`)
+    .run(ARTIFACT_OWNER_ID, `!${crypto.randomBytes(32).toString('hex')}`, t)
+  // The product was named Folio before Artifacts: the platform user made then keeps the old name.
+  db.prepare(`UPDATE users SET name = 'Artifacts' WHERE id = ? AND name = 'Folio'`).run(ARTIFACT_OWNER_ID)
+  db.prepare(`INSERT OR IGNORE INTO api_keys (id, user_id, name, key_hash, prefix, created_at, kind) VALUES (?, ?, 'artifact', ?, 'built-in', ?, 'artifact')`)
+    .run(ARTIFACT_AGENT_ID, ARTIFACT_OWNER_ID, crypto.randomBytes(32).toString('hex'), t)
+}
+
+export const now = () => Date.now()

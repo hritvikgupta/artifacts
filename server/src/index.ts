@@ -1,0 +1,76 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { type HttpBindings, serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import { resolveActor } from './auth.ts'
+import { createWsUpgrade, hocuspocus } from './collab.ts'
+import { loadFonts } from './design/fonts.ts'
+import { closeBrowser } from './render/browser.ts'
+import { handleMcp } from './mcp/server.ts'
+import { PUBLIC_URL } from './mcp/util.ts'
+import { api } from './routes/index.ts'
+import { startArtifact } from './artifact/agent.ts'
+import { sheets } from './sheets/engine.ts'
+import { decks } from './slides/engine.ts'
+import { words } from './words/engine.ts'
+import { type PublicHead, publicSlug, withPublicHead } from '../../shared/public-head.ts'
+
+// The built-in agent's API keys (OPENROUTER_API_KEY, PARALLEL_API_KEY), kept out of the code and of git.
+const ENV_FILE = path.resolve(import.meta.dirname, '../.env.local')
+if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
+
+const PORT = Number(process.env.PORT ?? 4710)
+
+const app = new Hono<{ Bindings: HttpBindings }>()
+app.use('/api/*', resolveActor)
+app.route('/api', api)
+app.all('/mcp', (c) => handleMcp(c.req.raw))
+app.get('/health', (c) => c.json({ ok: true }))
+
+// In production the built web app (web/dist) is served from here: its files, and index.html for
+// every other page, with a published page's link preview in its head as the Vite dev server adds it.
+const WEB_DIST = path.resolve(import.meta.dirname, '../../web/dist')
+if (fs.existsSync(WEB_DIST)) {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIST, 'index.html'), 'utf8')
+  app.use('/*', serveStatic({ root: WEB_DIST }))
+  app.get('*', async (c) => {
+    if (/^\/(api|mcp|ws)(\/|$)/.test(c.req.path)) return c.json({ error: 'Not found' }, 404)
+    const slug = publicSlug(c.req.path)
+    const head = slug ? ((await fetch(`http://127.0.0.1:${PORT}/api/public/p/${slug}/head`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as PublicHead | null) : null
+    return c.html(head ? withPublicHead(indexHtml, head) : indexHtml)
+  })
+}
+
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.res ? err.getResponse() : c.json({ error: err.message }, err.status)
+  console.error(err)
+  return c.json({ error: 'Something went wrong on the server.' }, 500)
+})
+
+// Locally only this computer reaches it; on a server HOST=0.0.0.0 lets the host's proxy in.
+const server = serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST ?? '127.0.0.1' }, () => {
+  console.log(`artifacts api on http://127.0.0.1:${PORT} (app ${PUBLIC_URL}, MCP ${PUBLIC_URL}/mcp)`)
+})
+
+void loadFonts()
+startArtifact()
+
+const wsUpgrade = createWsUpgrade()
+server.on('upgrade', (req, socket, head) => {
+  if (req.url?.startsWith('/ws')) return wsUpgrade(req, socket, head)
+  socket.destroy()
+})
+
+async function shutdown() {
+  sheets.flushAll()
+  decks.flushAll()
+  words.flushAll()
+  hocuspocus.flushPendingStores()
+  await closeBrowser()
+  await new Promise((r) => setTimeout(r, 300))
+  process.exit(0)
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

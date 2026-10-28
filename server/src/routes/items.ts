@@ -1,0 +1,229 @@
+/** Items in a space: creating, renaming, ordering, deleting; PDF upload and download. */
+import fs from 'node:fs'
+import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import { z } from 'zod'
+import { requireActor } from '../auth.ts'
+import { createCodeItem, createCompareItem, createDashboardItem, createDesignItem, createDiagramItem, createFormItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { dashboardData, flow, pack, resolveDashboard, saveDashboard } from '../dashboards/dashboard.ts'
+import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
+import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
+import { applyOps as timelineOps, saveTimeline, timelineData } from '../timelines/timeline.ts'
+import { formData, myResponse, responseCount, responses, submitResponse, summarize, surveyJson } from '../forms/form.ts'
+import { linkSheet } from '../forms/sheet.ts'
+import { atLeast, requireItem, requireSpace, updateItem } from '../spaces.ts'
+import { body } from './util.ts'
+
+export const items = new Hono()
+
+items.post('/spaces/:id/items', async (c) => {
+  const actor = requireActor(c)
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page']), title: z.string().max(200) }))
+  requireSpace(c.req.param('id'), actor, 'edit')
+  const spaceId = c.req.param('id')
+  const item =
+    b.type === 'sheet'
+      ? await createSheetItem(spaceId, actor, b.title)
+      : b.type === 'doc'
+        ? createDocItem(spaceId, actor, b.title)
+        : b.type === 'design'
+          ? await createDesignItem(spaceId, actor, b.title)
+          : b.type === 'map'
+            ? createMapItem(spaceId, actor, b.title)
+            : b.type === 'compare'
+              ? createCompareItem(spaceId, actor, b.title)
+              : b.type === 'dashboard'
+                ? createDashboardItem(spaceId, actor, b.title)
+                : b.type === 'form'
+                  ? createFormItem(spaceId, actor, b.title)
+                  : b.type === 'diagram'
+                    ? createDiagramItem(spaceId, actor, b.title)
+                    : b.type === 'timeline'
+                      ? createTimelineItem(spaceId, actor, b.title)
+                      : b.type === 'code'
+                        ? createCodeItem(spaceId, actor, b.title)
+                        : b.type === 'page'
+                          ? createPageItem(spaceId, actor, b.title)
+                          : createSlidesItem(spaceId, actor, b.title)
+  return c.json(item)
+})
+
+/** PDF upload — the browser and agents (Bearer key) both use this. Form field "file", optional "title". */
+items.post('/spaces/:id/pdf', async (c) => {
+  const actor = requireActor(c)
+  requireSpace(c.req.param('id'), actor, 'edit')
+  const form = await c.req.formData()
+  const file = form.get('file')
+  if (!(file instanceof File)) throw new HTTPException(400, { message: 'Send the PDF as form field "file".' })
+  const title = String(form.get('title') ?? '')
+  return c.json(createPdfItem(c.req.param('id'), actor, title, Buffer.from(await file.arrayBuffer()), file.name))
+})
+
+items.patch('/items/:id', async (c) => {
+  const b = await body(c, z.object({ title: z.string().min(1).max(200).optional(), position: z.number().optional() }))
+  requireItem(c.req.param('id'), requireActor(c), 'edit')
+  updateItem(c.req.param('id'), b)
+  return c.json({ ok: true })
+})
+
+items.delete('/items/:id', async (c) => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  // Removing an item from its space is for the space's editors, not people given only the item.
+  requireSpace(item.space_id, actor, 'edit')
+  await removeItem(item)
+  return c.json({ ok: true })
+})
+
+items.get('/items/:id/file', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  const fileId = item.data.fileId
+  if (item.type !== 'pdf' || typeof fileId !== 'string' || !fs.existsSync(filePath(fileId))) throw new HTTPException(404, { message: 'No file.' })
+  return new Response(fs.readFileSync(filePath(fileId)), {
+    headers: { 'content-type': 'application/pdf', 'cache-control': 'private, max-age=3600' },
+  })
+})
+
+/** A dashboard's tiles with their numbers, read from the sheets as they are now. */
+items.get('/items/:id/dashboard', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'dashboard') throw new HTTPException(400, { message: 'Not a dashboard.' })
+  return c.json(resolveDashboard(item))
+})
+
+/** Where people dragged and resized the tiles. */
+items.put('/items/:id/layout', async (c) => {
+  const b = await body(c, z.object({ tiles: z.array(z.object({ id: z.string(), x: z.number().int().min(0), y: z.number().int().min(0), w: z.number().int().min(1).max(12), h: z.number().int().min(1).max(24) })).max(40) }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'dashboard') throw new HTTPException(400, { message: 'Not a dashboard.' })
+  const data = dashboardData(item)
+  const at = new Map(b.tiles.map((t) => [t.id, t]))
+  const tiles = flow(data.tiles.map((t) => {
+    const p = at.get(t.id)
+    return p ? { ...t, x: Math.min(p.x, 12 - p.w), y: p.y, w: p.w, h: p.h } : t
+  }))
+  saveDashboard(item, { ...data, tiles })
+  return c.json({ ok: true })
+})
+
+/** Tidy up: every tile laid out again in reading order, in full rows. */
+items.post('/items/:id/tidy', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'dashboard') throw new HTTPException(400, { message: 'Not a dashboard.' })
+  const data = dashboardData(item)
+  saveDashboard(item, { ...data, tiles: pack([...data.tiles].sort((a, b) => a.y - b.y || a.x - b.x)) })
+  return c.json({ ok: true })
+})
+
+/** A form as the browser draws it (SurveyJS JSON), the caller's own answers, and how many people answered. */
+items.get('/items/:id/form', (c) => {
+  const actor = requireActor(c)
+  const { item, role } = requireItem(c.req.param('id'), actor)
+  if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
+  const data = formData(item)
+  return c.json({ survey: surveyJson(item, data), mine: myResponse(item.id, actor.user.id), responses: responseCount(item.id), closed: !!data.closed, anonymous: !!data.anonymous, sheet: data.sheet ?? null, can_see_responses: atLeast(role, 'edit') })
+})
+
+/** Anyone who can open the form answers it; answering again replaces their answers. */
+items.post('/items/:id/responses', async (c) => {
+  const b = await body(c, z.object({ data: z.record(z.string(), z.unknown()) }))
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor)
+  if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
+  submitResponse(item, actor, b.data)
+  return c.json({ ok: true })
+})
+
+/** Everyone's answers and the summary per question: for the people who can edit the form. */
+items.get('/items/:id/responses', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
+  const data = formData(item)
+  const list = responses(item.id)
+  return c.json({
+    questions: data.questions,
+    summary: summarize(data, list),
+    responses: list.map((r) => ({ id: r.id, who: data.anonymous ? null : r.user_name, at: r.updated_at, data: r.data })),
+  })
+})
+
+/** Makes (or refreshes) the spreadsheet that keeps the responses, one row each. */
+items.post('/items/:id/responses/sheet', async (c) => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
+  return c.json(await linkSheet(item, actor))
+})
+
+/** What people do in a comparison's forms — options, criteria, single values, the pick — applied to it as it is now. */
+items.post('/items/:id/compare/ops', async (c) => {
+  const id = z.string().max(40)
+  const fields = z.record(z.string(), z.unknown())
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('add_option'), option: fields, index: z.number().int().min(0).optional() }),
+      z.object({ op: z.literal('change_option'), id, fields }),
+      z.object({ op: z.literal('delete_option'), id }),
+      z.object({ op: z.literal('move_option'), id, before: id.nullable() }),
+      z.object({ op: z.literal('add_criterion'), criterion: fields, index: z.number().int().min(0).optional() }),
+      z.object({ op: z.literal('change_criterion'), key: id, fields }),
+      z.object({ op: z.literal('delete_criterion'), key: id }),
+      z.object({ op: z.literal('move_criterion'), key: id, before: id.nullable() }),
+      z.object({ op: z.literal('set_value'), option: id, criterion: id, value: z.union([z.string(), z.number(), z.boolean(), z.null()]), note: z.string().optional(), source: z.string().optional(), image: z.string().optional() }),
+      z.object({ op: z.literal('clear_value'), option: id, criterion: id }),
+      z.object({ op: z.literal('text'), field: z.enum(['subtitle', 'verdict']), text: z.string().max(1000) }),
+    ])).max(200),
+  }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'compare') throw new HTTPException(400, { message: 'Not a comparison.' })
+  const before = compareData(item)
+  const { data } = await fillImages(before, compareOps(before, b.ops))
+  saveCompare(item, data)
+  return c.json({ ok: true })
+})
+
+/** What people do on a diagram — move, add, edit, connect, delete, direction, tidy up — applied to it as it is now. */
+items.post('/items/:id/diagram/ops', async (c) => {
+  const id = z.string().max(40)
+  const fields = z.record(z.string(), z.unknown())
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('move'), id, x: z.number(), y: z.number() }),
+      z.object({ op: z.literal('add_node'), node: fields }),
+      z.object({ op: z.literal('change_node'), id, fields }),
+      z.object({ op: z.literal('delete_node'), id }),
+      z.object({ op: z.literal('add_edge'), edge: fields }),
+      z.object({ op: z.literal('change_edge'), id, fields }),
+      z.object({ op: z.literal('delete_edge'), id }),
+      z.object({ op: z.literal('add_group'), group: fields }),
+      z.object({ op: z.literal('direction'), direction: z.enum(['TB', 'LR', 'BT', 'RL']) }),
+      z.object({ op: z.literal('tidy') }),
+    ])).max(200),
+  }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'diagram') throw new HTTPException(400, { message: 'Not a diagram.' })
+  saveDiagram(item, applyOps(diagramData(item), b.ops))
+  return c.json({ ok: true })
+})
+
+/** What people do on a timeline's chart — new dates, progress, dependencies drawn or removed — applied to it as it is now. */
+items.post('/items/:id/timeline/ops', async (c) => {
+  const id = z.string().max(40)
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('dates'), id, start: date, end: date.optional() }),
+      z.object({ op: z.literal('progress'), id, progress: z.number() }),
+      z.object({ op: z.literal('link'), from: id, to: id }),
+      z.object({ op: z.literal('unlink'), from: id, to: id }),
+      z.object({ op: z.literal('add'), entry: z.record(z.string(), z.unknown()), index: z.number().int().min(0).optional() }),
+      z.object({ op: z.literal('change'), id, fields: z.record(z.string(), z.unknown()) }),
+      z.object({ op: z.literal('delete'), id }),
+      z.object({ op: z.literal('move'), id, phase: id.nullable().optional(), before: id.nullable().optional() }),
+    ])).max(200),
+  }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'timeline') throw new HTTPException(400, { message: 'Not a timeline.' })
+  saveTimeline(item, timelineOps(timelineData(item), b.ops))
+  return c.json({ ok: true })
+})

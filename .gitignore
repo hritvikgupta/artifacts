@@ -1,0 +1,17 @@
+node_modules
+dist
+server/data
+.env
+*.log
+.env.local
+.eve
+.DS_Store
+
+# Rust builds and the wasm-bindgen tools the build scripts download (the built engines are in
+# server/vendor and web/src/vendor).
+target/
+.tools/
+
+# Local agents that are not part of the app (the old eve artifact agent, the design test agent).
+/artifact-agent/
+/design-agent/

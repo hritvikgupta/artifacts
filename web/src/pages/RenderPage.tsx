@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { CompareView } from '@/components/space/CompareView'
+import { DashboardView } from '@/components/space/DashboardView'
+import { FormView } from '@/components/space/FormView'
+import { DiagramView } from '@/components/space/DiagramView'
+import { TimelineView } from '@/components/space/TimelineView'
+import { api, type SpaceDetail, type Thread } from '@/lib/api'
+
+const noop = () => {}
+
+/**
+ * One item drawn alone, at full height, for the server's screenshots of it (an agent's render tool):
+ * the same view people see, without the app around it. `[data-render-ready]` appears once it is drawn.
+ */
+export function RenderPage() {
+  const { spaceId = '', itemId = '' } = useParams()
+  const [params] = useSearchParams()
+  const detail = useQuery({ queryKey: ['space', spaceId], queryFn: () => api.get<SpaceDetail>(`/spaces/${spaceId}`) })
+  const threads = useQuery({ queryKey: ['threads', spaceId], queryFn: () => api.get<Thread[]>(`/spaces/${spaceId}/threads`) })
+  const item = detail.data?.items.find((i) => i.id === itemId)
+  const itemThreads = (threads.data ?? []).filter((t) => t.item_id === itemId)
+  const [ready, setReady] = useState(false)
+  // Views that load their own data (a dashboard's numbers) say when they have it.
+  const [viewReady, setViewReady] = useState(false)
+  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline'
+  const onReady = useCallback(() => setViewReady(true), [])
+
+  useEffect(() => {
+    if (!item || !threads.isSuccess || (ownData && !viewReady)) return
+    // Two frames: React has committed and the browser has laid it out.
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)))
+    return () => cancelAnimationFrame(id)
+  }, [item, threads.isSuccess, ownData, viewReady])
+
+  if (detail.isError) return <p data-render-ready className="p-8 text-sm">{(detail.error as Error).message}</p>
+  if (!item) return null
+  return (
+    <div data-render-ready={ready || undefined} className="min-h-svh bg-background">
+      {item.type === 'compare' ? (
+        <CompareView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'table' ? 'table' : 'cards'} />
+      ) : item.type === 'dashboard' ? (
+        <DashboardView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
+      ) : item.type === 'form' ? (
+        <FormView item={item} threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'responses' ? 'responses' : 'form'} onReady={onReady} />
+      ) : item.type === 'diagram' ? (
+        <DiagramView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
+      ) : item.type === 'timeline' ? (
+        <TimelineView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'list' ? 'list' : 'chart'} onReady={onReady} />
+      ) : (
+        <p className="p-8 text-sm">This kind of item has its own render tool.</p>
+      )}
+    </div>
+  )
+}
