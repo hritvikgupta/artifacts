@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/learn.mjs && node scripts/prerender.mjs",
+    "build": "tsc -b && vite build && node scripts/blog.mjs && node scripts/prerender.mjs",
+    "covers": "node scripts/blog-covers.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

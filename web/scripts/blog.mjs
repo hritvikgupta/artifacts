@@ -1,11 +1,12 @@
 /**
- * The articles under /learn: each Markdown file in web/content/learn becomes a static page at
- * /learn/<slug> (plain HTML, so search engines and AI crawlers read it without running the app),
- * with the /learn index, a not-found page for /learn and the site's sitemap.xml. Run after
- * `vite build`, it writes them into web/dist, and the server serves those files as they are.
+ * The blog: each Markdown file in web/content/blog becomes a static page at /blog/<slug> (plain
+ * HTML, so search engines and AI crawlers read it without running the app), with the /blog index,
+ * a not-found page for /blog and the site's sitemap.xml. Run after `vite build`, it writes them into
+ * web/dist, and the server serves those files as they are.
  *
- * An article's front matter: title, description (the search snippet and the lead), published and
- * updated (YYYY-MM-DD), and sources ({title, url} for each page it relies on, listed at its end).
+ * An article's front matter: title, description (the search snippet and the lead), category,
+ * published and updated (YYYY-MM-DD), and sources ({title, url} for each page it relies on, listed
+ * at its end). Its cover is web/content/blog/covers/<slug>.png, drawn by `npm run covers -w web`.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -19,10 +20,12 @@ import { parse as parseYaml } from 'yaml'
 
 const SITE = 'https://tryartifacts.com'
 const WEB = path.resolve(import.meta.dirname, '..')
-const SOURCE = path.join(WEB, 'content/learn')
+const SOURCE = path.join(WEB, 'content/blog')
+const COVERS = path.join(SOURCE, 'covers')
 const DIST = path.join(WEB, 'dist')
-const OUT = path.join(DIST, 'learn')
+const OUT = path.join(DIST, 'blog')
 const MODULES = path.resolve(WEB, '../node_modules')
+const AUTHOR = 'The Artifacts team'
 
 const FONTS = {
   'rethink-sans.woff2': '@fontsource-variable/rethink-sans/files/rethink-sans-latin-wght-normal.woff2',
@@ -42,7 +45,10 @@ const MARK = renderToStaticMarkup(
 const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const slugOf = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const textOf = (node) => (typeof node === 'string' ? node : Array.isArray(node) ? node.map(textOf).join('') : node?.props ? textOf(node.props.children) : '')
+/** A heading's words without Markdown marks, as it reads on the page. */
+const plain = (md) => md.replace(/`([^`]*)`/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_]/g, '')
 const dateText = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const coverUrl = (slug) => `/blog/covers/${slug}.png`
 
 /** A WebP's size from its header (VP8, VP8L or VP8X), so pictures keep their place while they load. */
 function webpSize(file) {
@@ -60,9 +66,13 @@ function readArticles() {
     const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
     if (!match) throw new Error(`${file}: no front matter`)
     const meta = parseYaml(match[1])
-    for (const key of ['title', 'description', 'published', 'updated']) if (!meta[key]) throw new Error(`${file}: no ${key}`)
+    for (const key of ['title', 'description', 'category', 'published', 'updated']) if (!meta[key]) throw new Error(`${file}: no ${key}`)
+    const slug = file.replace(/\.md$/, '')
+    if (!fs.existsSync(path.join(COVERS, `${slug}.png`))) throw new Error(`${file}: no cover; run npm run covers -w web`)
     const body = match[2].trim()
-    return { ...meta, published: String(meta.published), updated: String(meta.updated), slug: file.replace(/\.md$/, ''), body, sources: meta.sources ?? [], words: body.split(/\s+/).length }
+    // The contents: every H2 outside code blocks.
+    const toc = body.replace(/```[\s\S]*?```/g, '').split('\n').filter((l) => l.startsWith('## ')).map((l) => plain(l.slice(3).trim()))
+    return { ...meta, published: String(meta.published), updated: String(meta.updated), slug, body, toc, sources: meta.sources ?? [], words: body.split(/\s+/).length }
   }).sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title))
 }
 
@@ -77,8 +87,7 @@ function renderBody(article) {
       a: ({ href, children }) => (/^https?:/.test(href) ? h('a', { href, rel: 'noopener' }, children) : h('a', { href }, children)),
       img: ({ src, alt }) => {
         if (!alt) throw new Error(`${article.slug}: a picture without alt text (${src})`)
-        const file = path.join(WEB, 'public', src)
-        const size = src.endsWith('.webp') ? webpSize(file) : {}
+        const size = src.endsWith('.webp') ? webpSize(path.join(WEB, 'public', src)) : {}
         return h('img', { src, alt, ...size, loading: 'lazy', decoding: 'async' })
       },
       table: ({ children }) => h('div', { className: 'table' }, h('table', null, children)),
@@ -86,7 +95,7 @@ function renderBody(article) {
   }, article.body))
 }
 
-function page({ title, description, url, type, jsonLd, main }) {
+function page({ title, description, url, type, image, jsonLd, main }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -96,24 +105,25 @@ function page({ title, description, url, type, jsonLd, main }) {
 <meta name="description" content="${escape(description)}">
 ${url ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="alternate" type="application/rss+xml" title="Artifacts blog" href="/blog/rss.xml">
 <meta property="og:site_name" content="Artifacts">
 <meta property="og:type" content="${type}">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
 ${url ? `<meta property="og:url" content="${url}">` : ''}
-<meta property="og:image" content="${SITE}/og.png">
+<meta property="og:image" content="${SITE}${image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="/learn/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/learn/fonts/rethink-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/learn/learn.css?v=${CSS_VERSION}">
+<link rel="preload" href="/blog/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/blog/fonts/rethink-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/blog/blog.css?v=${CSS_VERSION}">
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
 <header class="top"><div class="bar">
 <a class="brand" href="/" aria-label="Artifacts home">${MARK}Artifacts</a>
-<nav aria-label="Main"><a href="/learn">Learn</a><a class="quiet" href="/login">Log in</a><a class="button" href="/signup">Get started</a></nav>
+<nav aria-label="Main"><a href="/blog">Blog</a><a class="quiet" href="/login">Log in</a><a class="button" href="/signup">Get started</a></nav>
 </div></header>
 <main>
 ${main}
@@ -121,7 +131,7 @@ ${main}
 <footer><div class="bar">
 <span>© 2026 Artifacts</span>
 <span class="line">An office for AI agents and the people they work with.</span>
-<nav aria-label="Footer"><a href="/">Home</a><a href="/learn">Learn</a><a href="/signup">Get started</a></nav>
+<nav aria-label="Footer"><a href="/">Home</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
 </div></footer>
 </body>
 </html>
@@ -130,53 +140,68 @@ ${main}
 
 const CTA = `<aside class="cta">
 <p class="cta-title">Give your agents an <em>office.</em></p>
-<p>Artifacts is a shared workspace for AI agents and the people they work with. Your agent connects over MCP and makes real spreadsheets, documents, slides and pages, each at its own link, and your team edits them with it.</p>
-<p><a class="button" href="/signup">Get started</a> <a class="button outline" href="/">See how it works</a></p>
+<p>Artifacts is a shared workspace where AI agents such as Claude Code and Codex make spreadsheets, documents and slides your team edits with them.</p>
+<p><a class="button" href="/signup">Try Artifacts</a></p>
 </aside>`
 
+const card = (a) => `<li><a href="/blog/${a.slug}"><img src="${coverUrl(a.slug)}" alt="" width="1200" height="630" loading="lazy" decoding="async"><span class="card-kicker">${escape(a.category)}</span><span class="card-title">${escape(a.title)}</span><span class="card-text">${escape(a.description)}</span><time datetime="${a.updated}">${dateText(a.updated)}</time></a></li>`
+
 function articlePage(article, all) {
-  const url = `${SITE}/learn/${article.slug}`
+  const url = `${SITE}/blog/${article.slug}`
   const minutes = Math.max(1, Math.round(article.words / 230))
-  const more = all.filter((a) => a.slug !== article.slug).slice(0, 4)
+  const more = all.filter((a) => a.slug !== article.slug).slice(0, 3)
+  const toc = article.toc.length >= 3
+    ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ol>${article.toc.map((t) => `<li><a href="#${slugOf(t)}">${escape(t)}</a></li>`).join('')}</ol></nav>`
+    : ''
   const sources = article.sources.length
     ? `<section class="sources"><h2 id="sources">Sources</h2><ol>${article.sources.map((s) => `<li><a href="${escape(s.url)}" rel="noopener">${escape(s.title)}</a></li>`).join('')}</ol></section>`
     : ''
-  const main = `<article class="article">
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Artifacts</a><span>/</span><a href="/learn">Learn</a></nav>
+  const main = `<div class="post">
+<header class="post-head">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/blog">Blog</a><span>/</span><span>${escape(article.category)}</span></nav>
 <h1>${escape(article.title)}</h1>
 <p class="lead">${escape(article.description)}</p>
-<p class="meta">Updated <time datetime="${article.updated}">${dateText(article.updated)}</time> · ${minutes} min read</p>
-<div class="prose">${renderBody(article)}</div>
-${CTA}
+<p class="meta"><span>${AUTHOR}</span><span>Updated <time datetime="${article.updated}">${dateText(article.updated)}</time></span><span>${minutes} min read</span></p>
+<img class="cover" src="${coverUrl(article.slug)}" alt="" width="1200" height="630" decoding="async" fetchpriority="high">
+</header>
+<div class="post-body">
+${toc}
+<article class="prose">${renderBody(article)}
 ${sources}
+${CTA}
 </article>
-<section class="more"><h2>More from Learn</h2><ul>${more.map((a) => `<li><a href="/learn/${a.slug}"><span>${escape(a.title)}</span><small>${escape(a.description)}</small></a></li>`).join('')}</ul></section>`
+</div>
+</div>
+<section class="more"><h2>Keep reading</h2><ul class="cards">${more.map(card).join('')}</ul></section>`
   return page({
     title: `${article.title} | Artifacts`,
     description: article.description,
     url,
     type: 'article',
+    image: coverUrl(article.slug),
     main,
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
         {
-          '@type': 'Article',
+          '@type': 'BlogPosting',
           headline: article.title,
           description: article.description,
           datePublished: article.published,
           dateModified: article.updated,
           mainEntityOfPage: url,
-          image: `${SITE}/og.png`,
-          author: { '@type': 'Organization', name: 'Artifacts', url: SITE },
+          image: `${SITE}${coverUrl(article.slug)}`,
+          articleSection: article.category,
+          wordCount: article.words,
+          author: { '@type': 'Organization', name: AUTHOR, url: `${SITE}/blog` },
           publisher: { '@type': 'Organization', name: 'Artifacts', url: SITE, logo: { '@type': 'ImageObject', url: `${SITE}/logo.png` } },
+          citation: article.sources.map((s) => s.url),
         },
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Artifacts', item: SITE },
-            { '@type': 'ListItem', position: 2, name: 'Learn', item: `${SITE}/learn` },
-            { '@type': 'ListItem', position: 3, name: article.title, item: url },
+            { '@type': 'ListItem', position: 1, name: 'Blog', item: `${SITE}/blog` },
+            { '@type': 'ListItem', position: 2, name: article.title, item: url },
           ],
         },
       ],
@@ -186,22 +211,24 @@ ${sources}
 
 function indexPage(all) {
   const main = `<section class="index">
-<h1>Learn</h1>
-<p class="lead">Guides to working with AI agents: how Claude Code and Codex make real spreadsheets, documents and slides, how to connect them to MCP servers, and how to share what they make with your team.</p>
-<ul class="cards">${all.map((a) => `<li><a href="/learn/${a.slug}"><span class="card-title">${escape(a.title)}</span><span class="card-text">${escape(a.description)}</span><time datetime="${a.updated}">${dateText(a.updated)}</time></a></li>`).join('')}</ul>
+<h1>Blog</h1>
+<p class="lead">Practical guides for teams working with AI agents: getting real spreadsheets, documents and slides out of Claude Code and Codex, connecting agents to tools over MCP, and sharing what they make.</p>
+<ul class="cards">${all.map(card).join('')}</ul>
 </section>`
   return page({
-    title: 'Learn | Artifacts',
-    description: 'Guides to working with AI agents: real spreadsheets, documents and slides from Claude Code and Codex, MCP setup, and sharing agent work with your team.',
-    url: `${SITE}/learn`,
+    title: 'Blog | Artifacts',
+    description: 'Practical guides for teams working with AI agents: Claude Code and Codex, MCP servers, and sharing the files agents make.',
+    url: `${SITE}/blog`,
     type: 'website',
+    image: '/og.png',
     main,
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: 'Learn',
-      url: `${SITE}/learn`,
-      hasPart: all.map((a) => ({ '@type': 'Article', headline: a.title, url: `${SITE}/learn/${a.slug}` })),
+      '@type': 'Blog',
+      name: 'Artifacts blog',
+      url: `${SITE}/blog`,
+      publisher: { '@type': 'Organization', name: 'Artifacts', url: SITE },
+      blogPost: all.map((a) => ({ '@type': 'BlogPosting', headline: a.title, url: `${SITE}/blog/${a.slug}`, datePublished: a.published, dateModified: a.updated })),
     },
   })
 }
@@ -212,16 +239,26 @@ function missingPage() {
     description: 'This page does not exist.',
     url: null,
     type: 'website',
-    main: `<section class="index"><h1>Page not found</h1><p class="lead">There is no article at this address. <a href="/learn">See every article</a> or go to the <a href="/">home page</a>.</p></section>`,
+    image: '/og.png',
+    main: `<section class="index"><h1>Page not found</h1><p class="lead">There is no post at this address. <a href="/blog">See every post</a> or go to the <a href="/">home page</a>.</p></section>`,
   })
+}
+
+function rss(all) {
+  const item = (a) => `<item><title>${escape(a.title)}</title><link>${SITE}/blog/${a.slug}</link><guid>${SITE}/blog/${a.slug}</guid><pubDate>${new Date(`${a.published}T12:00:00Z`).toUTCString()}</pubDate><description>${escape(a.description)}</description></item>`
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Artifacts blog</title><link>${SITE}/blog</link><description>Practical guides for teams working with AI agents.</description>
+${all.map(item).join('\n')}
+</channel></rss>
+`
 }
 
 function sitemap(all) {
   const today = new Date().toISOString().slice(0, 10)
   const urls = [
     { loc: `${SITE}/`, lastmod: today },
-    { loc: `${SITE}/learn`, lastmod: all[0]?.updated ?? today },
-    ...all.map((a) => ({ loc: `${SITE}/learn/${a.slug}`, lastmod: a.updated })),
+    { loc: `${SITE}/blog`, lastmod: all[0]?.updated ?? today },
+    ...all.map((a) => ({ loc: `${SITE}/blog/${a.slug}`, lastmod: a.updated })),
   ]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -233,13 +270,13 @@ ${urls.map((u) => `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod}</
 let CSS_VERSION = ''
 
 /**
- * Every file of /learn, read fresh from web/content/learn: the pages by their path under /learn
- * ('index.html', '<slug>/index.html', '404.html'), the stylesheet, the fonts (files to copy) and the
- * site's sitemap.xml. The build writes them into web/dist; the Vite dev server answers /learn from
- * them (vite.config.ts).
+ * Every file of /blog, read fresh from web/content/blog: the pages by their path under /blog
+ * ('index.html', '<slug>/index.html', '404.html', 'rss.xml'), the stylesheet, the files copied as
+ * they are (fonts, covers) and the site's sitemap.xml. The build writes them into web/dist; the
+ * Vite dev server answers /blog from them (vite.config.ts).
  */
-export function learnSite() {
-  const css = fs.readFileSync(path.join(import.meta.dirname, 'learn.css'), 'utf8')
+export function blogSite() {
+  const css = fs.readFileSync(path.join(import.meta.dirname, 'blog.css'), 'utf8')
   CSS_VERSION = crypto.createHash('sha1').update(css).digest('hex').slice(0, 10)
   const articles = readArticles()
   const pages = new Map([
@@ -247,22 +284,26 @@ export function learnSite() {
     ['404.html', missingPage()],
     ...articles.map((a) => [`${a.slug}/index.html`, articlePage(a, articles)]),
   ])
-  const fonts = Object.fromEntries(Object.entries(FONTS).map(([name, from]) => [name, path.join(MODULES, from)]))
-  return { pages, css, fonts, sitemap: sitemap(articles), count: articles.length }
+  const files = new Map([
+    ...Object.entries(FONTS).map(([name, from]) => [`fonts/${name}`, path.join(MODULES, from)]),
+    ...articles.map((a) => [`covers/${a.slug}.png`, path.join(COVERS, `${a.slug}.png`)]),
+  ])
+  return { pages, css, files, rss: rss(articles), sitemap: sitemap(articles), count: articles.length }
 }
 
 // Run as a script (the web build): write it all into web/dist.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('web/dist has no index.html: run vite build first')
-  const site = learnSite()
+  const site = blogSite()
   fs.rmSync(OUT, { recursive: true, force: true })
-  fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true })
-  for (const [name, from] of Object.entries(site.fonts)) fs.copyFileSync(from, path.join(OUT, 'fonts', name))
-  fs.writeFileSync(path.join(OUT, 'learn.css'), site.css)
-  for (const [file, html] of site.pages) {
+  const write = (file, data) => {
     fs.mkdirSync(path.dirname(path.join(OUT, file)), { recursive: true })
-    fs.writeFileSync(path.join(OUT, file), html)
+    fs.writeFileSync(path.join(OUT, file), data)
   }
+  for (const [file, from] of site.files) write(file, fs.readFileSync(from))
+  for (const [file, html] of site.pages) write(file, html)
+  write('blog.css', site.css)
+  write('rss.xml', site.rss)
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), site.sitemap)
-  console.log(`learn: ${site.count} articles, index, 404 and sitemap.xml written to web/dist`)
+  console.log(`blog: ${site.count} posts, index, 404, rss.xml and sitemap.xml written to web/dist`)
 }

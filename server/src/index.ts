@@ -36,16 +36,16 @@ if (fs.existsSync(WEB_DIST)) {
   const indexHtml = fs.readFileSync(path.join(WEB_DIST, 'index.html'), 'utf8')
   const built = (file: string) => (fs.existsSync(path.join(WEB_DIST, file)) ? fs.readFileSync(path.join(WEB_DIST, file), 'utf8') : null)
   // The landing page as the build rendered it (web/scripts/prerender.mjs), so crawlers that don't run
-  // JavaScript read it too, and the not-found page of the articles under /learn (web/scripts/learn.mjs).
+  // JavaScript read it too, and the blog's not-found page (web/scripts/blog.mjs).
   const landingHtml = built('landing.html')
-  const learnMissing = built('learn/404.html')
+  const blogMissing = built('blog/404.html')
   if (landingHtml) app.get('/', (c) => c.html(landingHtml))
   // Built scripts and styles carry a hash of their content in their name, so browsers keep them.
   const assets = path.join(WEB_DIST, 'assets') + path.sep
   app.use('/*', serveStatic({ root: WEB_DIST, onFound: (file, c) => { if (file.startsWith(assets)) c.header('Cache-Control', 'public, max-age=31536000, immutable') } }))
   app.get('*', async (c) => {
     if (/^\/(api|mcp|ws)(\/|$)/.test(c.req.path)) return c.json({ error: 'Not found' }, 404)
-    if (learnMissing && /^\/learn(\/|$)/.test(c.req.path)) return c.html(learnMissing, 404)
+    if (blogMissing && /^\/blog(\/|$)/.test(c.req.path)) return c.html(blogMissing, 404)
     const slug = publicSlug(c.req.path)
     const head = slug ? ((await fetch(`http://127.0.0.1:${PORT}/api/public/p/${slug}/head`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as PublicHead | null) : null
     return c.html(head ? withPublicHead(indexHtml, head) : indexHtml)

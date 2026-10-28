@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { type PublicHead, publicSlug, withPublicHead } from '../shared/public-head.ts'
-import { learnSite } from './scripts/learn.mjs'
+import { blogSite } from './scripts/blog.mjs'
 
 const api = 'http://127.0.0.1:4710'
 
@@ -25,21 +25,23 @@ function publicPageHead(): Plugin {
 }
 
 /**
- * The articles under /learn while developing, made from their Markdown on each request; the build
- * writes the same pages into dist (scripts/learn.mjs) and the server serves them from there.
+ * The blog under /blog while developing, made from its Markdown on each request; the build writes
+ * the same pages into dist (scripts/blog.mjs) and the server serves them from there.
  */
-function learnPages(): Plugin {
+function blogPages(): Plugin {
+  const TYPES: Record<string, string> = { '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp' }
   return {
-    name: 'learn-pages',
+    name: 'blog-pages',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const { pathname } = new URL(req.url ?? '/', 'http://localhost')
-        if (pathname !== '/learn' && !pathname.startsWith('/learn/')) return next()
-        const site = learnSite()
-        const rest = pathname.replace(/^\/learn\/?/, '').replace(/\/$/, '')
-        if (rest === 'learn.css') return res.writeHead(200, { 'content-type': 'text/css' }).end(site.css)
-        const font = rest.startsWith('fonts/') ? site.fonts[rest.slice('fonts/'.length)] : null
-        if (font) return res.writeHead(200, { 'content-type': 'font/woff2' }).end(fs.readFileSync(font))
+        if (pathname !== '/blog' && !pathname.startsWith('/blog/')) return next()
+        const site = blogSite()
+        const rest = pathname.replace(/^\/blog\/?/, '').replace(/\/$/, '')
+        if (rest === 'blog.css') return res.writeHead(200, { 'content-type': 'text/css' }).end(site.css)
+        if (rest === 'rss.xml') return res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(site.rss)
+        const file = site.files.get(rest)
+        if (file) return res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
         const page = site.pages.get(rest ? `${rest}/index.html` : 'index.html')
         res.writeHead(page ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }).end(page ?? site.pages.get('404.html'))
       })
@@ -48,7 +50,7 @@ function learnPages(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), publicPageHead(), learnPages()],
+  plugins: [react(), tailwindcss(), publicPageHead(), blogPages()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
