@@ -17,6 +17,9 @@
 import { db, now } from '../db.ts'
 import { Book, type SheetObject, type Step, type ToolOutcome } from './grid.ts'
 
+/** The item's title, which GridCraft keeps as the workbook's title (sheet_inspect_workbook shows it). */
+const titleOf = (itemId: string) => (db.prepare('SELECT title FROM items WHERE id = ?').get(itemId) as { title: string } | undefined)?.title ?? 'Spreadsheet'
+
 export type Cell = string | number | boolean | null
 export type SheetMessage =
   | { t: 'init' | 'resync'; book: string; hash: string; rev: number }
@@ -66,7 +69,7 @@ class SheetEngine {
     if (loaded) return loaded
     const row = db.prepare('SELECT book, rev FROM sheet_books WHERE item_id = ?').get(itemId) as { book: Buffer; rev: number } | undefined
     if (!row) throw new Error(`No spreadsheet stored for ${itemId}.`)
-    const unit: Unit = { book: Book.fromBytes(new Uint8Array(row.book), itemId), rev: row.rev, log: [], saveTimer: null, undo: [], sameAs: null }
+    const unit: Unit = { book: Book.fromBytes(new Uint8Array(row.book), titleOf(itemId)), rev: row.rev, log: [], saveTimer: null, undo: [], sameAs: null }
     this.units.set(itemId, unit)
     return unit
   }
@@ -185,7 +188,7 @@ class SheetEngine {
     if (unit.rev !== last.after && unit.sameAs !== last.after) {
       throw new Error(`The sheet was changed after your last change (${last.what}), so undoing it would take back that work too. Put the cells back yourself with the sheet tools.`)
     }
-    const restored = Book.fromBytes(last.book, itemId)
+    const restored = Book.fromBytes(last.book, titleOf(itemId))
     unit.book.free()
     unit.book = restored
     unit.undo.splice(i, 1)

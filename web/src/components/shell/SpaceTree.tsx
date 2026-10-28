@@ -50,7 +50,8 @@ export function SpaceTree({ space, open, onOpenChange, current }: {
       <SidebarMenuButton
         render={<Link to={`/s/${space.id}`} />}
         isActive={!!here && !here.itemId}
-        className="pr-12 font-medium"
+        // Room for both buttons on the right (+ and the arrow); the sidebar's own rule leaves room for one.
+        className="font-medium group-has-data-[sidebar=menu-action]/menu-item:pr-12"
       >
         <SpaceMark space={space} />
         <span className="truncate">{space.title}</span>

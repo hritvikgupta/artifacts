@@ -99,6 +99,10 @@ Read the parameters of any command with `sheet_list_commands` `{search: "freeze"
   for cells people should edit, black for formulas), conditional formatting only for exceptions.
 - Avoid merged cells inside a data table: they break sorting and selecting. Merge only titles above a table.
 - **Charts:** `sheet_insert_chart` with the range including its header row and labels column; give it a title.
+  Columns that are not side by side: the labels column, then each series column as its own area, all
+  over the same rows and each with its header: `A1:A7,D1:D7,E1:E7,F1:F7`, never `A1:A7,D1:F7` (a
+  multi-area chart takes one column per area). The labels column holds text; areas carry no tab
+  name, `tab` gives it.
   Columns that aren't side by side go in as areas: `"A4:A10,E4:E10"` (labels, then values).
   The chart is placed on the tab its range is on. To show it on another tab, `chart.move`
   `{chart, sheet: "Summary"}` with `tab` set to the tab the chart is on now. `sheet_inspect_workbook`
