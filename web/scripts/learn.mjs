@@ -1,8 +1,8 @@
 /**
  * The articles under /learn: each Markdown file in web/content/learn becomes a static page at
  * /learn/<slug> (plain HTML, so search engines and AI crawlers read it without running the app),
- * with the /learn index, a not-found page for /learn and the site's sitemap.xml. Runs after
- * `vite build`, writing into web/dist; the server serves those files as they are.
+ * with the /learn index, a not-found page for /learn and the site's sitemap.xml. Run after
+ * `vite build`, it writes them into web/dist, and the server serves those files as they are.
  *
  * An article's front matter: title, description (the search snippet and the lead), published and
  * updated (YYYY-MM-DD), and sources ({title, url} for each page it relies on, listed at its end).
@@ -10,6 +10,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
@@ -229,20 +230,39 @@ ${urls.map((u) => `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod}</
 `
 }
 
-const css = fs.readFileSync(path.join(import.meta.dirname, 'learn.css'), 'utf8')
-const CSS_VERSION = crypto.createHash('sha1').update(css).digest('hex').slice(0, 10)
+let CSS_VERSION = ''
 
-if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('web/dist has no index.html: run vite build first')
-const articles = readArticles()
-fs.rmSync(OUT, { recursive: true, force: true })
-fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true })
-for (const [name, from] of Object.entries(FONTS)) fs.copyFileSync(path.join(MODULES, from), path.join(OUT, 'fonts', name))
-fs.writeFileSync(path.join(OUT, 'learn.css'), css)
-for (const article of articles) {
-  fs.mkdirSync(path.join(OUT, article.slug), { recursive: true })
-  fs.writeFileSync(path.join(OUT, article.slug, 'index.html'), articlePage(article, articles))
+/**
+ * Every file of /learn, read fresh from web/content/learn: the pages by their path under /learn
+ * ('index.html', '<slug>/index.html', '404.html'), the stylesheet, the fonts (files to copy) and the
+ * site's sitemap.xml. The build writes them into web/dist; the Vite dev server answers /learn from
+ * them (vite.config.ts).
+ */
+export function learnSite() {
+  const css = fs.readFileSync(path.join(import.meta.dirname, 'learn.css'), 'utf8')
+  CSS_VERSION = crypto.createHash('sha1').update(css).digest('hex').slice(0, 10)
+  const articles = readArticles()
+  const pages = new Map([
+    ['index.html', indexPage(articles)],
+    ['404.html', missingPage()],
+    ...articles.map((a) => [`${a.slug}/index.html`, articlePage(a, articles)]),
+  ])
+  const fonts = Object.fromEntries(Object.entries(FONTS).map(([name, from]) => [name, path.join(MODULES, from)]))
+  return { pages, css, fonts, sitemap: sitemap(articles), count: articles.length }
 }
-fs.writeFileSync(path.join(OUT, 'index.html'), indexPage(articles))
-fs.writeFileSync(path.join(OUT, '404.html'), missingPage())
-fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sitemap(articles))
-console.log(`learn: ${articles.length} articles, index, 404 and sitemap.xml written to web/dist`)
+
+// Run as a script (the web build): write it all into web/dist.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('web/dist has no index.html: run vite build first')
+  const site = learnSite()
+  fs.rmSync(OUT, { recursive: true, force: true })
+  fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true })
+  for (const [name, from] of Object.entries(site.fonts)) fs.copyFileSync(from, path.join(OUT, 'fonts', name))
+  fs.writeFileSync(path.join(OUT, 'learn.css'), site.css)
+  for (const [file, html] of site.pages) {
+    fs.mkdirSync(path.dirname(path.join(OUT, file)), { recursive: true })
+    fs.writeFileSync(path.join(OUT, file), html)
+  }
+  fs.writeFileSync(path.join(DIST, 'sitemap.xml'), site.sitemap)
+  console.log(`learn: ${site.count} articles, index, 404 and sitemap.xml written to web/dist`)
+}
