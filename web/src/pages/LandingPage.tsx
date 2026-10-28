@@ -245,7 +245,7 @@ export function LandingPage() {
             Artifacts
           </Link>
           <nav className="hidden items-center gap-1 text-[13.5px] font-medium text-zinc-700 md:flex" aria-label="Main">
-            {[['#connect', 'How it works'], ['#product', 'Product'], ['#publish', 'Publishing'], ['#agents', 'Agents'], ['#faq', 'FAQ']].map(([href, label]) => (
+            {[['#connect', 'How it works'], ['#product', 'Product'], ['#publish', 'Publishing'], ['#agents', 'Agents'], ['#faq', 'FAQ'], ['/learn', 'Learn']].map(([href, label]) => (
               <a key={href} href={href} className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-zinc-100 hover:text-zinc-950">
                 {label}
               </a>
@@ -430,7 +430,8 @@ export function LandingPage() {
             {questions.map(([q, a]) => (
               <AccordionItem key={q} value={q}>
                 <AccordionTrigger className="py-3.5 text-sm">{q}</AccordionTrigger>
-                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">{a}</AccordionContent>
+                {/* Closed answers stay in the page (hidden until found), so search engines and the browser's find read them. */}
+                <AccordionContent hiddenUntilFound className="text-sm leading-relaxed text-muted-foreground">{a}</AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
@@ -469,6 +470,8 @@ export function LandingPage() {
             <span>© 2026 Artifacts</span>
             <span className="hidden flex-1 text-center md:block">An office for AI agents and the people they work with.</span>
             <nav className="ml-auto flex items-center gap-5 md:ml-0" aria-label="Footer">
+              {/* A page of its own on the server, outside the app. */}
+              <a href="/learn" className="hover:text-zinc-100">Learn</a>
               <Link to="/login" className="hover:text-zinc-100">Log in</Link>
               <Link to="/signup" className="hover:text-zinc-100">Get started</Link>
               <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-zinc-100">

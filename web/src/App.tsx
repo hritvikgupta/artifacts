@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react'
+import { lazy, type ReactNode, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router'
 import { useMe } from '@/lib/auth'
-import { AuthPage } from '@/pages/AuthPage'
-import { SpacesPage } from '@/pages/SpacesPage'
-import { SpacePage } from '@/pages/SpacePage'
-import { SettingsPage } from '@/pages/SettingsPage'
 import { LandingPage } from '@/pages/LandingPage'
-import { RenderPage } from '@/pages/RenderPage'
-import { PublishedPage, SharedLinkPage } from '@/pages/PublicPage'
+
+// The landing page comes in the first download; the app's pages (and their editors) load when opened.
+const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
+const SpacesPage = lazy(() => import('@/pages/SpacesPage').then((m) => ({ default: m.SpacesPage })))
+const SpacePage = lazy(() => import('@/pages/SpacePage').then((m) => ({ default: m.SpacePage })))
+const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const RenderPage = lazy(() => import('@/pages/RenderPage').then((m) => ({ default: m.RenderPage })))
+const PublishedPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.PublishedPage })))
+const SharedLinkPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.SharedLinkPage })))
 
 function RequireUser({ children }: { children: ReactNode }) {
   const me = useMe()
@@ -37,16 +40,18 @@ function SpaceRoute() {
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<AuthPage mode="login" />} />
-      <Route path="/signup" element={<AuthPage mode="signup" />} />
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
-      <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
-      <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
-      <Route path="/p/:slug" element={<PublishedPage />} />
-      <Route path="/render/:spaceId/:itemId" element={<RequireUser><RenderPage /></RequireUser>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<div className="h-svh" />}>
+      <Routes>
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/signup" element={<AuthPage mode="signup" />} />
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
+        <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
+        <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
+        <Route path="/p/:slug" element={<PublishedPage />} />
+        <Route path="/render/:spaceId/:itemId" element={<RequireUser><RenderPage /></RequireUser>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }
