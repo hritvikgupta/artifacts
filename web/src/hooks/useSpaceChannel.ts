@@ -34,6 +34,7 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
     queryClient.invalidateQueries({ queryKey: ['form', event.itemId] })
     return void queryClient.invalidateQueries({ queryKey: ['responses', event.itemId] })
   }
+  if (event.type === 'database' && event.itemId) queryClient.invalidateQueries({ queryKey: ['database', event.itemId] })
   if (event.type === 'design' && event.itemId) queryClient.invalidateQueries({ queryKey: ['design', event.itemId] })
   else if (event.type === 'comments') queryClient.invalidateQueries({ queryKey: ['threads', spaceId] })
   else queryClient.invalidateQueries({ queryKey: ['space', spaceId] })

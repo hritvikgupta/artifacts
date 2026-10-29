@@ -15,6 +15,7 @@ import { ChatPanel } from '@/components/space/chat/ChatPanel'
 import { CommentsPanel, type CommentDraft } from '@/components/space/CommentsPanel'
 import { type CompareSelection, CompareView } from '@/components/space/CompareView'
 import { type DashboardSelection, DashboardView } from '@/components/space/DashboardView'
+import { type DatabaseSelection, DatabaseView } from '@/components/space/DatabaseView'
 import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
 import { type TimelineSelection, TimelineView } from '@/components/space/TimelineView'
@@ -90,6 +91,7 @@ export function SpacePage() {
   const [formQuestion, setFormQuestion] = useState<FormSelection | null>(null)
   const [diagramNode, setDiagramNode] = useState<DiagramSelection | null>(null)
   const [timelineEntry, setTimelineEntry] = useState<TimelineSelection | null>(null)
+  const [databaseRecord, setDatabaseRecord] = useState<DatabaseSelection | null>(null)
   const [codeSelection, setCodeSelection] = useState<CodeSelection | null>(null)
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null)
 
@@ -375,6 +377,9 @@ export function SpacePage() {
               {item.type === 'timeline' && (
                 <TimelineView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setTimelineEntry} />
               )}
+              {item.type === 'database' && (
+                <DatabaseView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDatabaseRecord} />
+              )}
               {item.type === 'code' && (
                 <CodeView
                   key={item.id}
@@ -419,7 +424,7 @@ export function SpacePage() {
                 <SpaceMark space={space} className="mx-auto size-10 rounded-xl text-base" />
                 <h2 className="mt-4 font-semibold">This space is empty</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Ask your agent to add a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, PDF, code or working page here{canEdit ? ', or add one yourself' : ''}.
+                  Ask your agent to add a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, database, PDF, code or working page here{canEdit ? ', or add one yourself' : ''}.
                 </p>
                 {canEdit && (
                   <NewItemMenu
@@ -492,6 +497,8 @@ export function SpacePage() {
                                   ? { label: `Comment on ${diagramNode.label}`, start: () => startComment({ anchor: { kind: 'node', id: diagramNode.id, label: diagramNode.label } }) }
                                   : item.type === 'timeline' && timelineEntry
                                     ? { label: `Comment on ${timelineEntry.title}`, start: () => startComment({ anchor: { kind: 'entry', id: timelineEntry.id, label: timelineEntry.title } }) }
+                                    : item.type === 'database' && databaseRecord
+                                      ? { label: `Comment on ${databaseRecord.title}`, start: () => startComment({ anchor: { kind: 'record', id: databaseRecord.id, label: databaseRecord.title } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection
                                       ? {
                                           label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,

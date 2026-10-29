@@ -2,7 +2,7 @@
  * Renders an item the way people see it: the web app's own view of it (/render/<space>/<item>), opened
  * in the headless browser as the agent's person. The session is made for this one render and deleted
  * after it; it never leaves the server. Used by the render tools of the kinds drawn by the web app
- * (comparisons, dashboards, forms, diagrams, timelines).
+ * (comparisons, dashboards, forms, diagrams, timelines, databases).
  */
 import { createSession, deleteSession, SESSION_COOKIE } from '../auth.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'

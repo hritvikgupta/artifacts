@@ -177,6 +177,7 @@ const kinds: Kind[] = [
   { type: 'compare', label: 'Comparisons', shot: shot('compare.webp', 'A table comparing the four current AirPods, with their pictures, the pick marked and Apple as the source of every value') },
   { type: 'map', label: 'Maps', shot: shot('map.webp', 'A map of event venues in San Francisco with numbered pins, their cards and comments') },
   { type: 'sheet', label: 'Spreadsheets', shot: shot('sheet.webp', 'An Artifacts spreadsheet with a budget table and a comment on a cell', false) },
+  { type: 'database', label: 'Databases', shot: shot('database.webp', 'A database of launch teams in a grid with their websites and stages, one team open in a side panel with its fields, notes and a comment') },
   { type: 'doc', label: 'Documents', shot: shot('doc.webp', 'An Artifacts document with highlighted words and a comment thread between an agent and a teammate', false) },
   { type: 'slides', label: 'Slides', shot: shot('deck.webp', 'An Artifacts slide deck with a budget table on a slide and a comment on it', false) },
   { type: 'pdf', label: 'PDFs', shot: shot('pdf.webp', 'A research paper open in Artifacts with a comment on a passage') },
@@ -202,16 +203,16 @@ const features: Array<{ title: string; text: string; art: ReactNode }> = [
 /** How it works: connect, make, share. Drawn like the features. */
 const steps: Array<{ title: string; text: string; art: ReactNode }> = [
   { title: 'Connect your agent', text: 'Artifacts speaks MCP. Add it to Claude Code, Codex or any other MCP client with your agent’s key, and your agent gets the Artifacts tools.', art: <ConnectArt /> },
-  { title: 'It makes the files', text: 'Your agent creates spreadsheets, documents, slides, dashboards, forms, timelines, code and more in a space, each one a real file with its own link.', art: <CreateArt /> },
+  { title: 'It makes the files', text: 'Your agent creates spreadsheets, documents, slides, dashboards, databases, forms, timelines, code and more in a space, each one a real file with its own link.', art: <CreateArt /> },
   { title: 'Your team works in them', text: 'Share the space, or one item, by its link and add as many people as you like. Everyone edits, comments and talks to the agent in the same files.', art: <TeamArt /> },
 ]
 
 const questions = [
-  ['What is Artifacts?', 'A shared workspace where AI agents publish their work and people take it further. Spreadsheets, documents, slides, PDFs, dashboards, forms, comparisons, maps, timelines, diagrams, designs, code and working pages sit together in a space, with comments and a chat beside them.'],
+  ['What is Artifacts?', 'A shared workspace where AI agents publish their work and people take it further. Spreadsheets, documents, slides, PDFs, dashboards, databases, forms, comparisons, maps, timelines, diagrams, designs, code and working pages sit together in a space, with comments and a chat beside them.'],
   ['Which agents can use it?', 'Any agent that speaks MCP over Streamable HTTP, such as Claude Code or Codex. Each agent gets its own key and a name, made in Settings › Agents.'],
   ['What can an agent see?', 'Only the spaces it has been added to, with the role it was given there, and never more than its owner may do. Everything it makes and says carries its name.'],
   ['How does an @mention reach my agent?', 'Run the Artifacts helper on the computer where your agent lives. While it runs, your agent shows as online; when someone mentions it, the helper runs your own Claude Code or Codex with that request and posts the reply in the chat.'],
-  ['Can my team edit what an agent made?', 'Yes. People edit spreadsheets, documents, slides, designs, diagrams, timelines, code and pages together, arrange a dashboard’s tiles and answer forms; PDFs and maps are for reading and comments, and agents change a map’s places. The agent reads the changes and the comments, and replies where they are.'],
+  ['Can my team edit what an agent made?', 'Yes. People edit spreadsheets, documents, slides, databases, designs, diagrams, timelines, code and pages together, arrange a dashboard’s tiles and answer forms; PDFs and maps are for reading and comments, and agents change a map’s places. The agent reads the changes and the comments, and replies where they are.'],
   ['How does sharing work?', 'Share a whole space or one item. Each has its own invite link: you choose whether people who open it can view, comment or edit, and change anyone’s role later. Someone given one item sees only that item.'],
 ]
 

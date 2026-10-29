@@ -272,6 +272,34 @@ if (!(db.prepare('PRAGMA table_info(spaces)').all() as Array<{ name: string }>).
   if (!columns.includes('publish_boards')) db.exec('ALTER TABLE items ADD COLUMN publish_boards TEXT')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS items_publish_slug ON items(publish_slug)')
 }
+// A database item's tables (with their fields, as JSON) and their records (values by field id, as JSON).
+db.exec(`
+CREATE TABLE IF NOT EXISTS db_tables (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  position REAL NOT NULL,
+  fields TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS db_tables_item ON db_tables(item_id, position);
+CREATE TABLE IF NOT EXISTS db_records (
+  id TEXT PRIMARY KEY,
+  table_id TEXT NOT NULL REFERENCES db_tables(id) ON DELETE CASCADE,
+  position REAL NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS db_records_table ON db_records(table_id, position);
+`)
+// Each record's page: the notes and text under its fields (Markdown), as in Notion.
+{
+  const columns = (db.prepare('PRAGMA table_info(db_records)').all() as Array<{ name: string }>).map((c) => c.name)
+  if (!columns.includes('page')) db.exec('ALTER TABLE db_records ADD COLUMN page TEXT')
+}
+
 // The published version of an item, in parts (its pages, tabs, data, files): what its public page
 // and Make a copy serve, until the owner publishes changes.
 db.exec(`

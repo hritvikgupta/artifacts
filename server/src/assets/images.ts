@@ -27,6 +27,17 @@ export function storeImage(spaceId: string, name: string, mime: string, bytes: B
   return { id, url: `/api/uploads/${id}`, name, mime: type, size: bytes.length }
 }
 
+const MAX_FILE = 25 * 1024 * 1024
+/** Any file a person attaches (a database's file field): stored like an image, served as a download unless it is one. */
+export function storeFile(spaceId: string, name: string, mime: string, bytes: Buffer) {
+  if (bytes.length > MAX_FILE) throw new HTTPException(413, { message: 'Files up to 25 MB.' })
+  const type = mime.split(';')[0].trim().toLowerCase() || 'application/octet-stream'
+  const id = `f_${nanoid(12)}`
+  fs.writeFileSync(uploadPath(id), bytes)
+  db.prepare('INSERT INTO files (id, space_id, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, spaceId, name, type, bytes.length, now())
+  return { id, url: `/api/uploads/${id}`, name, type, size: bytes.length }
+}
+
 export function storedFile(id: string) {
   return db.prepare('SELECT id, space_id, name, mime, size FROM files WHERE id = ?').get(id) as StoredFile | undefined
 }

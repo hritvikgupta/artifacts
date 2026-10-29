@@ -8,6 +8,7 @@ import { PublicCode, PublicDesign, PublicSheet, PublicWorkingPage } from '@/comp
 import { PublicPages, PublicSlides } from '@/components/public/PublicPdf'
 import { CompareView } from '@/components/space/CompareView'
 import { DashboardView } from '@/components/space/DashboardView'
+import { DatabaseView } from '@/components/space/DatabaseView'
 import { DiagramView } from '@/components/space/DiagramView'
 import { FormView } from '@/components/space/FormView'
 import { MapView } from '@/components/space/MapView'
@@ -154,6 +155,8 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
       return <DiagramView {...view} role="view" />
     case 'timeline':
       return <TimelineView {...view} role="view" />
+    case 'database':
+      return <DatabaseView {...view} role="view" source={source} />
     case 'map':
       return <MapView {...view} />
     case 'design':

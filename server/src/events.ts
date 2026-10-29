@@ -13,6 +13,8 @@ export type SpaceEvent =
   | { type: 'sheet'; itemId: string }
   /** Someone sent or changed a response to a form. */
   | { type: 'form'; itemId: string }
+  /** A database's tables, fields or records changed. */
+  | { type: 'database'; itemId: string }
   /** An agent joined, left, came online, started or finished work. */
   | { type: 'agents' }
   /** A chat message, sent whole so open chats add it without asking. */

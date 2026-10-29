@@ -42,10 +42,10 @@ each open thread as a request addressed to you:
 1. `list_comments` for the space (or one item). Each thread has its anchor and the whole conversation.
 2. Read what it points at with its kind's tool: `sheet_inspect_workbook` and `sheet_read_range`,
    `read_doc`, `read_slides`, `read_design`, `read_pdf`, `read_map`, `read_compare`, `read_dashboard`,
-   `read_form`, `read_diagram`, `read_timeline`, `read_code`, `read_page`. Each takes the thread's `item_id`.
+   `read_form`, `read_diagram`, `read_timeline`, `read_database` (and `list_records`), `read_code`, `read_page`. Each takes the thread's `item_id`.
 3. Make the change with the item's own tools, then check it (`check_sheet`, `render_sheet`,
    `render_doc`, `render_slides`, `render_design`, `render_compare`, `render_dashboard`, `render_form`,
-   `render_diagram`, `render_timeline`, `render_page`; for code, the diff `edit_code` returns).
+   `render_diagram`, `render_timeline`, `render_database`, `render_page`; for code, the diff `edit_code` returns).
 4. `reply_comment` saying what you changed (or why you did not, or the question you need answered), with
    `resolve: true` when it is done. Leave it open when you asked a question.
 

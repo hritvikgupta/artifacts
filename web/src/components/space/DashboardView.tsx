@@ -4,91 +4,47 @@ import { type Layout, Responsive, useContainerWidth } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import 'react-resizable/css/styles.css'
 import Markdown from 'react-markdown'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, LayoutDashboard, MessageSquare, WandSparkles } from 'lucide-react'
+import { AlertTriangle, LayoutDashboard, MessageSquare, Search, WandSparkles } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { useBrandFonts } from '@/components/brand/brand'
+import { TileChart } from '@/components/space/DashboardCharts'
+import { DashboardCustomize } from '@/components/space/DashboardLook'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Button } from '@/components/ui/button'
-import { type ChartConfig, ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { api, atLeast, type Item, type ResolvedTile, type Role, type Thread, type TileData } from '@/lib/api'
+import { api, atLeast, type DashboardInfo, type DashboardLook, type Item, type ResolvedTile, type Role, type Thread, type TileData } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** What a new comment would be on: a tile. */
 export type DashboardSelection = { id: string; title: string }
 
-/** A grid row and the gap between rows, in px: a tile h rows tall is h × ROW + (h − 1) × GAP. */
-const ROW = 28
-const GAP = 16
+/** A grid row and the gap between tiles, in px: a tile h rows tall is h × ROW + (h − 1) × GAP (the server's 44 px a row). */
+const ROW = 36
+const GAP = 8
 /** The grid by the width it has: 12 columns, then 6 (headline numbers two to a row), then one. */
 const BREAKPOINTS = { lg: 760, md: 480, sm: 0 }
 const COLUMNS = { lg: 12, md: 6, sm: 1 }
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
-const color = (i: number) => `var(--chart-${(i % 8) + 1})`
 
-type ChartData = Extract<TileData, { kind: 'chart' }>
-type Source = { id: string; title: string }
+/** What every tile takes from the dashboard's look. */
+type Look = { look: DashboardLook; fontReady: number; animate: boolean }
 
-/** Axis ticks in the sheet's own format: percents when its cells show percents, its currency sign when they all carry one. */
-function tickFormat(data: ChartData) {
-  const texts = data.series.flatMap((s) => s.text).filter(Boolean)
-  if (texts.length && texts.every((t) => t.trim().endsWith('%'))) return (v: number) => percent.format(v)
-  const bare = texts.map((t) => t.trim().replace(/^[-(]/, ''))
-  const sign = bare[0]?.match(/^[^\d\s.,]+/)?.[0] ?? ''
-  const prefix = sign && bare.every((t) => t.startsWith(sign)) ? sign : ''
-  return (v: number) => `${v < 0 ? '-' : ''}${prefix}${compact.format(Math.abs(v))}`
-}
-
-/** A tooltip row: the series swatch, its name, and the value as the sheet shows it ("$1,234"). */
-function tooltipRow(config: ChartConfig) {
-  return (value: unknown, name: unknown, entry: { color?: string; payload?: Record<string, unknown> }) => (
-    <div className="flex w-full min-w-36 items-center gap-2">
-      <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: entry.color ?? (entry.payload?.fill as string) }} />
-      <span className="text-muted-foreground">{config[String(name)]?.label ?? String(name)}</span>
-      <span className="ml-auto font-medium text-foreground tabular-nums">{String(entry.payload?.[`t_${String(name)}`] || entry.payload?.text || value)}</span>
-    </div>
-  )
-}
-
-function Sparkline({ values, animate }: { values: Array<number | null>; animate: boolean }) {
-  const rows = values.map((v, i) => ({ i, v }))
-  const last = rows.findLast((r) => r.v !== null)
-  return (
-    <ChartContainer config={{ v: { label: 'Trend', color: color(0) } }} className="aspect-auto h-9 w-full" initialDimension={{ width: 200, height: 36 }}>
-      <LineChart data={rows} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
-        {/* From its lowest to its highest value, so the path shows how it moved. */}
-        <YAxis hide domain={['dataMin', 'dataMax']} />
-        <Line
-          dataKey="v"
-          type="monotone"
-          stroke="var(--color-v)"
-          strokeWidth={2}
-          isAnimationActive={animate}
-          connectNulls
-          dot={(p: { cx?: number; cy?: number; index?: number }) =>
-            p.index === last?.i ? <circle key="end" cx={p.cx} cy={p.cy} r={4} fill={color(0)} stroke="var(--background)" strokeWidth={2} /> : <g key={p.index} />
-          }
-        />
-      </LineChart>
-    </ChartContainer>
-  )
-}
-
-function NumberTile({ tile, data, animate }: { tile: ResolvedTile; data: Extract<TileData, { kind: 'number' }>; animate: boolean }) {
+function NumberTile({ tile, data, look }: { tile: ResolvedTile; data: Extract<TileData, { kind: 'number' }>; look: Look }) {
   const c = data.compare
   const delta = c && data.value !== null && c.value !== null && c.value !== 0 ? (data.value - c.value) / Math.abs(c.value) : null
   const good = delta === null || delta === 0 || !tile.better ? null : delta > 0 === (tile.better === 'higher')
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1.5">
-      <p className="mt-1 truncate text-[2rem] leading-none font-semibold tracking-tight">{data.text || '—'}</p>
+    <div className="flex h-full min-h-0 flex-col">
+      <p className="truncate text-[28px] leading-[34px] font-semibold tracking-[-0.02em] tabular-nums">{data.text || '—'}</p>
       {c && (
-        <p className="flex min-w-0 items-center gap-1.5 text-xs">
+        <p className="mt-1 flex min-w-0 items-center gap-2 text-[12px] leading-5">
           {delta !== null && (
-            <span className={cn('inline-flex shrink-0 items-center font-medium', good === true ? 'text-emerald-700' : good === false ? 'text-rose-700' : 'text-muted-foreground')}>
-              {delta > 0 ? <ArrowUpRight className="size-3.5" /> : delta < 0 ? <ArrowDownRight className="size-3.5" /> : null}
-              {`${delta > 0 ? '+' : ''}${(delta * 100).toFixed(Math.abs(delta) < 0.1 ? 1 : 0)}%`}
+            <span
+              className={cn(
+                'shrink-0 px-1.5 font-medium tabular-nums',
+                good === true ? 'bg-emerald-50 text-emerald-700' : good === false ? 'bg-rose-50 text-rose-700' : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {delta > 0 ? '▲' : delta < 0 ? '▼' : ''} {`${delta > 0 ? '+' : ''}${(delta * 100).toFixed(Math.abs(delta) < 0.1 ? 1 : 0)}%`}
             </span>
           )}
           <span className="truncate text-muted-foreground" title={`${tile.compare_label ?? 'Compared with'}: ${c.text}`}>
@@ -96,147 +52,67 @@ function NumberTile({ tile, data, animate }: { tile: ResolvedTile; data: Extract
           </span>
         </p>
       )}
-      {data.trend && (
-        <div className="mt-auto">
-          <Sparkline values={data.trend} animate={animate} />
+      {/* The trend line takes whatever height the tile has under the figure. */}
+      {data.trend && look.look.trends !== false && (
+        <div className="-mx-1 mt-1.5 min-h-9 flex-1">
+          <TileChart tile={tile} data={data} {...look} />
         </div>
       )}
     </div>
   )
 }
 
-function ChartTile({ tile, data, animate }: { tile: ResolvedTile; data: ChartData; animate: boolean }) {
-  const series = data.series
-  const many = series.length > 1
-  if (tile.kind === 'pie') {
-    const s = series[0]
-    const rows = data.categories.map((_, i) => ({ key: `c${i}`, value: s?.values[i] ?? 0, text: s?.text[i] ?? '', fill: color(i) }))
-    const config: ChartConfig = Object.fromEntries(data.categories.map((c, i) => [`c${i}`, { label: c, color: color(i) }]))
-    return (
-      <ChartContainer config={config} className="aspect-auto h-full w-full">
-        <PieChart>
-          <ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel formatter={tooltipRow(config) as never} />} />
-          <Pie data={rows} dataKey="value" nameKey="key" innerRadius="52%" outerRadius="82%" stroke="var(--background)" strokeWidth={2} isAnimationActive={animate} />
-          <ChartLegend content={<ChartLegendContent nameKey="key" />} className="flex-wrap gap-y-1" />
-        </PieChart>
-      </ChartContainer>
-    )
-  }
-  const config: ChartConfig = Object.fromEntries(series.map((s, i) => [`s${i}`, { label: s.name, color: color(i) }]))
-  const rows = data.categories.map((c, r) => ({ category: c, ...Object.fromEntries(series.flatMap((s, i) => [[`s${i}`, s.values[r]], [`t_s${i}`, s.text[r]]])) }))
-  const tooltip = <ChartTooltip content={<ChartTooltipContent formatter={tooltipRow(config) as never} />} />
-  const legend = many && <ChartLegend content={<ChartLegendContent />} />
-  const grid = <CartesianGrid vertical={false} />
-  const valueAxis = { tickLine: false, axisLine: false, tickFormatter: tickFormat(data) }
-  const categoryAxis = { tickLine: false, axisLine: false, tickMargin: 8, minTickGap: 12 }
-  const margin = { top: 8, right: 12, left: 0, bottom: 0 }
-  let chart: ReactNode
-  if (tile.kind === 'line') {
-    chart = (
-      <LineChart data={rows} margin={margin} accessibilityLayer>
-        {grid}
-        <XAxis dataKey="category" {...categoryAxis} />
-        <YAxis width={52} {...valueAxis} />
-        {tooltip}
-        {series.map((_, i) => (
-          <Line key={i} dataKey={`s${i}`} type="monotone" stroke={`var(--color-s${i})`} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: 'var(--background)', strokeWidth: 2 }} connectNulls isAnimationActive={animate} />
-        ))}
-        {legend}
-      </LineChart>
-    )
-  } else if (tile.kind === 'area') {
-    chart = (
-      <AreaChart data={rows} margin={margin} accessibilityLayer>
-        {grid}
-        <XAxis dataKey="category" {...categoryAxis} />
-        <YAxis width={52} {...valueAxis} />
-        {tooltip}
-        {series.map((_, i) => (
-          <Area key={i} dataKey={`s${i}`} type="monotone" stackId={tile.stacked ? 'a' : undefined} stroke={`var(--color-s${i})`} strokeWidth={2} fill={`var(--color-s${i})`} fillOpacity={0.1} connectNulls isAnimationActive={animate} />
-        ))}
-        {legend}
-      </AreaChart>
-    )
-  } else {
-    // Bars: at most 24 px thick, rounded at the value end, square at the baseline; stacked segments
-    // and neighbouring bars are parted by the surface color.
-    const end: [number, number, number, number] = tile.horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]
-    chart = (
-      <BarChart data={rows} layout={tile.horizontal ? 'vertical' : 'horizontal'} margin={margin} barGap={2} accessibilityLayer>
-        <CartesianGrid vertical={!!tile.horizontal} horizontal={!tile.horizontal} />
-        {tile.horizontal ? (
-          <>
-            <XAxis type="number" {...valueAxis} />
-            <YAxis type="category" dataKey="category" width={112} tickLine={false} axisLine={false} interval={0} />
-          </>
-        ) : (
-          <>
-            <XAxis dataKey="category" {...categoryAxis} />
-            <YAxis width={52} {...valueAxis} />
-          </>
-        )}
-        {tooltip}
-        {series.map((_, i) => (
-          <Bar
-            key={i}
-            dataKey={`s${i}`}
-            fill={`var(--color-s${i})`}
-            maxBarSize={24}
-            stackId={tile.stacked ? 'a' : undefined}
-            radius={!tile.stacked || i === series.length - 1 ? end : 0}
-            stroke={tile.stacked ? 'var(--background)' : undefined}
-            strokeWidth={tile.stacked ? 2 : 0}
-            isAnimationActive={animate}
-          />
-        ))}
-        {legend}
-      </BarChart>
-    )
-  }
+/**
+ * A table fills its tile: spare height is shared by the rows, more rows than fit scroll under a fixed
+ * header. With the look's search bar, only the rows with the words typed in any cell show, at their own
+ * height.
+ */
+function TableTile({ data, query }: { data: Extract<TileData, { kind: 'table' }>; query: string }) {
+  const words = query.trim().toLowerCase()
+  const rows = words ? data.rows.filter((r) => r.some((v) => v.toLowerCase().includes(words))) : data.rows
   return (
-    <ChartContainer config={config} className="aspect-auto h-full w-full">
-      {chart as never}
-    </ChartContainer>
-  )
-}
-
-function TableTile({ data }: { data: Extract<TileData, { kind: 'table' }> }) {
-  return (
-    <div className="-mx-4 h-full overflow-auto">
-      <Table className="text-[13px]">
-        <TableHeader className="sticky top-0 bg-background">
-          <TableRow>
+    <div className="-mx-3 h-full overflow-auto">
+      <table className={cn('w-full border-collapse text-[12.5px]', !words && 'h-full')}>
+        <thead className="sticky top-0 z-10 bg-background">
+          <tr className="h-[30px] border-y">
             {data.header.map((h, c) => (
-              <TableHead key={c} className={cn('h-8 px-4 text-xs', data.numeric[c] && 'text-right')}>
+              <th key={c} className={cn('px-3 text-left align-middle text-[11px] font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase', data.numeric[c] && 'text-right')}>
                 {h}
-              </TableHead>
+              </th>
             ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {data.rows.map((r, i) => (
-            <TableRow key={i}>
+          </tr>
+        </thead>
+        <tbody>
+          {!rows.length && (
+            <tr className="h-[29px]">
+              <td colSpan={data.header.length} className="px-3 align-middle text-muted-foreground">
+                No rows with “{query.trim()}”
+              </td>
+            </tr>
+          )}
+          {rows.map((r, i) => (
+            <tr key={i} className="h-[29px] border-b last:border-b-0 hover:bg-muted/50">
               {r.map((v, c) => (
-                <TableCell key={c} className={cn('px-4 py-1.5', data.numeric[c] && 'text-right tabular-nums')}>
+                <td key={c} className={cn('px-3 align-middle whitespace-nowrap', data.numeric[c] && 'text-right tabular-nums')}>
                   {v}
-                </TableCell>
+                </td>
               ))}
-            </TableRow>
+            </tr>
           ))}
-        </TableBody>
-      </Table>
+        </tbody>
+      </table>
     </div>
   )
 }
 
 function TextTile({ text }: { text: string }) {
   return (
-    <div className="h-full overflow-auto text-[14px] leading-relaxed">
+    <div className="h-full overflow-auto text-[13.5px] leading-relaxed">
       <Markdown
         components={{
-          h1: ({ children }) => <h3 className="mb-2 text-lg font-semibold">{children}</h3>,
-          h2: ({ children }) => <h3 className="mt-3 mb-1.5 text-base font-semibold first:mt-0">{children}</h3>,
-          h3: ({ children }) => <h4 className="mt-3 mb-1 text-sm font-semibold first:mt-0">{children}</h4>,
+          h1: ({ children }) => <h3 className="mb-2 text-base font-semibold">{children}</h3>,
+          h2: ({ children }) => <h3 className="mt-3 mb-1.5 text-[14px] font-semibold first:mt-0">{children}</h3>,
+          h3: ({ children }) => <h4 className="mt-3 mb-1 text-[13px] font-semibold first:mt-0">{children}</h4>,
           p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
           ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
@@ -274,14 +150,29 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
 }) {
   const query = useQuery({
     queryKey: ['dashboard', item.id, item.updated_at, source],
-    queryFn: () => api.get<{ subtitle?: string; sources: Source[]; tiles: ResolvedTile[] }>(source ? `${source}/dashboard` : `/items/${item.id}/dashboard`),
+    queryFn: () => api.get<DashboardInfo>(source ? `${source}/dashboard` : `/items/${item.id}/dashboard`),
     placeholderData: (prev) => prev,
   })
   const tiles = useMemo(() => query.data?.tiles ?? [], [query.data])
   const [selected, setSelected] = useState<string | null>(null)
+  /** What is typed in each table's search bar, by tile. */
+  const [searches, setSearches] = useState<Record<string, string>>({})
   const canEdit = atLeast(role, 'edit') && !render
   const animate = !render
   const navigate = useNavigate()
+  const lookData = query.data?.look
+  const font = lookData?.font
+  useBrandFonts(query.data?.font_href)
+  const [fontReady, setFontReady] = useState(0)
+  useEffect(() => {
+    if (!font) return
+    let live = true
+    document.fonts.load(`12px '${font}'`).then(() => live && setFontReady((n) => n + 1), () => {})
+    return () => {
+      live = false
+    }
+  }, [font])
+  const look = useMemo<Look>(() => ({ look: lookData ?? {}, fontReady, animate }), [lookData, fontReady, animate])
 
   useEffect(() => {
     if (query.data) onReady?.()
@@ -330,13 +221,13 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
         {t.error}
       </p>
     ) : t.data?.kind === 'number' ? (
-      <NumberTile tile={t} data={t.data} animate={animate} />
-    ) : t.data?.kind === 'chart' ? (
-      <ChartTile tile={t} data={t.data} animate={animate} />
+      <NumberTile tile={t} data={t.data} look={look} />
     ) : t.data?.kind === 'table' ? (
-      <TableTile data={t.data} />
+      <TableTile data={t.data} query={look.look.search ? (searches[t.id] ?? '') : ''} />
     ) : t.kind === 'text' && t.text ? (
       <TextTile text={t.text} />
+    ) : t.data ? (
+      <TileChart tile={t} data={t.data} {...look} />
     ) : null
     return (
       <div
@@ -344,26 +235,40 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
         data-tile={t.id}
         onClick={() => setSelected(t.id)}
         className={cn(
-          'flex h-full min-h-0 flex-col overflow-hidden rounded-xl border bg-background shadow-xs',
-          selected === t.id && 'ring-2 ring-foreground/25',
-          comments && 'ring-2 ring-amber-300',
+          'flex h-full min-h-0 flex-col overflow-hidden border bg-background',
+          selected === t.id && 'outline-2 -outline-offset-1 outline-foreground/40',
+          comments && 'outline-2 -outline-offset-1 outline-amber-400',
         )}
       >
         {t.kind !== 'text' && (
-          <div className={cn('dash-handle flex shrink-0 items-start gap-2 px-4 pt-3', canEdit && 'cursor-grab active:cursor-grabbing')}>
+          <div className={cn('dash-handle flex shrink-0 items-start gap-2 px-3 pt-2.5', canEdit && 'cursor-grab active:cursor-grabbing')}>
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-[13px] font-medium">
+              <h3 className="truncate text-[13px] leading-[18px] font-medium">
                 {t.title}
                 {/* A headline number's note shares the title's line, so the tile stays as short as its figure. */}
                 {t.kind === 'number' && t.note && <span className="font-normal text-muted-foreground"> · {t.note}</span>}
               </h3>
-              {t.note && t.kind !== 'number' && <p className="truncate text-[11px] text-muted-foreground">{t.note}</p>}
+              {t.note && t.kind !== 'number' && <p className="truncate text-[11.5px] leading-4 text-muted-foreground">{t.note}</p>}
             </div>
+            {t.kind === 'table' && look.look.search && t.data?.kind === 'table' && (
+              // Takes the title's 18 px line, so the tile is as tall with the search bar as without.
+              <label className="-my-0.5 flex h-[22px] w-44 shrink-0 items-center gap-1.5 border bg-background px-1.5 focus-within:border-foreground/40">
+                <Search className="size-3 shrink-0 text-muted-foreground" />
+                <input
+                  type="search"
+                  value={searches[t.id] ?? ''}
+                  onChange={(e) => setSearches((q) => ({ ...q, [t.id]: e.target.value }))}
+                  placeholder={`Search ${t.data.rows.length} rows`}
+                  aria-label={`Search ${t.title}`}
+                  className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
+                />
+              </label>
+            )}
             {comments && (
               <button
                 type="button"
                 aria-label="Open the comments on this tile"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900"
+                className="inline-flex shrink-0 items-center gap-1 bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900"
                 onClick={(e) => {
                   e.stopPropagation()
                   onFocusThread(comments[0].id)
@@ -374,9 +279,9 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
             )}
           </div>
         )}
-        <div className={cn('min-h-0 flex-1 px-4 pb-3', t.kind === 'text' ? 'dash-handle pt-3' : 'pt-2', t.kind === 'text' && canEdit && 'cursor-grab')}>{body}</div>
+        <div className={cn('min-h-0 flex-1 px-3', t.kind === 'text' ? 'dash-handle py-2.5' : t.kind === 'table' ? 'pt-2' : 'pt-2 pb-2.5', t.kind === 'text' && canEdit && 'cursor-grab')}>{body}</div>
         {!!t.problems?.length && !t.error && (
-          <p className="flex shrink-0 items-center gap-1.5 truncate border-t bg-amber-50/60 px-4 py-1 text-[11px] text-amber-900" title={t.problems.join('\n')}>
+          <p className="flex shrink-0 items-center gap-1.5 truncate border-t bg-amber-50/60 px-3 py-1 text-[11px] text-amber-900" title={t.problems.join('\n')}>
             <AlertTriangle className="size-3 shrink-0" />
             <span className="truncate">{t.problems[0]}</span>
           </p>
@@ -386,8 +291,8 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
   }
 
   return (
-    <div className={cn('flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
+    <div className={cn('flex flex-col bg-muted/60', render ? 'min-h-svh' : 'h-full min-h-0')} style={font ? { fontFamily: `'${font}', ui-sans-serif, system-ui, sans-serif` } : undefined}>
+      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5">
         <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{query.data?.subtitle}</p>
         {!!query.data?.sources.length && (
           <p className="flex min-w-0 shrink items-center gap-1.5 text-xs text-muted-foreground">
@@ -399,7 +304,7 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
                 disabled={render || !!source}
                 title={source ? src.title : `Open ${src.title}`}
                 onClick={() => navigate(`/s/${item.space_id}/${src.id}`)}
-                className="inline-flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 font-medium text-foreground hover:bg-muted"
+                className="inline-flex min-w-0 items-center gap-1 px-1 py-0.5 font-medium text-foreground hover:bg-muted"
               >
                 <ItemIcon type="sheet" className="size-3.5" />
                 <span className="truncate">{src.title}</span>
@@ -408,14 +313,15 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
             ))}
           </p>
         )}
+        {canEdit && <DashboardCustomize item={item} look={lookData ?? {}} />}
         {canEdit && (
-          <Button size="sm" variant="outline" onClick={() => api.post(`/items/${item.id}/tidy`, {}).catch((err) => toast.error((err as Error).message))}>
+          <Button size="sm" variant="outline" className="rounded-none" onClick={() => api.post(`/items/${item.id}/tidy`, {}).catch((err) => toast.error((err as Error).message))}>
             <WandSparkles /> Tidy up
           </Button>
         )}
       </div>
       <div className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}>
-        <TileGrid itemId={item.id} tiles={tiles} canEdit={canEdit}>
+        <TileGrid itemId={item.id} tiles={tiles} canEdit={canEdit} fixed={!!render}>
           {tile}
         </TileGrid>
       </div>
@@ -449,8 +355,16 @@ function narrow(tiles: ResolvedTile[], cols: number): Layout {
  * The tiles on the grid at the container's width: 12 columns where there is room, 6 or one where there
  * is not. On 12 columns people with edit access drag and resize; that layout is saved for everyone.
  */
-function TileGrid({ itemId, tiles, canEdit, children }: { itemId: string; tiles: ResolvedTile[]; canEdit: boolean; children: (t: ResolvedTile) => ReactNode }) {
-  const { width, containerRef, mounted } = useContainerWidth()
+function TileGrid({ itemId, tiles, canEdit, fixed, children }: { itemId: string; tiles: ResolvedTile[]; canEdit: boolean; fixed: boolean; children: (t: ResolvedTile) => ReactNode }) {
+  // Laid out once the real width is known, never first at a default width.
+  const measured = useContainerWidth({ measureBeforeMount: true })
+  const { containerRef, mounted } = measured
+  // A screenshot keeps the width it was laid out at, whatever the capture does to the window while it shoots.
+  const [first, setFirst] = useState(0)
+  useEffect(() => {
+    if (fixed && mounted && !first && measured.width) setFirst(measured.width)
+  }, [fixed, mounted, first, measured.width])
+  const width = fixed && first ? first : measured.width
   const layouts = useMemo(
     () => ({
       lg: tiles.map((t) => ({ i: t.id, x: t.x, y: t.y, w: t.w, h: t.h, minW: 2, minH: t.kind === 'number' ? 3 : t.kind === 'text' ? 2 : 4 })),
@@ -471,7 +385,10 @@ function TileGrid({ itemId, tiles, canEdit, children }: { itemId: string; tiles:
   }
 
   return (
-    <div ref={containerRef} className="mx-auto max-w-[1400px]">
+    <div
+      ref={containerRef}
+      className="mx-auto max-w-[1400px] [&_.react-grid-item:hover>.react-resizable-handle]:opacity-60 [&_.react-resizable-handle]:opacity-0 [&_.react-resizable-handle]:transition-opacity"
+    >
       {mounted && (
         <Responsive
           width={width}
@@ -480,8 +397,8 @@ function TileGrid({ itemId, tiles, canEdit, children }: { itemId: string; tiles:
           layouts={layouts}
           rowHeight={ROW}
           margin={[GAP, GAP]}
-          containerPadding={[20, 20]}
-          dragConfig={{ enabled: canEdit && wide, handle: '.dash-handle', cancel: 'button,a' }}
+          containerPadding={[12, 12]}
+          dragConfig={{ enabled: canEdit && wide, handle: '.dash-handle', cancel: 'button,a,input,label' }}
           resizeConfig={{ enabled: canEdit && wide }}
           onDragStop={(next) => wide && saveLayout(next)}
           onResizeStop={(next) => wide && saveLayout(next)}

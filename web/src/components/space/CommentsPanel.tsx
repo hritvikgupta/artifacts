@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, ChevronRight, ClipboardList, FileCode2, GanttChart, Image, Workflow, Columns3, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, Trash2 } from 'lucide-react'
+import { Bot, Check, ChevronRight, ClipboardList, FileCode2, GanttChart, Image, Workflow, Columns3, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, Trash2, Table2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentBadge } from '@/components/AgentBadge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -77,6 +77,14 @@ function AnchorLabel({ anchor }: { anchor: Anchor }) {
     return (
       <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-800 ring-1 ring-teal-200 ring-inset">
         <LayoutDashboard className="size-3 shrink-0" />
+        <span className="truncate">{anchor.label}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'record') {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-lime-50 px-1.5 py-0.5 text-[11px] font-medium text-lime-800 ring-1 ring-lime-200 ring-inset">
+        <Table2 className="size-3 shrink-0" />
         <span className="truncate">{anchor.label}</span>
       </span>
     )
@@ -328,6 +336,8 @@ export function CommentsPanel(props: Props) {
                       ? 'Select a node, then comment on it.'
                       : item.type === 'timeline'
                         ? 'Select an entry on the chart or in the list, then comment on it.'
+                        : item.type === 'database'
+                          ? 'Open a record, then comment on it.'
                         : 'Select text on a page to comment on it.'
 
   return (

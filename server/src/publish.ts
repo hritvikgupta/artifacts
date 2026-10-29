@@ -17,6 +17,7 @@ import { readFiles } from './code/files.ts'
 import { composedPage as composedCode } from './code/page.ts'
 import type { Files } from './code/versions.ts'
 import { resolveDashboard } from './dashboards/dashboard.ts'
+import { restoreSnapshot, type Snapshot, snapshot } from './databases/database.ts'
 import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
 import { type FormData, formData, surveyJson } from './forms/form.ts'
@@ -65,6 +66,9 @@ export async function contentHash(item: Item): Promise<string> {
       break
     case 'dashboard':
       h.update(JSON.stringify(resolveDashboard(item)))
+      break
+    case 'database':
+      h.update(JSON.stringify(snapshot(item).tables))
       break
     case 'design':
       for (const f of listFiles(item.id)) h.update(f.path).update('\0').update(f.content).update('\0')
@@ -159,6 +163,8 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
       }
       return json(out)
     }
+    case 'database.database':
+      return json(snapshot(item))
     case 'form.form':
       return json({ survey: surveyJson(item, formContent(item)), data: formContent(item) })
     case 'design.design':
@@ -185,6 +191,7 @@ function partNames(item: Item): string[] {
     map: [],
     diagram: [],
     timeline: [],
+    database: ['database'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
     page: ['code', 'page'],
@@ -376,6 +383,11 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'diagram':
     case 'timeline':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
+    case 'database': {
+      const copy = createItem(spaceId, 'database', title, actor)
+      restoreSnapshot(copy, data(publishedJson<Snapshot>(item.id, 'database')!))
+      return copy
+    }
     case 'design': {
       const design = publishedJson<{ files: Array<{ path: string; content: string }> }>(item.id, 'design')!
       const copy = createItem(spaceId, 'design', title, actor)

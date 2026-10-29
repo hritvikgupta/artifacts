@@ -259,6 +259,13 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     })
   })
 
+  /** The database as published: its tables, fields and records; files point at this page's copies. */
+  app.get('/database', async (c) => {
+    const o = await open(c)
+    kind(o, 'database')
+    return c.json(JSON.parse(JSON.stringify(await partJson(o, 'database')).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)))
+  })
+
   app.get('/dashboard', async (c) => {
     const o = await open(c)
     kind(o, 'dashboard')

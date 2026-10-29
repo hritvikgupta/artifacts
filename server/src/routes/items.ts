@@ -4,8 +4,9 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createCodeItem, createCompareItem, createDashboardItem, createDesignItem, createDiagramItem, createFormItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
-import { dashboardData, flow, pack, resolveDashboard, saveDashboard } from '../dashboards/dashboard.ts'
+import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
+import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
 import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
 import { applyOps as timelineOps, saveTimeline, timelineData } from '../timelines/timeline.ts'
@@ -19,7 +20,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page']), title: z.string().max(200) }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database']), title: z.string().max(200) }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -45,7 +46,9 @@ items.post('/spaces/:id/items', async (c) => {
                         ? createCodeItem(spaceId, actor, b.title)
                         : b.type === 'page'
                           ? createPageItem(spaceId, actor, b.title)
-                          : createSlidesItem(spaceId, actor, b.title)
+                          : b.type === 'database'
+                            ? createDatabaseItem(spaceId, actor, b.title)
+                            : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
 
@@ -105,6 +108,70 @@ items.put('/items/:id/layout', async (c) => {
   }))
   saveDashboard(item, { ...data, tiles })
   return c.json({ ok: true })
+})
+
+/** People who can edit a dashboard change how it looks (its Customize panel); null clears a part. */
+items.patch('/items/:id/dashboard/look', async (c) => {
+  const b = await body(c, z.object({
+    palette: z.enum(PALETTES).nullable().optional(),
+    scale: z.enum(SCALES).nullable().optional(),
+    font: z.string().max(80).nullable().optional(),
+    trends: z.boolean().optional(),
+    search: z.boolean().optional(),
+  }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'dashboard') throw new HTTPException(400, { message: 'Not a dashboard.' })
+  const data = dashboardData(item)
+  const look = cleanDashboardLook({ ...data.look, ...b })
+  const tiles = b.trends !== undefined ? fitNumbers(data.tiles, look) : data.tiles
+  saveDashboard(item, { ...data, look, tiles })
+  return c.json({ ok: true })
+})
+
+/** A database's tables with their fields and record counts, and the space's people. */
+items.get('/items/:id/database', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'database') throw new HTTPException(400, { message: 'Not a database.' })
+  return c.json(databaseView(item))
+})
+
+/** One table's records, and the names of the records its links point at. */
+items.get('/items/:id/database/tables/:table/records', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'database') throw new HTTPException(400, { message: 'Not a database.' })
+  return c.json(recordsView(item, c.req.param('table')))
+})
+
+/** One record's page: the notes under its fields, in Markdown. */
+items.get('/items/:id/database/records/:record/page', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'database') throw new HTTPException(400, { message: 'Not a database.' })
+  return c.json(recordPage(item, c.req.param('record')))
+})
+
+/** What people do in a database — tables, fields and records added, changed, moved, removed — applied in order, all or none. */
+items.post('/items/:id/database/ops', async (c) => {
+  const values = z.record(z.string(), z.unknown())
+  const field = z.object({ name: z.string().max(100).optional(), type: z.enum(FIELD_TYPES).optional(), choices: z.array(z.string().max(200)).max(200).optional(), format: z.enum(['plain', 'currency', 'percent']).optional(), currency: z.string().max(3).optional(), decimals: z.number().int().min(0).max(6).optional(), link: z.string().max(40).optional(), width: z.number().optional() })
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('add_table'), name: z.string().max(100), fields: z.array(field).max(80).optional() }),
+      z.object({ op: z.literal('rename_table'), table: z.string(), name: z.string().max(100) }),
+      z.object({ op: z.literal('remove_table'), table: z.string() }),
+      z.object({ op: z.literal('move_table'), table: z.string(), to: z.number().int().min(0) }),
+      z.object({ op: z.literal('add_field'), table: z.string(), field, at: z.number().int().min(0).optional() }),
+      z.object({ op: z.literal('change_field'), table: z.string(), field: z.string(), changes: field }),
+      z.object({ op: z.literal('remove_field'), table: z.string(), field: z.string() }),
+      z.object({ op: z.literal('move_field'), table: z.string(), field: z.string(), to: z.number().int().min(0) }),
+      z.object({ op: z.literal('add_records'), table: z.string(), records: z.array(z.object({ id: z.string().max(40).optional(), values, page: z.string().nullable().optional() })).max(1000), after: z.string().nullable().optional() }),
+      z.object({ op: z.literal('update_records'), table: z.string(), records: z.array(z.object({ id: z.string(), values: values.optional(), page: z.string().nullable().optional() })).max(1000) }),
+      z.object({ op: z.literal('delete_records'), table: z.string(), ids: z.array(z.string()).max(5000) }),
+    ])).max(200),
+  }))
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  if (item.type !== 'database') throw new HTTPException(400, { message: 'Not a database.' })
+  return c.json(databaseOps(item, b.ops as DatabaseOp[], actor))
 })
 
 /** Tidy up: every tile laid out again in reading order, in full rows. */

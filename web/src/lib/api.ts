@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database'
 
 export type User = { id: string; email: string; name: string; color: string }
 export type Member = User & { role: Role; joined_at: number }
@@ -144,7 +144,7 @@ export type CompareOption = {
   values: Record<string, CompareCell>
 }
 
-export type TileKind = 'number' | 'line' | 'bar' | 'area' | 'pie' | 'table' | 'text'
+export type TileKind = 'number' | 'line' | 'bar' | 'area' | 'pie' | 'histogram' | 'boxplot' | 'scatter' | 'heatmap' | 'treemap' | 'sunburst' | 'sankey' | 'table' | 'text'
 /** A tile on a dashboard's 12-column grid; its numbers come from `range` on the spreadsheet `sheet`. */
 export type DashboardTile = {
   id: string
@@ -160,6 +160,7 @@ export type DashboardTile = {
   series_in?: 'columns' | 'rows'
   stacked?: boolean
   horizontal?: boolean
+  bins?: number
   text?: string
   x: number
   y: number
@@ -172,8 +173,40 @@ export type TileData =
   | { kind: 'number'; value: number | null; text: string; compare?: { value: number | null; text: string }; trend?: Array<number | null> }
   | { kind: 'chart'; categories: string[]; series: ChartSeries[] }
   | { kind: 'table'; header: string[]; rows: string[][]; numeric: boolean[] }
+  | { kind: 'bins'; name: string; bins: Array<{ x0: number; x1: number; count: number }>; sample: string[] }
+  | { kind: 'boxes'; boxes: TileBox[]; sample: string[] }
+  | { kind: 'points'; x_name: string; y_name: string; groups: Array<{ name: string; points: TilePoint[] }> }
+  | { kind: 'matrix'; x: string[]; y: string[]; cells: Array<[number, number, number | null, string]> }
+  | { kind: 'tree'; nodes: TreeNode[]; sample: string[] }
+  | { kind: 'flows'; nodes: string[]; links: Array<{ source: string; target: string; value: number; text: string }> }
   | { kind: 'text' }
+/** A box of a box plot: whiskers at the last values within 1.5 × IQR, outliers past them. */
+export type TileBox = { name: string; n: number; low: number; q1: number; median: number; q3: number; high: number; outliers: number[] }
+export type TilePoint = { x: number; y: number; x_text: string; y_text: string; label?: string }
+export type TreeNode = { name: string; value?: number; text?: string; children?: TreeNode[] }
 export type ResolvedTile = DashboardTile & { data?: TileData; error?: string; problems?: string[] }
+export type PaletteName = 'artifacts' | 'tableau10' | 'category10' | 'set2' | 'okabe-ito'
+export type ScaleName = 'scheme' | 'blues' | 'greens' | 'viridis' | 'cividis'
+/** How a dashboard looks (its Customize panel; agents set the same with create_dashboard and update_dashboard). */
+export type DashboardLook = { palette?: PaletteName; scale?: ScaleName; font?: string; trends?: false; search?: true }
+/** A dashboard as the page draws it: its tiles with their numbers, its look, the sheets it reads. */
+export type DashboardInfo = { subtitle?: string; look: DashboardLook; font_href: string | null; sources: Array<{ id: string; title: string }>; tiles: ResolvedTile[] }
+
+export type FieldType = 'text' | 'long_text' | 'number' | 'checkbox' | 'select' | 'multi_select' | 'date' | 'url' | 'email' | 'phone' | 'file' | 'person' | 'link'
+/** A field of a database table (the server's Field); the first one names each record. */
+export type DbField = { id: string; name: string; type: FieldType; choices?: string[]; format?: 'plain' | 'currency' | 'percent'; currency?: string; decimals?: number; link?: string; width?: number }
+export type DbTable = { id: string; name: string; fields: DbField[]; count: number }
+export type DbPerson = { id: string; name: string; color: string }
+export type DbFile = { id: string; name: string; size: number; type: string; url: string }
+export type DbValue = string | number | boolean | string[] | DbFile[] | null
+/** A record: its values by field id, and its page (notes under its fields, Markdown; read on its own, has_page says one is there). */
+export type DbRecord = { id: string; values: Record<string, DbValue>; page: string | null; has_page?: boolean; created_by: string | null; created_at: number; updated_at: number }
+/** A database's tables and the space's people (GET /items/:id/database). */
+export type DatabaseInfo = { tables: DbTable[]; people: DbPerson[] }
+/** One table's records, and the names of the records its links point at, by table. */
+export type DbRecords = { table: string; records: DbRecord[]; links: Record<string, Array<{ id: string; label: string }>> }
+/** A published database, whole. */
+export type DatabaseSnapshot = { tables: Array<{ id: string; name: string; fields: DbField[]; records: DbRecord[] }>; people: DbPerson[] }
 
 export type QuestionType = 'short_text' | 'long_text' | 'number' | 'email' | 'date' | 'single_choice' | 'multi_choice' | 'dropdown' | 'rating' | 'nps' | 'yes_no' | 'ranking' | 'matrix'
 export type FormAnswer = string | number | boolean | string[] | Record<string, string> | null
@@ -270,6 +303,8 @@ export type Anchor =
   | { kind: 'option'; id: string; criterion?: string; label: string }
   /** A tile on a dashboard, by its id; `label` is its title. */
   | { kind: 'tile'; id: string; label: string }
+  /** A record in a database, by its id; `label` is "Table › its first field". */
+  | { kind: 'record'; id: string; label: string }
   /** A question on a form, by its name; `label` is its title. */
   | { kind: 'question'; name: string; label: string }
   /** A node in a diagram, by its id; `label` is its label. */

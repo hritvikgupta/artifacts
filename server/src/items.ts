@@ -12,7 +12,8 @@ import { docName } from './docs/docs.ts'
 import { type Cell, sheets } from './sheets/engine.ts'
 import { createDesign, starterBoard } from './design/design.ts'
 import { addCriteria, addOptions } from './compare/compare.ts'
-import { cleanTiles } from './dashboards/dashboard.ts'
+import { cleanDashboardLook, cleanTiles, fitNumbers } from './dashboards/dashboard.ts'
+import { type FieldInput, seedTables } from './databases/database.ts'
 import { addEdges, addGroups, addNodes, checkDiagram, type DiagramData, DIRECTIONS } from './diagrams/diagram.ts'
 import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
 import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
@@ -116,9 +117,25 @@ export function createCompareItem(
 }
 
 /** A dashboard or report: tiles reading ranges of the space's sheets, and text; with none yet, an empty one an agent fills. */
-export function createDashboardItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; tiles?: Array<Record<string, unknown>> } = {}) {
-  const tiles = cleanTiles(input.tiles ?? [], spaceId)
-  return createItem(spaceId, 'dashboard', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), tiles })
+export function createDashboardItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; look?: Record<string, unknown>; tiles?: Array<Record<string, unknown>> } = {}) {
+  const look = cleanDashboardLook(input.look)
+  const tiles = fitNumbers(cleanTiles(input.tiles ?? [], spaceId), look)
+  return createItem(spaceId, 'dashboard', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), ...(look ? { look } : {}), tiles })
+}
+
+/**
+ * A database (Airtable-style tables): the tables given, with their fields and records; with none, one
+ * table to fill. A table that does not check out undoes the whole item, so nothing half-made is left.
+ */
+export function createDatabaseItem(spaceId: string, actor: Actor, title: string, tables?: Array<{ name: string; fields?: FieldInput[]; records?: Array<Record<string, unknown>> }>) {
+  const item = createItem(spaceId, 'database', title, actor)
+  try {
+    seedTables(item, tables, actor)
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+  return item
 }
 
 /** A form or survey; with no questions yet, an empty one an agent fills. */

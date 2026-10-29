@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { requireActor } from '../auth.ts'
-import { storedFile, storeImage, uploadPath } from '../assets/images.ts'
+import { IMAGE_TYPES, storedFile, storeFile, storeImage, uploadPath } from '../assets/images.ts'
 import { guestItems, requireSpace, roleOf } from '../spaces.ts'
 
 export const uploads = new Hono()
@@ -18,6 +18,15 @@ uploads.post('/spaces/:id/uploads', async (c) => {
   return c.json({ url: stored.url })
 })
 
+/** A file of any kind attached to a database record: stored in the space, up to 25 MB. */
+uploads.post('/spaces/:id/files', async (c) => {
+  const actor = requireActor(c)
+  requireSpace(c.req.param('id'), actor, 'edit')
+  const file = (await c.req.formData()).get('file')
+  if (!(file instanceof File)) throw new HTTPException(400, { message: 'Send the file as form field "file".' })
+  return c.json(storeFile(c.req.param('id'), file.name, file.type, Buffer.from(await file.arrayBuffer())))
+})
+
 uploads.get('/uploads/:fileId', (c) => {
   const file = storedFile(c.req.param('fileId'))
   if (!file) throw new HTTPException(404, { message: 'No file.' })
@@ -27,6 +36,13 @@ uploads.get('/uploads/:fileId', (c) => {
   if (!fs.existsSync(uploadPath(file.id))) throw new HTTPException(404, { message: 'No file.' })
   // An SVG opened on its own never runs as Folio.
   return new Response(fs.readFileSync(uploadPath(file.id)), {
-    headers: { 'content-type': file.mime, 'cache-control': 'private, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'x-content-type-options': 'nosniff' },
+    headers: {
+      'content-type': file.mime,
+      'cache-control': 'private, max-age=86400',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      'x-content-type-options': 'nosniff',
+      // Anything but a picture is downloaded, never shown as a page.
+      ...(IMAGE_TYPES.includes(file.mime) || file.mime === 'application/pdf' ? {} : { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}` }),
+    },
   })
 })

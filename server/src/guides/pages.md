@@ -5,7 +5,8 @@ calculator, a quiz that scores answers, a tracker people tick off, an interactiv
 configurator, a small game or tool. People use it in the space, open its Code tab to read and edit
 the files together, comment on a part of the page or on lines, and see each version as a diff.
 For a picture of a screen to discuss (a mock-up, a landing page design) use a design instead (guide
-topic "design"); for code to read and review rather than use, a code item (topic "code").
+topic "design"); for code to read and review rather than use, a code item (topic "code"); for records
+people keep and edit together — a CRM, a task list, an inventory — a database (topic "databases").
 
 The tools: `create_page`, `read_page`, `edit_page`, `render_page`, and `code_history`, `code_diff`,
 `code_restore` for its versions.

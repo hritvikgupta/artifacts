@@ -1,7 +1,7 @@
 /**
  * Comment threads for every item type, in SQLite, anchored where people pointed: a quote or a
  * figure (picture, chart, diagram, shape) in a doc, a PDF passage, a sheet cell, range or chart, a slide, a design element, a place on a map, an option (or one
- * of its values) in a comparison, a tile on a dashboard, a question on a form, a node in a diagram, an entry on a timeline. A person's panel
+ * of its values) in a comparison, a tile on a dashboard, a question on a form, a node in a diagram, an entry on a timeline, a record in a database. A person's panel
  * and an agent's inbox see the same list.
  */
 import { HTTPException } from 'hono/http-exception'
@@ -15,6 +15,7 @@ import { dashboardData, findTile } from './dashboards/dashboard.ts'
 import { diagramData, findNode } from './diagrams/diagram.ts'
 import { findQuestion, formData } from './forms/form.ts'
 import { findEntry, timelineData } from './timelines/timeline.ts'
+import { findRecord } from './databases/database.ts'
 import { findPlace, mapData } from './maps/maps.ts'
 import { readFiles } from './code/files.ts'
 import { sheets } from './sheets/engine.ts'
@@ -53,6 +54,8 @@ export type Anchor =
   | { kind: 'node'; id: string; label: string }
   /** An entry on a timeline (phase, task or milestone), by its id; `label` is its title. */
   | { kind: 'entry'; id: string; label: string }
+  /** A record in a database, by its id; `label` is its first field. */
+  | { kind: 'record'; id: string; label: string }
   /** Lines `from`–`to` (from 1) of a file in a code item or a page; `quote` is what they said then. */
   | { kind: 'lines'; path: string; from: number; to: number; quote: string }
 
@@ -146,6 +149,11 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     const e = findEntry(timelineData(item), anchor.id)
     anchor = { kind: 'entry', id: e.id, label: e.title }
   }
+  if (item.type === 'database') {
+    if (anchor.kind !== 'record') throw new HTTPException(400, { message: 'A comment on a database is on one of its records.' })
+    const r = findRecord(item, anchor.id)
+    anchor = { kind: 'record', id: r.record.id, label: `${r.table.name} › ${r.label}` }
+  }
   if (item.type === 'code' || item.type === 'page') anchor = await codeAnchor(item, anchor)
   const id = `t_${nanoid(10)}`
   const t = now()
@@ -155,7 +163,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
       :
     anchor.kind === 'text' || anchor.kind === 'pdf'
       ? anchor.quote
-      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry'
+      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record'
         ? anchor.label
         : anchor.kind === 'cell'
           ? `${anchor.tab}!${anchor.cell}`
