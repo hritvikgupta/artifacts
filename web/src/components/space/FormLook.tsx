@@ -3,7 +3,8 @@
  * brand its card takes, and the Customize panel people who can edit it change them in. Agents set the
  * same look with create_form and update_form.
  */
-import { type CSSProperties, type ReactNode, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import Markdown from 'react-markdown'
 import { useQueryClient } from '@tanstack/react-query'
 import { Palette, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,6 +14,8 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, type FormInfo, type FormLook, type Item } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -37,19 +40,70 @@ export function useLookStyle(info: FormInfo | undefined): CSSProperties {
   }
 }
 
-/** The picture or video beside the questions: beside them on wide screens, above them on narrow ones. */
-export function SideMedia({ url }: { url: string }) {
+/** The side picture or video, filling its share of the panel. */
+function SideMedia({ url, alone }: { url: string; alone: boolean }) {
   const kind = mediaKind(url)
-  const frame = 'overflow-hidden rounded-xl border bg-background'
   if (kind === 'youtube') {
     return (
-      <div className={cn(frame, 'aspect-video')}>
+      <div className="aspect-video w-full shrink-0">
         <iframe src={url} title="Video" className="size-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
       </div>
     )
   }
-  if (kind === 'video') return <video src={url} controls playsInline preload="metadata" className={cn(frame, 'block w-full')} />
-  return <img src={url} alt="" className={cn(frame, 'block max-h-80 w-full object-cover lg:max-h-[calc(100svh-10rem)]')} />
+  if (kind === 'video') return <video src={url} controls playsInline preload="metadata" className="block w-full shrink-0" />
+  return <img src={url} alt="" className={cn('block min-h-0 w-full object-cover', alone ? 'lg:max-h-full' : 'max-h-80 lg:max-h-[60%]')} />
+}
+
+/**
+ * The panel beside the questions (above them on narrow screens): the side picture or video and the side
+ * words, the picture at the top (words under it), centre, or bottom (words above it) of the panel.
+ */
+export function SidePanel({ look, className, style }: { look: FormLook; className?: string; style?: CSSProperties }) {
+  const position = look.side_position ?? 'top'
+  const media = look.side ? <SideMedia url={look.side} alone={!look.side_text} /> : null
+  const words = look.side_text ? (
+    <div className="shrink-0 px-6 py-5 text-[15px] leading-relaxed text-foreground">
+      <Markdown
+        components={{
+          h1: ({ children }) => <h2 className="mb-2 text-2xl font-semibold tracking-tight">{children}</h2>,
+          h2: ({ children }) => <h3 className="mt-4 mb-1.5 text-lg font-semibold first:mt-0">{children}</h3>,
+          h3: ({ children }) => <h4 className="mt-3 mb-1 font-semibold first:mt-0">{children}</h4>,
+          p: ({ children }) => <p className="mb-2.5 last:mb-0">{children}</p>,
+          ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
+          ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+          a: ({ children, href }) => (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
+              {children}
+            </a>
+          ),
+        }}
+      >
+        {look.side_text}
+      </Markdown>
+    </div>
+  ) : null
+  return (
+    <div
+      className={cn(
+        'flex flex-col overflow-hidden rounded-xl border bg-background',
+        position === 'center' ? 'lg:justify-center' : position === 'bottom' ? 'lg:justify-between' : 'lg:justify-start',
+        className,
+      )}
+      style={style}
+    >
+      {position === 'bottom' ? (
+        <>
+          {words}
+          {media}
+        </>
+      ) : (
+        <>
+          {media}
+          {words}
+        </>
+      )}
+    </div>
+  )
 }
 
 const COLORS = ['#3764e0', '#7c3aed', '#0f766e', '#b4441c', '#be123c', '#18181b']
@@ -100,6 +154,9 @@ export function FormCustomize({ item, info }: { item: Item; info: FormInfo }) {
   const look = info.look ?? {}
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
+  // The side words as typed, until they are saved; a change from elsewhere (an agent) replaces them.
+  const [text, setText] = useState(look.side_text ?? '')
+  useEffect(() => setText(look.side_text ?? ''), [look.side_text])
 
   async function save(patch: Patch) {
     setBusy(true)
@@ -138,7 +195,11 @@ export function FormCustomize({ item, info }: { item: Item; info: FormInfo }) {
           <div className="mb-1 font-mono text-[10.5px] tracking-widest text-muted-foreground uppercase">Pictures</div>
           {picture('cover', 'Cover')}
           {picture('logo', 'Logo')}
-          {picture('side', 'Beside the questions')}
+          {picture('background', 'Background')}
+        </div>
+        <div className="space-y-1.5 border-t px-4 py-3">
+          <div className="mb-1 font-mono text-[10.5px] tracking-widest text-muted-foreground uppercase">Beside the questions</div>
+          {picture('side', 'Picture or video')}
           <form
             className="flex gap-1.5"
             onSubmit={(e) => {
@@ -151,7 +212,36 @@ export function FormCustomize({ item, info }: { item: Item; info: FormInfo }) {
               Use
             </Button>
           </form>
-          {picture('background', 'Background')}
+          <Row label="Picture at the">
+            <ToggleGroup
+              aria-label="Where the picture sits"
+              value={[look.side_position ?? 'top']}
+              onValueChange={(v) => v[0] && save({ side_position: v[0] === 'top' ? null : v[0] })}
+              variant="outline"
+              size="sm"
+              disabled={busy}
+            >
+              {(['top', 'center', 'bottom'] as const).map((p) => (
+                <ToggleGroupItem key={p} value={p} className="px-2.5 text-[12px] capitalize">
+                  {p}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </Row>
+          <form
+            className="space-y-1.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save({ side_text: text.trim() || null })
+            }}
+          >
+            <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={'Words beside the questions: a heading, a few lines,\n- a list,\n[a link](https://example.com)'} className="text-[12.5px]" />
+            <div className="flex justify-end">
+              <Button size="sm" variant="outline" className="h-7" type="submit" disabled={busy || text.trim() === (look.side_text ?? '')}>
+                Save the words
+              </Button>
+            </div>
+          </form>
         </div>
         <div className="space-y-1.5 border-t px-4 py-3">
           <div className="mb-1 font-mono text-[10.5px] tracking-widest text-muted-foreground uppercase">Style</div>

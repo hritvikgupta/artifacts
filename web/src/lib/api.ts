@@ -179,7 +179,7 @@ export type QuestionType = 'short_text' | 'long_text' | 'number' | 'email' | 'da
 export type FormAnswer = string | number | boolean | string[] | Record<string, string> | null
 /** A form as the browser draws it: SurveyJS JSON, the reader's own answers, how many people answered. */
 /** How a form looks (the server's FormLook): pictures around it, its colour and font, or the space's brand. */
-export type FormLook = { cover?: string; logo?: string; side?: string; background?: string; color?: string; font?: string; brand?: boolean }
+export type FormLook = { cover?: string; logo?: string; side?: string; side_text?: string; side_position?: 'top' | 'center' | 'bottom'; background?: string; color?: string; font?: string; brand?: boolean }
 export type FormInfo = {
   survey: Record<string, unknown>
   look?: FormLook

@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api, type FormAnswer, type FormInfo, type FormResponses, type Item, type QuestionSummary, type Thread } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { FormCustomize, SideMedia, useLookStyle } from './FormLook'
+import { FormCustomize, SidePanel, useLookStyle } from './FormLook'
 
 /** What a new comment would be on: a question. */
 export type FormSelection = { name: string; title: string }
@@ -166,6 +166,7 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
   const lookStyle = useLookStyle(info.data)
   const look = info.data?.look ?? {}
   const logo = look.logo ?? info.data?.brand?.logo ?? null
+  const side = !!(look.side || look.side_text)
   const [view, setView] = useState<View>(initialView ?? 'form')
   const canSee = !!info.data?.can_see_responses
   const answers = useQuery({ queryKey: ['responses', item.id, item.updated_at], queryFn: () => api.get<FormResponses>(`/items/${item.id}/responses`), enabled: canSee && view === 'responses' })
@@ -327,17 +328,14 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
         )}
       </div>
 
+      {/* A size container, so the side panel can be as tall as this scrolling area (100cqh). */}
       <div
-        className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}
+        className={cn(!render && 'min-h-0 flex-1 overflow-y-auto [container-type:size]')}
         style={view === 'form' && look.background ? { backgroundImage: `url("${look.background}")`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'local' } : undefined}
       >
         {view === 'form' ? (
-          <div className={cn('mx-auto px-4 py-6', look.side ? 'max-w-6xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-6' : 'max-w-3xl')} style={lookStyle}>
-            {look.side && (
-              <div className="mb-4 lg:sticky lg:top-6 lg:mb-0">
-                <SideMedia url={look.side} />
-              </div>
-            )}
+          <div className={cn('mx-auto px-4 py-6', side ? 'max-w-6xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-6' : 'max-w-3xl')} style={lookStyle}>
+            {side && <SidePanel look={look} className={cn('mb-4 lg:sticky lg:top-6 lg:mb-0', render ? 'lg:h-[720px]' : 'lg:h-[calc(100cqh-3rem)]')} />}
             <div className="min-w-0">
               {mine && !editing && !render && (
                 <div className="mb-4 flex items-center gap-3 rounded-xl border bg-background px-4 py-3 text-sm">

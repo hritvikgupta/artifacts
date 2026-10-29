@@ -138,7 +138,14 @@ items.get('/items/:id/form', (c) => {
 /** People who can edit a form change how it looks; "" or null clears a part. Pictures from the web are stored in the space. */
 items.patch('/items/:id/form/look', async (c) => {
   const media = z.string().max(2000).nullable().optional()
-  const b = await body(c, z.object({ cover: media, logo: media, side: media, background: media, color: z.string().max(7).nullable().optional(), font: z.string().max(80).nullable().optional(), brand: z.boolean().optional() }))
+  const b = await body(c, z.object({
+    cover: media, logo: media, side: media, background: media,
+    side_text: z.string().max(3000).nullable().optional(),
+    side_position: z.enum(['top', 'center', 'bottom']).nullable().optional(),
+    color: z.string().max(7).nullable().optional(),
+    font: z.string().max(80).nullable().optional(),
+    brand: z.boolean().optional(),
+  }))
   const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
   if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
   const data = formData(item)

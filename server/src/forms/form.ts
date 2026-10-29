@@ -65,6 +65,10 @@ export type FormLook = {
   logo?: string
   /** A picture or video beside the questions (above them on narrow screens): a picture, a .mp4 or .webm file, or a YouTube link. */
   side?: string
+  /** Words beside the questions, with the side picture, in Markdown: a heading, paragraphs, lists, **bold**, [links](https://…). */
+  side_text?: string
+  /** Where the side picture sits in its panel: top (the words under it), center, or bottom (the words above it). Default top. */
+  side_position?: 'top' | 'center' | 'bottom'
   /** A picture behind the whole form. */
   background?: string
   /** The main colour (buttons, chosen answers, focus) as #rrggbb. */
@@ -147,6 +151,7 @@ export async function storeMedia(spaceId: string, questions: Array<Record<string
 /** A look as given, checked: links, a #rrggbb colour, a font Google Fonts has. */
 export function cleanLook(raw: Record<string, unknown> | undefined): FormLook | undefined {
   if (!raw) return undefined
+  if (raw.side_position !== undefined && !['top', 'center', 'bottom'].includes(raw.side_position as string)) throw bad(`side_position is top, center or bottom (got ${String(raw.side_position)}).`)
   const color = str(raw.color, 7)
   if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw bad(`The colour is ${color}; give it as #rrggbb.`)
   const font = str(raw.font, 80)
@@ -156,6 +161,8 @@ export function cleanLook(raw: Record<string, unknown> | undefined): FormLook | 
     cover: mediaUrl(raw.cover, 'The cover', false),
     logo: mediaUrl(raw.logo, 'The logo', false),
     side: mediaUrl(raw.side, 'The side picture or video', true),
+    side_text: typeof raw.side_text === 'string' && raw.side_text.trim() ? raw.side_text.trim().slice(0, 3000) : undefined,
+    side_position: raw.side_position === 'center' || raw.side_position === 'bottom' ? (raw.side_position as 'center' | 'bottom') : undefined,
     background: mediaUrl(raw.background, 'The background', false),
     color: color?.toLowerCase(),
     font: family?.family,

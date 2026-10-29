@@ -50,7 +50,10 @@ The tools: `create_form`, `read_form`, `update_form` (questions and settings; `c
 
 - `cover`: a wide picture across the top. `logo`: beside the title.
 - `side`: a picture or video beside the questions on wide screens (above them on phones), for a form that
-  sells or explains something (an event, a product, a hiring page).
+  sells or explains something (an event, a product, a hiring page). `side_text` adds words to that panel in
+  Markdown (a heading, a few lines, a list, links), with or without the picture; `side_position` puts the
+  picture at the `top` of the panel (the words under it, the default), the `center`, or the `bottom` (the
+  words above it).
 - `background`: a picture behind the whole form; pick a quiet one, the questions sit on white over it.
 - `color` (#rrggbb) for buttons and chosen answers, `font` (a Google Fonts family, `find_fonts`).
 - `brand: true` uses the space's brand: its colours, fonts and logo. `color`, `font` and `logo` still win.

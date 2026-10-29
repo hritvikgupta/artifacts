@@ -42,6 +42,8 @@ const settings = {
       cover: z.string().optional().describe('A wide picture across the top.'),
       logo: z.string().optional().describe('A logo beside the title.'),
       side: z.string().optional().describe('A picture or video beside the questions on wide screens (above them on phones): a picture, a .mp4 or .webm file, or a YouTube link.'),
+      side_text: z.string().optional().describe('Words in the side panel, in Markdown: a heading, a few lines, a list, **bold**, [links](https://…). With or without a side picture.'),
+      side_position: z.enum(['top', 'center', 'bottom']).optional().describe('Where the side picture sits in its panel: top (the words under it, the default), center, or bottom (the words above it).'),
       background: z.string().optional().describe('A picture behind the whole form.'),
       color: z.string().optional().describe('The main colour — buttons, chosen answers, focus — as #rrggbb.'),
       font: z.string().optional().describe('A Google Fonts family for all its text (find_fonts lists them).'),
