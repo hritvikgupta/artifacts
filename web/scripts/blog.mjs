@@ -17,6 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { parse as parseYaml } from 'yaml'
+import { withGoogleTag } from './google-tag.mjs'
 
 const SITE = 'https://tryartifacts.com'
 const WEB = path.resolve(import.meta.dirname, '..')
@@ -301,7 +302,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     fs.writeFileSync(path.join(OUT, file), data)
   }
   for (const [file, from] of site.files) write(file, fs.readFileSync(from))
-  for (const [file, html] of site.pages) write(file, html)
+  for (const [file, html] of site.pages) write(file, withGoogleTag(html))
   write('blog.css', site.css)
   write('rss.xml', site.rss)
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), site.sitemap)

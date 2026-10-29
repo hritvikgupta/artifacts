@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { type PublicHead, publicSlug, withPublicHead } from '../shared/public-head.ts'
 import { blogSite } from './scripts/blog.mjs'
+import { withGoogleTag } from './scripts/google-tag.mjs'
 
 const api = 'http://127.0.0.1:4710'
 
@@ -49,8 +50,13 @@ function blogPages(): Plugin {
   }
 }
 
+/** The Google tag right after <head> in the built index.html; the dev server goes without it. */
+function googleTag(): Plugin {
+  return { name: 'google-tag', apply: 'build', transformIndexHtml: (html) => withGoogleTag(html) }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), publicPageHead(), blogPages()],
+  plugins: [react(), tailwindcss(), publicPageHead(), blogPages(), googleTag()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

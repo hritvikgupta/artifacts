@@ -33,6 +33,8 @@ const origin = `http://127.0.0.1:${server.address().port}`
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  // The build opening the page is not a visit: the Google tag's script never loads here.
+  await page.route('https://www.googletagmanager.com/**', (route) => route.abort())
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
