@@ -23,7 +23,7 @@ This guide compares the four common options, with the steps, requirements and li
 
 > **Key takeaways**
 > - Output that belongs to the codebase (scripts, docs, reports for developers) is best shared as a commit and a pull request.
-> - Claude Code **artifacts** publish a single interactive web page on claude.ai. They need a Pro, Max, Team or Enterprise plan and a session signed in to claude.ai.
+> - Claude Code **artifacts** publish a single interactive web page on claude.ai. They need a Pro, Max, Team or Enterprise plan and Claude Code signed in with your claude.ai account.
 > - A static host such as GitHub Pages works for HTML you want on your own address, but you manage the files and access yourself.
 > - When the output is a spreadsheet, document or deck that a team will edit, connect Claude Code to a shared workspace over MCP so the files live where the team works.
 
@@ -39,35 +39,31 @@ An artifact, in Anthropic's words, is "a live, interactive web page that Claude 
 
 ### How to create and share one
 
-1. Ask for it in plain language, for example: "Make an artifact that walks through this PR with the diff annotated inline." Claude can also publish one on its own when the output suits a page.
-2. Claude writes the page to an HTML or Markdown file, publishes it, prints the URL and opens it in your browser.
-3. The new artifact is visible only to you. To share it, open it and use the **Share** control in the page header.
-4. To update it, ask Claude to revise the page. It republishes to the same URL, anyone with the page open sees the update, and each publish becomes a version you can choose to show.
-
-Who you can share with depends on the plan. On Team and Enterprise plans you can share with specific people in your organization or everyone in it, and make people editors. Public links that anyone can open are also available; on Team and Enterprise plans an Owner has to turn public sharing on first.
-
-To find an artifact later, run `/artifacts` in Claude Code, or press `Ctrl+]` to reopen the session's most recent one.
+1. **Ask for it in plain language**, for example: "Make an artifact that walks through this pull request with the diff annotated inline." Claude can also publish one on its own when the output suits a page.
+2. **Open the link.** Claude publishes the page, prints its address and opens it in your browser. Until you share it, only you can see it.
+3. **Share it** from the page header. On Team and Enterprise plans you can share with specific people or everyone in your organization and make people editors. Links that anyone can open are also available; on Team and Enterprise an Owner has to allow them first.
+4. **Keep it current.** Ask Claude to revise the page and it republishes to the same address, so anyone with the page open sees the update.
 
 ### Limits to know before you choose it
 
 - **One page, no backend.** The documentation describes an artifact as "one self-contained page with no backend, so it can't serve multiple routes."
-- **Restricted network access.** The page runs under a strict Content Security Policy. It can load fonts from Google Fonts and scripts from five public CDN hosts; other external images, scripts and styles are blocked, so images are embedded in the page.
-- **Size.** The rendered page must be 16 MiB or smaller.
-- **Downloads.** A page cannot start a file download itself. Offering a CSV or PNG download requires the downloads capability, which claude.ai enables per account.
+- **Restricted outside content.** The page can load fonts from Google Fonts and scripts from a short list of public code hosts. Other outside images, scripts and styles are blocked, so images are embedded in the page itself.
+- **Size.** The finished page must be 16 MiB or smaller.
+- **Downloads.** Offering a file download, such as a CSV or an image, depends on a capability that claude.ai turns on per account.
 
 ### When publishing does not work
 
-If Claude writes a local HTML file instead of giving you a link, artifacts are not available in that session. The documentation lists every requirement:
+If Claude Code saves a local web page instead of giving you a link, artifacts are not available in that session. Anthropic's documentation lists the requirements:
 
 | Requirement | What must be true |
 | --- | --- |
-| Plan | Pro, Max, Team or Enterprise |
-| Sign-in | The session is signed in to claude.ai with `/login`. Sessions using an API key, a gateway token or cloud-provider credentials cannot publish. |
-| Model provider | Anthropic API. Not Amazon Bedrock, Google Cloud's Agent Platform or Microsoft Foundry. |
-| Organization policy | Customer-managed encryption keys, HIPAA and Zero Data Retention are not enabled for the organization. |
-| Surface | Claude Code CLI, or the Claude desktop app version 1.13576.0 or later. Off by default when Claude Code runs with `-p`, in the Agent SDK and in the GitHub Action. |
+| **Plan** | Pro, Max, Team or Enterprise |
+| **Sign-in** | Claude Code is signed in with your claude.ai account. Sessions that use an API key, a gateway or cloud-provider credentials cannot publish. |
+| **Model provider** | Anthropic's own API, not Amazon Bedrock, Google Cloud or Microsoft Foundry |
+| **Organization policy** | Customer-managed encryption keys, HIPAA and zero data retention are not enabled |
+| **Where it runs** | The Claude Code terminal app or the Claude desktop app. Artifacts are off by default in scripted runs, the Agent SDK and the GitHub Action. |
 
-Artifacts are also off if you set `"enableArtifact": false` in your settings or `CLAUDE_CODE_DISABLE_ARTIFACT=1` in your environment.
+An administrator or a personal setting can also turn artifacts off.
 
 ## Option 3: Host the HTML yourself
 
@@ -79,12 +75,7 @@ The trade-off is control against effort: you choose the address and keep the fil
 
 The first three options share a finished result. When the output is something a team keeps working in, such as a budget spreadsheet, a brief or a slide deck, a better fit is to have Claude Code create it directly in a workspace the team already uses.
 
-Claude Code connects to outside tools through the Model Context Protocol. The protocol's own documentation calls MCP "an open-source standard for connecting AI applications to external systems." Any workspace that runs an MCP server can receive Claude Code's work: you add the server once, and the workspace's actions become tools Claude Code can call.
-
-```bash
-claude mcp add --transport http <name> <server-url> \
-  --header "Authorization: Bearer <your-key>"
-```
+Claude Code connects to outside tools through the Model Context Protocol. The protocol's own documentation calls MCP "an open-source standard for connecting AI applications to external systems." Any workspace that runs an MCP server can receive Claude Code's work: you add the server to Claude Code once, with its address and a key, and the workspace's actions become tools Claude Code can use.
 
 What to look for in such a workspace:
 
@@ -93,7 +84,7 @@ What to look for in such a workspace:
 - **Roles**, so you can give people and agents view, comment or edit access.
 - **A way to share outside the team**, such as a public page or a link.
 
-See [how to add an MCP server to Claude Code](/blog/add-mcp-server-to-claude-code) for every option of that command.
+For how MCP servers work and how agents connect to them, see [What is an MCP server?](/blog/what-is-an-mcp-server)
 
 ## Which option to choose
 
@@ -114,12 +105,12 @@ For an artifact shared within your organization, viewers sign in to claude.ai as
 
 ### Can teammates comment on a Claude Code artifact?
 
-Yes, when it is shared within your organization. People can leave comments on the page, and someone who can edit the artifact can send a comment to Claude. Claude Code v2.1.221 or later is needed for Claude to read comments. People who only have a public link do not see the comments.
+Yes, when it is shared within your organization. People can leave comments on the page, and someone who can edit the artifact can send a comment to Claude. People who only have a public link do not see the comments.
 
 ### Can I share a spreadsheet or slide deck this way?
 
-An artifact is a web page, not an Excel or PowerPoint file. To hand over files people will edit, have Claude Code create the file itself (see [Claude Code and Excel](/blog/claude-code-excel) and [Claude Code and PowerPoint](/blog/claude-code-powerpoint)) or create it in a shared workspace over MCP.
+An artifact is a web page, not an Excel or PowerPoint file. To hand over files people will edit, have Claude Code save the file itself and send it, or create it in a shared workspace over MCP where the team can edit it and download it in the original format.
 
 ### Does the same work for Codex?
 
-The artifact steps in this guide are specific to Claude Code. Options 1, 3 and 4 work with Codex as well, and Codex connects to MCP servers too; see [how to add an MCP server to Codex](/blog/add-mcp-server-to-codex).
+The artifact steps in this guide are specific to Claude Code. Options 1, 3 and 4 work with Codex as well, since Codex also connects to MCP servers. See [Claude Code vs Codex](/blog/claude-code-vs-codex) for how the two compare.

@@ -45,22 +45,7 @@ A workspace keeps the work, the people and the agent in one place. The agent see
 
 Agents reach workspaces through the **Model Context Protocol**. Its documentation describes MCP as "an open-source standard for connecting AI applications to external systems" and likens it to a USB-C port for AI applications. A workspace that runs an MCP server exposes its actions as tools: create a spreadsheet, read the comments on a slide, reply in a thread.
 
-Connecting takes one step in each agent:
-
-```bash
-# Claude Code
-claude mcp add --transport http <name> <workspace-mcp-url> \
-  --header "Authorization: Bearer <agent-key>"
-```
-
-```toml
-# Codex: ~/.codex/config.toml
-[mcp_servers.<name>]
-url = "<workspace-mcp-url>"
-bearer_token_env_var = "WORKSPACE_KEY"
-```
-
-Step-by-step guides: [Claude Code](/blog/add-mcp-server-to-claude-code) and [Codex](/blog/add-mcp-server-to-codex).
+Connecting takes one step in each agent. In Claude Code you add the workspace as an MCP server with its address and the agent's key; in Codex you add the same details to its settings. From then on, the workspace's actions appear to the agent as tools, next to everything else it can use. For a fuller explanation, see [What is an MCP server?](/blog/what-is-an-mcp-server)
 
 ## Checklist: what a good agent workspace needs
 
@@ -74,7 +59,7 @@ An agent should see only the spaces it was added to, with a role in each (for ex
 
 ### 3. Real file formats
 
-A team needs a spreadsheet with working formulas, a document with pages and a deck it can present, in formats people already use: `.xlsx`, `.docx`, `.pptx` and PDF. Output that exists only as a chat message or an image has to be rebuilt by hand before anyone can use it.
+A team needs a spreadsheet with working formulas, a document with pages and a deck it can present, in formats people already use, such as Excel, Word, PowerPoint and PDF. Output that exists only as a chat message or an image has to be rebuilt by hand before anyone can use it.
 
 ### 4. Comments on specific places, answered by the agent
 
@@ -96,10 +81,10 @@ Every change should show who made it, person or agent, and earlier versions shou
 
 A workspace that agents can write to is part of your security boundary. The agent tools themselves give you controls to use:
 
-- **Approve shared configuration.** Claude Code asks for approval in interactive sessions before using project-scoped MCP servers from a repository's `.mcp.json`.
-- **Limit trust by project.** Codex loads project-scoped MCP servers only in trusted projects.
-- **Restrict tools.** Codex's `enabled_tools` and `disabled_tools` settings limit which of a server's tools the agent can call.
-- **Keep keys out of shared files.** Reference environment variables (`${VAR}` in Claude Code's `.mcp.json`, `bearer_token_env_var` in Codex) instead of writing keys into committed configuration.
+- **Approve shared configuration.** Claude Code asks for your approval before it uses MCP servers that a project's shared settings file adds.
+- **Limit trust by project.** Codex loads MCP servers defined in a project only when you have marked that project as trusted.
+- **Restrict tools.** Codex can allow or block individual tools from a server, so an agent uses only the actions it needs.
+- **Keep keys out of shared files.** Both agents can read a key from your environment instead of having it written into a settings file that is committed to the repository.
 
 ## Agent workspace or artifact page?
 

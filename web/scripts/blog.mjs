@@ -212,12 +212,12 @@ ${CTA}
 function indexPage(all) {
   const main = `<section class="index">
 <h1>Blog</h1>
-<p class="lead">Practical guides for teams working with AI agents: getting real spreadsheets, documents and slides out of Claude Code and Codex, connecting agents to tools over MCP, and sharing what they make.</p>
+<p class="lead">Comparisons and guides for teams working with AI agents: Claude, Claude Code, Codex and ChatGPT, the tools around them, and how to share what they make.</p>
 <ul class="cards">${all.map(card).join('')}</ul>
 </section>`
   return page({
     title: 'Blog | Artifacts',
-    description: 'Practical guides for teams working with AI agents: Claude Code and Codex, MCP servers, and sharing the files agents make.',
+    description: 'Comparisons and guides for teams working with AI agents: Claude, Claude Code, Codex and ChatGPT, the tools around them, and how to share what they make.',
     url: `${SITE}/blog`,
     type: 'website',
     image: '/og.png',
@@ -247,7 +247,7 @@ function missingPage() {
 function rss(all) {
   const item = (a) => `<item><title>${escape(a.title)}</title><link>${SITE}/blog/${a.slug}</link><guid>${SITE}/blog/${a.slug}</guid><pubDate>${new Date(`${a.published}T12:00:00Z`).toUTCString()}</pubDate><description>${escape(a.description)}</description></item>`
   return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><title>Artifacts blog</title><link>${SITE}/blog</link><description>Practical guides for teams working with AI agents.</description>
+<rss version="2.0"><channel><title>Artifacts blog</title><link>${SITE}/blog</link><description>Comparisons and guides for teams working with AI agents.</description>
 ${all.map(item).join('\n')}
 </channel></rss>
 `
