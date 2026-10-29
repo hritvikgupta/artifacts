@@ -133,46 +133,52 @@ const TIMELINE = [
  * only: the document's PDF is drawn by WordCraft, which has Inter, Source Sans 3 and Source Serif 4
  * but not the display families, so the heading font shows on the page around it.
  */
-function BriefItem({ view }: { view: BrandView }) {
+export function BriefPaper({ view, className }: { view: BrandView; className?: string }) {
   const heading = { fontFamily: 'var(--brand-body)' }
   const h2 = 'mt-6 text-[20px] leading-tight font-semibold text-(--brand)'
   return (
+    <article
+      className={cn('w-[880px] bg-white px-24 pt-12 pb-16 text-[14.5px] leading-[1.65] text-[#1f2328]', className)}
+      style={{ fontFamily: 'var(--brand-body)' }}
+    >
+      <div className="flex items-center justify-between border-b-2 border-(--brand) pb-3">
+        {view.logo ? <BrandLogo brand={view} size="sm" /> : <span className="text-[15px] font-bold tracking-tight text-(--brand)">{view.name}</span>}
+        <span className="text-[11px] font-medium tracking-[0.14em] text-[#6b7280] uppercase">Launch brief · Internal</span>
+      </div>
+      <h1 className="mt-8 text-[32px] leading-[1.15] font-bold tracking-tight" style={heading}>Q4 launch brief</h1>
+      <p className="mt-2 text-[13.5px] text-[#4b5563]">
+        <b className="font-semibold text-[#1f2328]">Launch:</b> 4 December · <b className="font-semibold text-[#1f2328]">Owner:</b> Maya Chen · <b className="font-semibold text-[#1f2328]">Status:</b> In review
+      </p>
+      <p className="mt-4">
+        We open {view.name} to the first 50 teams on 4 December, with an evening event in San Francisco and onboarding sessions the week after. This brief is the one place for the plan: the budget, the deck and the research live in the same space.
+      </p>
+      <h2 className={h2} style={heading}>Goals</h2>
+      <ul className="mt-2 list-disc space-y-0.5 pl-6 marker:text-(--brand-accent)">
+        {GOALS.map((g) => <li key={g} className="pl-1">{g}</li>)}
+      </ul>
+      <h2 className={h2} style={heading}>Audience</h2>
+      <p className="mt-2">Product teams of 10 to 200 people who already work with an AI agent every day, and who share its work in documents, spreadsheets and slides.</p>
+      <h2 className={h2} style={heading}>Timeline</h2>
+      <table className="mt-3 w-full border-collapse text-[13.5px]">
+        <thead>
+          <tr className="bg-[color-mix(in_oklab,var(--brand)_8%,white)] text-left">
+            {['Week', 'What', 'Owner'].map((h) => <th key={h} className="border border-[#e5e7eb] px-3 py-1.5 font-semibold">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {TIMELINE.map((r) => (
+            <tr key={r[0]}>{r.map((c) => <td key={c} className="border border-[#e5e7eb] px-3 py-1.5">{c}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </article>
+  )
+}
+
+function BriefItem({ view }: { view: BrandView }) {
+  return (
     <div className="h-full overflow-hidden bg-(--page) px-4 pt-8">
-      <article
-        className="mx-auto min-h-full w-[880px] rounded-sm bg-white px-24 pt-12 pb-16 text-[14.5px] leading-[1.65] text-[#1f2328] shadow-[0_1px_3px_rgb(0_0_0/0.08),0_8px_24px_-12px_rgb(0_0_0/0.25)]"
-        style={{ fontFamily: 'var(--brand-body)' }}
-      >
-        <div className="flex items-center justify-between border-b-2 border-(--brand) pb-3">
-          {view.logo ? <BrandLogo brand={view} size="sm" /> : <span className="text-[15px] font-bold tracking-tight text-(--brand)">{view.name}</span>}
-          <span className="text-[11px] font-medium tracking-[0.14em] text-[#6b7280] uppercase">Launch brief · Internal</span>
-        </div>
-        <h1 className="mt-8 text-[32px] leading-[1.15] font-bold tracking-tight" style={heading}>Q4 launch brief</h1>
-        <p className="mt-2 text-[13.5px] text-[#4b5563]">
-          <b className="font-semibold text-[#1f2328]">Launch:</b> 4 December · <b className="font-semibold text-[#1f2328]">Owner:</b> Maya Chen · <b className="font-semibold text-[#1f2328]">Status:</b> In review
-        </p>
-        <p className="mt-4">
-          We open {view.name} to the first 50 teams on 4 December, with an evening event in San Francisco and onboarding sessions the week after. This brief is the one place for the plan: the budget, the deck and the research live in the same space.
-        </p>
-        <h2 className={h2} style={heading}>Goals</h2>
-        <ul className="mt-2 list-disc space-y-0.5 pl-6 marker:text-(--brand-accent)">
-          {GOALS.map((g) => <li key={g} className="pl-1">{g}</li>)}
-        </ul>
-        <h2 className={h2} style={heading}>Audience</h2>
-        <p className="mt-2">Product teams of 10 to 200 people who already work with an AI agent every day, and who share its work in documents, spreadsheets and slides.</p>
-        <h2 className={h2} style={heading}>Timeline</h2>
-        <table className="mt-3 w-full border-collapse text-[13.5px]">
-          <thead>
-            <tr className="bg-[color-mix(in_oklab,var(--brand)_8%,white)] text-left">
-              {['Week', 'What', 'Owner'].map((h) => <th key={h} className="border border-[#e5e7eb] px-3 py-1.5 font-semibold">{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {TIMELINE.map((r) => (
-              <tr key={r[0]}>{r.map((c) => <td key={c} className="border border-[#e5e7eb] px-3 py-1.5">{c}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </article>
+      <BriefPaper view={view} className="mx-auto min-h-full rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.08),0_8px_24px_-12px_rgb(0_0_0/0.25)]" />
     </div>
   )
 }

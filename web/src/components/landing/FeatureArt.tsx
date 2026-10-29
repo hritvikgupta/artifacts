@@ -6,6 +6,10 @@
  */
 import type { CSSProperties, ReactNode } from 'react'
 import '@fontsource-variable/doto'
+import { brandStyle, inkOn, useBrandFonts } from '@/components/brand/brand'
+import { BriefPaper, Scaled } from '@/components/brand/BrandPreview'
+import type { BrandView } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { BLUE, BLUE_DEEP, BLUE_SOFT, BLUE_TINT } from './theme'
 
 const INK = '#27272a'
@@ -319,5 +323,79 @@ export function TeamArt() {
       <Label x={200} y={144} size={10} anchor="middle">Q4 launch</Label>
       <Label x={200} y={160} size={9} color={GREY} anchor="middle">4 members</Label>
     </Panel>
+  )
+}
+
+/**
+ * Publishing in your brand: a published page whose frame (header, cover band, the paper's edge,
+ * footer) is drawn in dots and whose paper is the launch brief itself, all in the brand the panel
+ * beside it sets. Drawn at the size of a published page and scaled to fit.
+ */
+export function BrandArt({ view, dark, download, copy }: { view: BrandView; dark: boolean; download: boolean; copy: boolean }) {
+  useBrandFonts(view.font_href)
+  const W = 1080
+  const H = 760
+  const HEAD = 64
+  const p = view.palette[dark ? 'dark' : 'light']
+  const soft = dark ? p.border : SOFT
+  const font = `'${view.heading_font}', ui-sans-serif, system-ui, sans-serif`
+  const band = view.header.style === 'brand' ? view.color : view.header.style === 'dark' ? '#18181b' : null
+  const ink = band ? inkOn(band) : p.text
+  const quiet = band ? inkOn(band) : p.muted
+  const onCover = inkOn(view.color)
+  const cardTop = HEAD + (view.cover.show ? 104 : 0) + 32
+  const cardBottom = H - 56
+  // A coloured band: the colour with a light grain of dots, so its words stay readable.
+  const grain = (y: number, h: number, color: string) => (
+    <>
+      <rect x={0} y={y} width={W} height={h} fill={color} />
+      <Dots pts={fill(6, y + 6, W - 12, h - 12, 8)} color={inkOn(color)} r={1.4} style={{ opacity: 0.2 }} />
+    </>
+  )
+  const button = (x: number, w: number, text: string, color: string) => (
+    <>
+      <Dots pts={box(x, 18, w, 28, 5)} color={color} r={1.4} />
+      <Label x={x + w / 2} y={37} size={13} color={color} anchor="middle">{text}</Label>
+    </>
+  )
+  return (
+    <Scaled width={W} height={H}>
+      <div className={cn(dark && 'dark', 'relative size-full')} style={brandStyle(view, dark)}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full">
+          <rect width={W} height={H} fill={p.page} />
+          {band ? grain(0, HEAD, band) : <Dots pts={line(6, HEAD, W - 6, HEAD, 6)} color={soft} r={1.5} />}
+          <text x={28} y={41} fontFamily={font} fontWeight={600} fontSize={22} fill={ink}>{view.name}</text>
+          {view.header.nav.map((n, i) => (
+            <Label key={n.label} x={176 + i * 86} y={38} size={14} color={quiet}>{n.label}</Label>
+          ))}
+          {download && <Label x={copy ? 754 : 902} y={38} size={13} color={quiet} anchor="end">↓ Download</Label>}
+          {copy && button(768, 136, 'Make a copy', ink)}
+          {view.header.cta && button(916, 136, view.header.cta.label, band ? ink : view.color)}
+
+          {view.cover.show && (
+            <>
+              {grain(HEAD, 104, view.color)}
+              <text x={48} y={HEAD + 52} fontFamily={font} fontWeight={700} fontSize={34} fill={onCover}>Launch brief</text>
+              <Label x={48} y={HEAD + 80} size={15} color={onCover}>{view.tagline}</Label>
+            </>
+          )}
+
+          <rect x={100} y={cardTop} width={880} height={cardBottom - cardTop} fill="#fff" />
+          <Dots pts={box(106, cardTop + 6, 868, cardBottom - cardTop - 12, 6)} color={SOFT} r={1.1} />
+
+          <Dots pts={line(6, H - 44, W - 6, H - 44, 6)} color={soft} r={1.5} />
+          <Label x={28} y={H - 17} size={12} color={p.muted}>{view.footer}</Label>
+          {view.social.map((s, i) => (
+            <Dots key={s.network} pts={fill(780 + i * 20, H - 28, 10, 10, 3.3)} color={p.muted} r={1.1} />
+          ))}
+          <Dots pts={disc(858, H - 23, 5, 3)} color={BLUE} r={1.1} />
+          <Label x={W - 28} y={H - 17} size={12} color={p.muted} anchor="end">Published with Artifacts</Label>
+          <Dots pts={box(3, 3, W - 6, H - 6, 6)} color={soft} r={1.5} />
+        </svg>
+        <div className="absolute overflow-hidden" style={{ left: 110, top: cardTop + 10, width: 860, height: cardBottom - cardTop - 20 }}>
+          <BriefPaper view={view} className="w-full px-22 pt-8" />
+        </div>
+      </div>
+    </Scaled>
   )
 }

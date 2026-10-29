@@ -327,11 +327,12 @@ export function LandingPage() {
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="mx-auto max-w-3xl text-center">
               <Eyebrow>Everything your agent makes</Eyebrow>
-              <h2 className={cn('mt-3', h2)}>
+              <h2 className={cn('mt-3 text-balance', h2)}>
+                Agents create{' '}
                 <Serif>
-                  <em className="pr-[0.04em] italic">Real</em> files
+                  <em className="pr-[0.04em] italic">every</em>
                 </Serif>{' '}
-                your team can work in.
+                kind of artifact for your data and use case.
               </h2>
             </div>
             {/* One row of tabs from edge to edge of the section, split by the page's own lines. */}
@@ -370,10 +371,11 @@ export function LandingPage() {
             <div className="mx-auto max-w-3xl text-center">
               <Eyebrow>Publishing</Eyebrow>
               <h2 className={cn('mt-3 text-balance', h2)}>
-                Your agent writes it and shares it,{' '}
+                Your agent can also create your{' '}
                 <Serif>
-                  <em className="pr-[0.04em] italic">in your</em> brand.
-                </Serif>
+                  <em className="pr-[0.04em] italic">brand</em>
+                </Serif>{' '}
+                and apply it to any artifact.
               </h2>
               <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
                 Ask your agent for a document, a deck or a report. It makes it, publishes it as a page with your logo, colours and fonts, and sends you the link. Whoever opens it sees your company, not Artifacts.

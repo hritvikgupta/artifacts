@@ -1,13 +1,11 @@
 import { type ReactNode, useState } from 'react'
-import { Copy, Download } from 'lucide-react'
 import { SOCIAL } from '@/components/brand/brand'
-import { BrandPagePreview } from '@/components/brand/BrandPreview'
-import { buttonVariants } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { BrandHeader, BrandView } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { BrandArt } from './FeatureArt'
 
 /**
  * Each Google Fonts family's part of a stylesheet address, as Folio's server builds it
@@ -168,20 +166,6 @@ export function BrandShowcase() {
     header: { ...base.header, style: look.header },
     cover: { ...base.cover, show: look.cover },
   }
-  const actions = (
-    <>
-      {look.download && (
-        <span className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-          <Download /> Download
-        </span>
-      )}
-      {look.copy && (
-        <span className={buttonVariants({ size: 'sm' })}>
-          <Copy /> Make a copy
-        </span>
-      )}
-    </>
-  )
   return (
     <div className="grid items-center gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-8">
       <div className="overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
@@ -262,13 +246,7 @@ export function BrandShowcase() {
         </Group>
       </div>
       <div className="min-w-0">
-        <BrandPagePreview
-          item="brief"
-          view={brand}
-          dark={look.dark}
-          actions={actions}
-          className="rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]"
-        />
+        <BrandArt view={brand} dark={look.dark} download={look.download} copy={look.copy} />
       </div>
     </div>
   )
