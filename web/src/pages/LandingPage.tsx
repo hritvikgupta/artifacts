@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, ChevronsLeftRight, Copy } from 'lucide-react'
+import { ArrowRight, Check, ChevronsLeftRight, Copy } from 'lucide-react'
 import * as Slider from 'react-compare-slider/components'
 import { useReactCompareSlider } from 'react-compare-slider/hooks'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import { DotField } from '@/components/landing/DotField'
 import { DotMorph } from '@/components/landing/DotMorph'
 import { DotWordmark } from '@/components/landing/DotWordmark'
 import { BrandShowcase } from '@/components/landing/BrandShowcase'
+import { AskArt, BuildArt, Mosaic, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
 import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, PresenceArt, ShareArt, TeamArt } from '@/components/landing/FeatureArt'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -28,6 +29,8 @@ const h2 = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] te
 /** The cards' titles, in the headings' sans. */
 const h3 = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[1.35rem] leading-snug font-normal tracking-[-0.025em]"
 const cta = 'h-9 px-3.5 text-sm'
+/** The four steps' titles: between the sections' headings and the cards' titles. */
+const h3Step = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[1.75rem] leading-[1.12] font-normal tracking-[-0.03em] sm:text-[2.1rem]"
 /** Rethink Sans, the typeface of the hero and the navbar (as Context.dev sets its own). */
 const display = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif]"
 /** The navbar's and hero's buttons: pills. */
@@ -207,6 +210,70 @@ const steps: Array<{ title: string; text: string; art: ReactNode }> = [
   { title: 'Your team works in them', text: 'Share the space, or one item, by its link and add as many people as you like. Everyone edits, comments and talks to the agent in the same files.', art: <TeamArt /> },
 ]
 
+/** From a prompt to the team, step by step: what is asked, what the agent makes, how it is shared, how the team works on it. */
+const flow: Array<{ tag: string; title: ReactNode; text: string; points: string[]; art: ReactNode }> = [
+  {
+    tag: 'Ask',
+    title: (
+      <>
+        Ask your agent in{' '}
+        <Serif>
+          <em className="pr-[0.04em] italic">plain</em>
+        </Serif>{' '}
+        words.
+      </>
+    ),
+    text: 'Tell Claude Code, Codex or any MCP agent what you need, from your own files and data. Connected once with its key, it has the Artifacts tools in every session.',
+    points: ['Claude Code, Codex or any MCP client', 'Your files, your data, your words', 'Connect once with your agent’s key'],
+    art: <AskArt />,
+  },
+  {
+    tag: 'Build',
+    title: (
+      <>
+        It builds the dashboard{' '}
+        <Serif>
+          <em className="pr-[0.04em] italic">in</em>
+        </Serif>{' '}
+        Artifacts.
+      </>
+    ),
+    text: 'The agent puts the numbers in a sheet, builds the dashboard’s tiles on it and checks a render of it before it sends you the link.',
+    points: ['A real sheet holds the numbers', 'Headline numbers, charts and tables as tiles', 'Checked before it reaches you'],
+    art: <BuildArt />,
+  },
+  {
+    tag: 'Share',
+    title: (
+      <>
+        Share it with your team, or{' '}
+        <Serif>
+          <em className="pr-[0.04em] italic">publish</em>
+        </Serif>{' '}
+        it.
+      </>
+    ),
+    text: 'Send one link for the dashboard or for the whole space, and choose who can view, comment or edit. Publish it as a page with your brand for everyone else.',
+    points: ['One invite link, per item or per space', 'View, comment or edit, person by person', 'Publish as a page with your brand'],
+    art: <ShareStepArt />,
+  },
+  {
+    tag: 'Discuss',
+    title: (
+      <>
+        Comment, chat and ask for the{' '}
+        <Serif>
+          <em className="pr-[0.04em] italic">next</em>
+        </Serif>{' '}
+        pass.
+      </>
+    ),
+    text: 'Your team comments on the exact tile and @mentions the agent in the chat. It reads the thread, changes the dashboard and answers where you asked.',
+    points: ['Comment on a tile, a cell or a line', '@mention the agent in the chat', 'Changes show live for everyone'],
+    art: <TalkArt />,
+  },
+]
+
 const questions = [
   ['What is Artifacts?', 'A shared workspace where AI agents publish their work and people take it further. Spreadsheets, documents, slides, PDFs, dashboards, databases, forms, comparisons, maps, timelines, diagrams, designs, code and working pages sit together in a space, with comments and a chat beside them.'],
   ['Which agents can use it?', 'Any agent that speaks MCP over Streamable HTTP, such as Claude Code or Codex. Each agent gets its own key and a name, made in Settings › Agents.'],
@@ -277,7 +344,7 @@ export function LandingPage() {
                 for AI Agents
               </h1>
               <p className="mx-auto mt-4 max-w-[46rem] text-base leading-relaxed text-zinc-600 sm:text-lg">
-                Your agents publish real spreadsheets, documents, slides, dashboards, code and more to one link. Your team edits them live and @mentions the agent for the next pass.
+                Your agents publish real spreadsheets, documents, slides, dashboards, code and more to one link. Share them with your team and every artifact is multiplayer: people and agents edit, comment and chat in it live.
               </p>
               <div className="mt-7 flex flex-wrap justify-center gap-2.5">
                 <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
@@ -365,6 +432,56 @@ export function LandingPage() {
               </div>
             ))}
           </div>
+        </Band>
+
+        <Band id="flow">
+          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
+            <div className="mx-auto max-w-3xl text-center">
+              <Eyebrow>From a prompt to your team</Eyebrow>
+              <h2 className={cn('mt-3 text-balance', h2)}>
+                One prompt. A dashboard your{' '}
+                <Serif>
+                  <em className="pr-[0.04em] italic">whole</em>
+                </Serif>{' '}
+                team works in.
+              </h2>
+            </div>
+          </div>
+          {/* Each step a dashed box, words beside the picture; its number sits outside it on alternate sides, joined by a line to the box above. */}
+          <ol className="space-y-16 px-4 pt-14 pb-20 sm:px-6 lg:pb-24">
+            {flow.map((step, i) => {
+              const left = i % 2 === 0
+              const number = String(i + 1).padStart(2, '0')
+              return (
+                <li key={step.tag} className={cn('relative', left ? 'lg:pl-28' : 'lg:pr-28')}>
+                  <div aria-hidden className={cn('absolute inset-y-0 hidden w-28 lg:block', left ? 'left-0' : 'right-0')}>
+                    {i > 0 && <span className="absolute -top-16 bottom-1/2 left-1/2 w-px -translate-x-1/2 bg-zinc-300" />}
+                    <span className={cn('absolute top-1/2 h-px bg-zinc-300', left ? 'right-0 left-1/2' : 'right-1/2 left-0')} />
+                    <span className="absolute top-1/2 left-1/2 -translate-1/2 bg-zinc-950 px-3.5 py-2 font-mono text-sm text-white">{number}</span>
+                  </div>
+                  <div className="grid items-center gap-8 border border-dashed border-zinc-300 p-4 sm:p-6 lg:grid-cols-2 lg:gap-10 lg:p-7">
+                    <div className="min-w-0 lg:pl-5">
+                      <p className="flex items-center gap-2">
+                        <span className="bg-zinc-950 px-2 py-1 font-mono text-xs text-white lg:hidden">{number}</span>
+                        <span className="bg-zinc-100 px-2.5 py-1 text-sm">{step.tag}</span>
+                      </p>
+                      <h3 className={cn('mt-5', h3Step)}>{step.title}</h3>
+                      <p className="mt-4 text-[15px] leading-relaxed text-pretty text-muted-foreground">{step.text}</p>
+                      <ul className="mt-7 space-y-2.5">
+                        {step.points.map((p) => (
+                          <li key={p} className="flex items-center gap-3 border border-dashed border-zinc-300 bg-zinc-50 px-4 py-3 text-[15px]">
+                            <Check className="size-4 shrink-0" />
+                            {p}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <Mosaic seed={i + 1}>{step.art}</Mosaic>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
         </Band>
 
         <Band id="publish">
