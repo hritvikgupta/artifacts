@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog'
 
 export type User = { id: string; email: string; name: string; color: string }
 export type Member = User & { role: Role; joined_at: number }
@@ -24,7 +24,7 @@ export type Item = {
   type: ItemType
   title: string
   position: number
-  /** A PDF's file; a map's subtitle and places; a comparison's criteria and options. */
+  /** A PDF's file; a map's subtitle and places; a comparison's criteria and options; a product catalog's products. */
   data: {
     fileId?: string
     fileName?: string
@@ -41,6 +41,7 @@ export type Item = {
     groups?: DiagramGroup[]
     entries?: TimelineEntry[]
     dependencies?: TimelineDependency[]
+    products?: Product[]
   }
   created_by: string
   created_by_agent: string | null
@@ -108,6 +109,40 @@ export type Place = {
   lng?: number
   pick?: boolean
   why?: string
+}
+
+/** One row of a product's details table. */
+export type ProductSpec = { label: string; value: string }
+/** A review of a product elsewhere; `score` as the review gives it ("8/10", "Our pick"). */
+export type ProductReview = { title: string; url: string; source?: string; score?: string; excerpt?: string; author?: string; date?: string }
+/** A product that goes with it or instead of it; `relation` says which. */
+export type RelatedProduct = { title: string; url: string; image?: string; price?: number; currency?: string; store?: string; rating?: number; rating_count?: number; relation?: string }
+/** A page about a product worth keeping: the manual, the warranty. */
+export type ProductLink = { label: string; url: string }
+/** A product in a product catalog: bought or wanted, from any store; `images` the main one first. */
+export type Product = {
+  id: string
+  title: string
+  brand?: string
+  store?: string
+  url?: string
+  images?: string[]
+  price?: number
+  list_price?: number
+  currency?: string
+  quantity?: number
+  status?: string
+  category?: string
+  date?: string
+  order_id?: string
+  rating?: number
+  rating_count?: number
+  summary?: string
+  features?: string[]
+  specs?: ProductSpec[]
+  reviews?: ProductReview[]
+  related?: RelatedProduct[]
+  links?: ProductLink[]
 }
 
 export type CriterionType = 'text' | 'number' | 'money' | 'percent' | 'rating' | 'yes_no'
@@ -305,6 +340,8 @@ export type Anchor =
   | { kind: 'tile'; id: string; label: string }
   /** A record in a database, by its id; `label` is "Table › its first field". */
   | { kind: 'record'; id: string; label: string }
+  /** A product in a product catalog, by its id; `label` is its title. */
+  | { kind: 'product'; id: string; label: string }
   /** A question on a form, by its name; `label` is its title. */
   | { kind: 'question'; name: string; label: string }
   /** A node in a diagram, by its id; `label` is its label. */

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { z } from 'zod'
 import { run, type ToolContext } from '../util.ts'
 
-export const GUIDE_TOPICS = ['design', 'sheets', 'docs', 'slides', 'maps', 'compare', 'dashboards', 'forms', 'diagrams', 'timelines', 'databases', 'code', 'pages', 'pdfs', 'collaboration'] as const
+export const GUIDE_TOPICS = ['design', 'sheets', 'docs', 'slides', 'maps', 'compare', 'dashboards', 'forms', 'diagrams', 'timelines', 'databases', 'catalog', 'code', 'pages', 'pdfs', 'collaboration'] as const
 const GUIDES = Object.fromEntries(GUIDE_TOPICS.map((t) => [t, fs.readFileSync(new URL(`../../guides/${t}.md`, import.meta.url), 'utf8')]))
 
 export function registerGuideTools({ server }: ToolContext) {
@@ -11,7 +11,7 @@ export function registerGuideTools({ server }: ToolContext) {
     'guide',
     {
       description:
-        'How one kind of Artifacts item works and how to make it professional: its tools, the right order of work, how to check your result, and craft rules. Read the topic once before you first work on that kind of item. Topics: design (landing pages, app screens, visuals), sheets, docs, slides, maps (places on a map), compare (options side by side), dashboards (dashboards and reports from sheets), forms (forms and surveys), diagrams (flowcharts, architectures, org charts), timelines (roadmaps and schedules), databases (Airtable-style tables of records: CRMs, trackers, inventories), code (files people read, edit and review), pages (working web pages and small apps), pdfs, collaboration (sharing, comments, versions).',
+        'How one kind of Artifacts item works and how to make it professional: its tools, the right order of work, how to check your result, and craft rules. Read the topic once before you first work on that kind of item. Topics: design (landing pages, app screens, visuals), sheets, docs, slides, maps (places on a map), compare (options side by side), dashboards (dashboards and reports from sheets), forms (forms and surveys), diagrams (flowcharts, architectures, org charts), timelines (roadmaps and schedules), databases (Airtable-style tables of records: CRMs, trackers, inventories), catalog (product catalogs: a shopping history, a wish list, gift ideas), code (files people read, edit and review), pages (working web pages and small apps), pdfs, collaboration (sharing, comments, versions).',
       inputSchema: { topic: z.enum(GUIDE_TOPICS) },
       annotations: { readOnlyHint: true },
     },

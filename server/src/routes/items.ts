@@ -4,10 +4,11 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
+import { applyOps as productOps, fillFromPages, productsData, readPages, saveProducts } from '../products/products.ts'
 import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
 import { applyOps as timelineOps, saveTimeline, timelineData } from '../timelines/timeline.ts'
 import { cleanLook, formData, isAsked, lookOf, myResponse, responseCount, responses, saveForm, storeMedia, submitResponse, summarize, surveyJson } from '../forms/form.ts'
@@ -20,7 +21,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database']), title: z.string().max(200) }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog']), title: z.string().max(200) }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -48,7 +49,9 @@ items.post('/spaces/:id/items', async (c) => {
                           ? createPageItem(spaceId, actor, b.title)
                           : b.type === 'database'
                             ? createDatabaseItem(spaceId, actor, b.title)
-                            : createSlidesItem(spaceId, actor, b.title)
+                            : b.type === 'catalog'
+                              ? createProductsItem(spaceId, actor, b.title)
+                              : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
 
@@ -280,6 +283,30 @@ items.post('/items/:id/compare/ops', async (c) => {
   const before = compareData(item)
   const { data } = await fillImages(before, compareOps(before, b.ops))
   saveCompare(item, data)
+  return c.json({ ok: true })
+})
+
+/** What people do in a product catalog — add (by its page or by hand), edit, move, delete — applied to it as it is now. */
+items.post('/items/:id/products/ops', async (c) => {
+  const id = z.string().max(40)
+  const fields = z.record(z.string(), z.unknown())
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('add_product'), product: fields, index: z.number().int().min(0).optional() }),
+      z.object({ op: z.literal('change_product'), id, fields }),
+      z.object({ op: z.literal('delete_product'), id }),
+      z.object({ op: z.literal('move_product'), id, before: id.nullable() }),
+      z.object({ op: z.literal('text'), field: z.literal('subtitle'), text: z.string().max(300) }),
+    ])).max(200),
+  }))
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  if (item.type !== 'catalog') throw new HTTPException(400, { message: 'Not a product catalog.' })
+  const read = productsData(item)
+  const pages = await readPages(read, productOps(read, b.ops))
+  // The pages took a moment: the edits go on the list as it is now, so nothing saved meanwhile is lost.
+  const now = productsData(requireItem(item.id, actor, 'edit').item)
+  saveProducts(item, fillFromPages(now, productOps(now, b.ops), pages).data)
   return c.json({ ok: true })
 })
 

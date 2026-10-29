@@ -49,6 +49,7 @@ const KINDS: Record<string, { name: string; tools: string }> = {
   diagram: { name: 'a diagram', tools: 'read_diagram and update_diagram' },
   timeline: { name: 'a timeline', tools: 'read_timeline and update_timeline' },
   database: { name: 'a database', tools: 'read_database, list_records, add_records, update_records and update_database' },
+  catalog: { name: 'a product catalog', tools: 'read_catalog and update_catalog' },
   pdf: { name: 'a PDF', tools: 'read_pdf' },
   code: { name: 'a code item', tools: 'read_code, edit_code, code_history and code_diff' },
   page: { name: 'a working page', tools: 'read_page, edit_page, render_page, code_history and code_diff' },

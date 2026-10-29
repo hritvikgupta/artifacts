@@ -191,6 +191,7 @@ function partNames(item: Item): string[] {
     map: [],
     diagram: [],
     timeline: [],
+    catalog: [],
     database: ['database'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -382,6 +383,7 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'map':
     case 'diagram':
     case 'timeline':
+    case 'catalog':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
     case 'database': {
       const copy = createItem(spaceId, 'database', title, actor)

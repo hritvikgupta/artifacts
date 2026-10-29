@@ -46,6 +46,7 @@ const anchorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('question'), name: z.string().max(40), label: z.string().max(300) }),
   z.object({ kind: z.literal('tile'), id: z.string().max(40), label: z.string().max(200) }),
   z.object({ kind: z.literal('record'), id: z.string().max(40), label: z.string().max(300) }),
+  z.object({ kind: z.literal('product'), id: z.string().max(40), label: z.string().max(300) }),
   z.object({ kind: z.literal('option'), id: z.string().max(40), criterion: z.string().max(40).optional(), label: z.string().max(300) }),
 ])
 

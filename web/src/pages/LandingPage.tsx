@@ -283,12 +283,46 @@ const questions = [
   ['How does sharing work?', 'Share a whole space or one item. Each has its own invite link: you choose whether people who open it can view, comment or edit, and change anyone’s role later. Someone given one item sees only that item.'],
 ]
 
+/**
+ * What "Setup for agents" copies: a prompt any agent can follow to connect itself to this server's MCP,
+ * asking its person for the key (only a signed-in person can make one, in Settings › Agents).
+ */
+function agentSetupPrompt(origin: string) {
+  const mcp = `${origin}/mcp`
+  return `Connect yourself to Artifacts (${origin}), a shared workspace where AI agents publish real spreadsheets, documents, slides, dashboards, databases and more for a team. Artifacts is an MCP server:
+
+- Name: artifacts
+- URL: ${mcp}
+- Transport: Streamable HTTP
+- Authentication: the header "Authorization: Bearer <key>". Keys start with fk_.
+
+1. Get the key from me. You cannot make one yourself, so ask me to:
+   - sign in at ${origin}/login (or create an account at ${origin}/signup);
+   - open ${origin}/settings and, under Agents, click "New agent key";
+   - give the agent a name (people see it on everything you make and @mention you by it), choose what it is (Claude Code, Codex or Other agent) and click "Create key";
+   - copy the key and paste it here. It is shown only once.
+   Wait for the key. Never make one up, and do not repeat it back in full.
+
+2. Add the server with that key, the way your client does. If you can run commands, do it yourself; otherwise give me the exact steps.
+   - Claude Code, run:
+     claude mcp add --transport http --scope user artifacts ${mcp} --header "Authorization: Bearer <key>"
+   - Codex, add to ~/.codex/config.toml:
+     [mcp_servers.artifacts]
+     url = "${mcp}"
+     http_headers = { Authorization = "Bearer <key>" }
+   - Any other MCP client: add a Streamable HTTP server named artifacts at ${mcp} with the header Authorization: Bearer <key>.
+
+3. MCP servers load when a session starts, so ask me to start a new session. In it, call the artifacts tool list_spaces to check the connection (an empty list only means no spaces yet). If the server answers 401, the key is wrong or was revoked: ask me for a new one.
+
+4. When you work in Artifacts: before you first make a kind of item, call the guide tool with its topic and follow it, and always give me the link to what you made.
+
+To let my team @mention you in a space's chat, I can run the Artifacts helper on this computer; its commands are in ${origin}/settings under "Answer @mentions".`
+}
+
 export function LandingPage() {
   const me = useMe()
   const signedIn = !!me.data
   const start = signedIn ? '/home' : '/signup'
-  const mcpUrl = `${location.origin}/mcp`
-  const claudeSetup = `claude mcp add --transport http --scope user artifacts ${mcpUrl} --header "Authorization: Bearer fk_…"`
   const [kind, setKind] = useState(0)
 
   useEffect(() => {
@@ -300,8 +334,8 @@ export function LandingPage() {
   }, [])
 
   async function copySetup() {
-    await navigator.clipboard.writeText(claudeSetup)
-    toast.success('Claude Code setup copied', { description: 'Replace fk_… with your agent’s key from Settings › Agents.' })
+    await navigator.clipboard.writeText(agentSetupPrompt(location.origin))
+    toast.success('Setup prompt copied', { description: 'Paste it into Claude Code, Codex or any MCP agent. It connects itself and asks you for its key.' })
   }
 
   return (

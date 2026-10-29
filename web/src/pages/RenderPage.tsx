@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CompareView } from '@/components/space/CompareView'
 import { DashboardView } from '@/components/space/DashboardView'
 import { DatabaseView } from '@/components/space/DatabaseView'
+import { ProductsView } from '@/components/space/ProductsView'
 import { FormView } from '@/components/space/FormView'
 import { DiagramView } from '@/components/space/DiagramView'
 import { TimelineView } from '@/components/space/TimelineView'
@@ -51,6 +52,8 @@ export function RenderPage() {
         <TimelineView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'list' ? 'list' : 'chart'} onReady={onReady} />
       ) : item.type === 'database' ? (
         <DatabaseView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialTable={params.get('table') ?? undefined} initialRecord={params.get('record') ?? undefined} />
+      ) : item.type === 'catalog' ? (
+        <ProductsView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialProduct={params.get('product') ?? undefined} />
       ) : (
         <p className="p-8 text-sm">This kind of item has its own render tool.</p>
       )}

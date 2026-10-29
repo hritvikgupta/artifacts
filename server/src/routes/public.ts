@@ -132,7 +132,7 @@ const UPLOAD = /\/api\/uploads\/(f_[A-Za-z0-9_-]{12})/g
 /** The item's own data as the page gets it: images point at this page's copies of them. */
 function publicData(o: Opened, data: Record<string, unknown>): Record<string, unknown> {
   if (o.item.type === 'pdf') return { fileName: data.fileName, size: data.size }
-  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline'].includes(o.item.type)) return {}
+  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog'].includes(o.item.type)) return {}
   return JSON.parse(JSON.stringify(data).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`))
 }
 

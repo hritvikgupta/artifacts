@@ -25,6 +25,7 @@ import { registerSlideTools } from './tools/slides.ts'
 import { registerSpaceTools } from './tools/spaces.ts'
 import { registerTimelineTools } from './tools/timelines.ts'
 import { registerDatabaseTools } from './tools/databases.ts'
+import { registerProductTools } from './tools/products.ts'
 import { PUBLIC_URL } from './util.ts'
 
 export const INSTRUCTIONS = `Artifacts is a shared workspace where you publish work for a team as real files, not chat text.
@@ -34,20 +35,21 @@ slide decks (presented live), designs (landing pages, app screens and other visu
 the space's sheets), forms and surveys (questions people answer), diagrams
 (flowcharts, architectures, org charts), timelines and roadmaps (phases, tasks and milestones on dates), databases
 (Airtable-style tables of records with typed fields, links between tables and a page of notes per record: CRMs,
-trackers, inventories), code
+trackers, inventories), product catalogs (things bought or wanted from any store — a shopping history, a wish list —
+each with its pictures, price, store, page, details, reviews, related products and links), code
 (files people read, edit together and review as diffs), working pages (HTML, CSS and JavaScript that run: calculators,
 quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
-Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, code, pages, pdfs) and follow it:
+Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
-render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
+render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
 For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
-  guide: registerGuideTools, spaces: registerSpaceTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, pdfs: registerPdfTools,
+  guide: registerGuideTools, spaces: registerSpaceTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, pdfs: registerPdfTools,
   code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools,
 }
 

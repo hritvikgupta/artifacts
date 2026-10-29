@@ -169,9 +169,13 @@ export function cleanValue(field: Field, raw: unknown, ctx: Ctx): Value {
         return raw
       }
       const s = String(raw).trim()
-      const n = Number(s.replace(/[,\s]/g, '').replace(/^[^\d.+-]+/, '').replace(/%$/, ''))
+      if (!s) return null
+      // A number as people write one: a sign, a currency sign or code ("$", "EUR"), the digits with their
+      // separators, a percent. Words are not a number: "not numeric" is refused, never read as 0.
+      const m = s.replace(/[,\s_]/g, '').match(/^([+-]?)(?:[$€£¥₹]|[A-Za-z]{3})?([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%?)$/i)
+      const n = m ? Number(m[2]) * (m[1] === '-' ? -1 : 1) : NaN
       if (!Number.isFinite(n)) throw new Error(`"${s}" is not a number`)
-      return s.endsWith('%') ? n / 100 : n
+      return m![3] ? n / 100 : n
     }
     case 'checkbox':
       if (typeof raw === 'boolean') return raw

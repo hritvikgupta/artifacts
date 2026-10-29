@@ -17,6 +17,7 @@ import { findQuestion, formData } from './forms/form.ts'
 import { findEntry, timelineData } from './timelines/timeline.ts'
 import { findRecord } from './databases/database.ts'
 import { findPlace, mapData } from './maps/maps.ts'
+import { findProduct, productsData } from './products/products.ts'
 import { readFiles } from './code/files.ts'
 import { sheets } from './sheets/engine.ts'
 import type { SheetObject } from './sheets/grid.ts'
@@ -56,6 +57,8 @@ export type Anchor =
   | { kind: 'entry'; id: string; label: string }
   /** A record in a database, by its id; `label` is its first field. */
   | { kind: 'record'; id: string; label: string }
+  /** A product in a product catalog, by its id; `label` is its title. */
+  | { kind: 'product'; id: string; label: string }
   /** Lines `from`–`to` (from 1) of a file in a code item or a page; `quote` is what they said then. */
   | { kind: 'lines'; path: string; from: number; to: number; quote: string }
 
@@ -154,6 +157,11 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     const r = findRecord(item, anchor.id)
     anchor = { kind: 'record', id: r.record.id, label: `${r.table.name} › ${r.label}` }
   }
+  if (item.type === 'catalog') {
+    if (anchor.kind !== 'product') throw new HTTPException(400, { message: 'A comment on a product catalog is on one of its products.' })
+    const p = findProduct(productsData(item), anchor.id)
+    anchor = { kind: 'product', id: p.id, label: p.title }
+  }
   if (item.type === 'code' || item.type === 'page') anchor = await codeAnchor(item, anchor)
   const id = `t_${nanoid(10)}`
   const t = now()
@@ -163,7 +171,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
       :
     anchor.kind === 'text' || anchor.kind === 'pdf'
       ? anchor.quote
-      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record'
+      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record' || anchor.kind === 'product'
         ? anchor.label
         : anchor.kind === 'cell'
           ? `${anchor.tab}!${anchor.cell}`

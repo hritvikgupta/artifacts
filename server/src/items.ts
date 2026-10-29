@@ -18,6 +18,7 @@ import { addEdges, addGroups, addNodes, checkDiagram, type DiagramData, DIRECTIO
 import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
 import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
 import { cleanPlaces } from './maps/maps.ts'
+import { addProducts } from './products/products.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
 import { createItem, deleteItem, getItem, type Item } from './spaces.ts'
@@ -136,6 +137,12 @@ export function createDatabaseItem(spaceId: string, actor: Actor, title: string,
     throw err
   }
   return item
+}
+
+/** A product catalog (a shopping history, a wish list); with none yet, an empty one an agent or a person fills. */
+export function createProductsItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; products?: Array<Record<string, unknown>> } = {}) {
+  const { products } = addProducts({ products: [] }, input.products ?? [])
+  return createItem(spaceId, 'catalog', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), products })
 }
 
 /** A form or survey; with no questions yet, an empty one an agent fills. */
