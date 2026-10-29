@@ -178,8 +178,16 @@ export type ResolvedTile = DashboardTile & { data?: TileData; error?: string; pr
 export type QuestionType = 'short_text' | 'long_text' | 'number' | 'email' | 'date' | 'single_choice' | 'multi_choice' | 'dropdown' | 'rating' | 'nps' | 'yes_no' | 'ranking' | 'matrix'
 export type FormAnswer = string | number | boolean | string[] | Record<string, string> | null
 /** A form as the browser draws it: SurveyJS JSON, the reader's own answers, how many people answered. */
+/** How a form looks (the server's FormLook): pictures around it, its colour and font, or the space's brand. */
+export type FormLook = { cover?: string; logo?: string; side?: string; background?: string; color?: string; font?: string; brand?: boolean }
 export type FormInfo = {
   survey: Record<string, unknown>
+  look?: FormLook
+  /** The look's font as a Google Fonts stylesheet. */
+  font_href?: string | null
+  /** The space's brand, when the look uses it and the space has one. */
+  brand?: BrandView | null
+  can_customize?: boolean
   mine: { data: Record<string, FormAnswer>; updated_at: number } | null
   /** How many answered (not given on public pages). */
   responses?: number

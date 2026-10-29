@@ -24,7 +24,7 @@ The tools: `create_form`, `read_form`, `update_form` (questions and settings; `c
   choices); several → `multi_choice` (`max_choices` to cap); how much → `rating` (`min`/`max`, with
   `min_label` and `max_label` saying what the ends mean); would they recommend → `nps`; an order of
   preference → `ranking`; the same scale for several things → `matrix` (`rows` and `columns`); a number →
-  `number` (`min`/`max`); free words → `short_text` or `long_text`; `email`, `date`, `yes_no`.
+  `number` (`min`/`max`); free words → `short_text` or `long_text`; `email`, `date`, `yes_no`; a picture to pick → `image_choice`.
 - One thing per question. "How fast and reliable is it?" is two questions.
 - Choices cover every answer and do not overlap ("1–10", "11–50", not "1–10", "10–50"). Add `other` when the
   list may miss real answers.
@@ -32,6 +32,30 @@ The tools: `create_form`, `read_form`, `update_form` (questions and settings; `c
 - Open with something quick to answer; put long text near the end.
 - `required` only for the answers you cannot do without.
 - `name` is the answer's key ("team_size"); names cannot change later, so pick clear ones.
+
+## Pictures and video
+
+- `image_choice` asks people to pick a picture: `choices` are the labels, `images` one picture per choice in
+  the same order; `multiple` lets them pick several (`max_choices` caps it). Use it when the answer is easier
+  to see than to name: a design, a product, a venue.
+- An `image` block shows a picture or video between questions and takes no answer: `url` is a picture, a
+  .mp4 or .webm file, or a YouTube link; its `title` says what it shows (screen readers read it; it is not
+  shown). Put it right before the questions it supports.
+- Pictures are a picture in the space (`add_asset`, `find_images`) or an https address, which is stored in
+  the space for you, so the form and its published page keep showing it. Videos stay links.
+
+## Look
+
+`look` on `create_form` or `update_form` sets how the form looks; give only what the form needs:
+
+- `cover`: a wide picture across the top. `logo`: beside the title.
+- `side`: a picture or video beside the questions on wide screens (above them on phones), for a form that
+  sells or explains something (an event, a product, a hiring page).
+- `background`: a picture behind the whole form; pick a quiet one, the questions sit on white over it.
+- `color` (#rrggbb) for buttons and chosen answers, `font` (a Google Fonts family, `find_fonts`).
+- `brand: true` uses the space's brand: its colours, fonts and logo. `color`, `font` and `logo` still win.
+
+In `update_form`, the look parts given replace those parts; `""` clears one. Check it with `render_form`.
 
 ## Conditions and pages
 

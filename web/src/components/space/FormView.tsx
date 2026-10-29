@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api, type FormAnswer, type FormInfo, type FormResponses, type Item, type QuestionSummary, type Thread } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { FormCustomize, SideMedia, useLookStyle } from './FormLook'
 
 /** What a new comment would be on: a question. */
 export type FormSelection = { name: string; title: string }
@@ -162,6 +163,9 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const info = useQuery({ queryKey: ['form', item.id, item.updated_at, source], queryFn: () => api.get<FormInfo>(source ? `${source}/form` : `/items/${item.id}/form`), placeholderData: (p) => p })
+  const lookStyle = useLookStyle(info.data)
+  const look = info.data?.look ?? {}
+  const logo = look.logo ?? info.data?.brand?.logo ?? null
   const [view, setView] = useState<View>(initialView ?? 'form')
   const canSee = !!info.data?.can_see_responses
   const answers = useQuery({ queryKey: ['responses', item.id, item.updated_at], queryFn: () => api.get<FormResponses>(`/items/${item.id}/responses`), enabled: canSee && view === 'responses' })
@@ -184,7 +188,8 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
 
   const titles = useMemo(() => {
     const out = new Map<string, string>()
-    for (const p of (info.data?.survey.pages ?? []) as Array<{ elements: Array<{ name: string; title: string }> }>) for (const e of p.elements) out.set(e.name, e.title)
+    // Pictures and videos between the questions are not questions: nothing to answer or count.
+    for (const p of (info.data?.survey.pages ?? []) as Array<{ elements: Array<{ name: string; title: string; type: string }> }>) for (const e of p.elements) if (e.type !== 'image') out.set(e.name, e.title)
     return out
   }, [info.data])
 
@@ -205,10 +210,17 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
   // The model is rebuilt when the form, the reader's answers or the mode change — never while the
   // thank-you page is showing, and not on every render.
   const buildKey = useRef('')
-  if (!sent) buildKey.current = `${JSON.stringify(info.data?.survey ?? null)}|${mine?.updated_at ?? ''}|${showOnly}|${!!render}`
+  if (!sent) buildKey.current = `${JSON.stringify(info.data?.survey ?? null)}|${mine?.updated_at ?? ''}|${showOnly}|${!!render}|${logo ?? ''}`
   const survey = useMemo(() => {
     if (!info.data) return null
     const model = new Model(info.data.survey)
+    if (logo) {
+      model.logo = logo
+      model.logoPosition = 'right'
+      model.logoFit = 'contain'
+      model.logoHeight = '56px'
+      model.logoWidth = '200px'
+    }
     if (render) {
       model.questionsOnPageMode = 'singlePage'
       model.showNavigationButtons = false
@@ -219,8 +231,15 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
       model.showNavigationButtons = false
     }
     model.onAfterRenderQuestion.add((_, options) => {
-      options.htmlElement.dataset.question = options.question.name
-      options.htmlElement.addEventListener('click', () => setSelected(options.question.name))
+      const el = options.htmlElement
+      el.dataset.question = options.question.name
+      // Choosing a question to comment on is a click on its title or around it; answering it (typing,
+      // picking a choice, a rating, a date) is not, so filling in the form leaves no outline.
+      el.addEventListener('click', (e) => {
+        const control = (e.target as HTMLElement).closest('input, textarea, select, button, label, a, video, iframe, [role="radio"], [role="checkbox"], [role="combobox"], [role="option"], [role="listbox"], [role="slider"], [contenteditable="true"]')
+        if (control && control !== el && el.contains(control)) return
+        setSelected(options.question.name)
+      })
     })
     model.onComplete.add((sender, options) => {
       options.showSaveInProgress('Sending…')
@@ -289,6 +308,7 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
             `${questionCount} question${questionCount === 1 ? '' : 's'}${source ? '' : ` · ${data.responses} response${data.responses === 1 ? '' : 's'}`}${data.anonymous ? ' · anonymous' : ''}`
           )}
         </p>
+        {data.can_customize && !source && !render && view === 'form' && <FormCustomize item={item} info={data} />}
         {canSee && (
           <div className="flex shrink-0 rounded-lg bg-muted p-0.5" role="tablist">
             {(['form', 'responses'] as const).map((v) => (
@@ -307,29 +327,43 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
         )}
       </div>
 
-      <div className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}>
+      <div
+        className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}
+        style={view === 'form' && look.background ? { backgroundImage: `url("${look.background}")`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'local' } : undefined}
+      >
         {view === 'form' ? (
-          <div className="mx-auto max-w-3xl px-4 py-6">
-            {mine && !editing && !render && (
-              <div className="mb-4 flex items-center gap-3 rounded-xl border bg-background px-4 py-3 text-sm">
-                <span className="min-w-0 flex-1">You sent your answers {timeAgo(mine.updated_at)}.</span>
-                {!data.closed && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSent(false)
-                      setEditing(true)
-                    }}
-                  >
-                    Change your answers
-                  </Button>
-                )}
+          <div className={cn('mx-auto px-4 py-6', look.side ? 'max-w-6xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-6' : 'max-w-3xl')} style={lookStyle}>
+            {look.side && (
+              <div className="mb-4 lg:sticky lg:top-6 lg:mb-0">
+                <SideMedia url={look.side} />
               </div>
             )}
-            {data.closed && !mine && !render && <p className="mb-4 rounded-xl border bg-background px-4 py-3 text-sm text-muted-foreground">This form is closed: it takes no more answers.</p>}
-            {cannotAnswer && !data.closed && !render && <p className="mb-4 rounded-xl border bg-background px-4 py-3 text-sm text-muted-foreground">Sign in to answer this form.</p>}
-            <div className="overflow-hidden rounded-xl border bg-background">{survey && <Survey model={survey} />}</div>
+            <div className="min-w-0">
+              {mine && !editing && !render && (
+                <div className="mb-4 flex items-center gap-3 rounded-xl border bg-background px-4 py-3 text-sm">
+                  <span className="min-w-0 flex-1">You sent your answers {timeAgo(mine.updated_at)}.</span>
+                  {!data.closed && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSent(false)
+                        setEditing(true)
+                      }}
+                    >
+                      Change your answers
+                    </Button>
+                  )}
+                </div>
+              )}
+              {data.closed && !mine && !render && <p className="mb-4 rounded-xl border bg-background px-4 py-3 text-sm text-muted-foreground">This form is closed: it takes no more answers.</p>}
+              {cannotAnswer && !data.closed && !render && <p className="mb-4 rounded-xl border bg-background px-4 py-3 text-sm text-muted-foreground">Sign in to answer this form.</p>}
+              {/* The app's base styles set every img to height auto; the logo keeps the 56px SurveyJS gives it. */}
+              <div className="overflow-hidden rounded-xl border bg-background [&_.sd-logo\_\_image]:h-14 [&_.sd-logo\_\_image]:w-auto [&_.sd-logo\_\_image]:max-w-[200px]">
+                {look.cover && <img src={look.cover} alt="" className="block h-40 w-full object-cover sm:h-56" />}
+                {survey && <Survey model={survey} />}
+              </div>
+            </div>
           </div>
         ) : (
           <div className="mx-auto max-w-4xl space-y-4 px-5 py-6">

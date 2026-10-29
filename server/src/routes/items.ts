@@ -9,7 +9,8 @@ import { dashboardData, flow, pack, resolveDashboard, saveDashboard } from '../d
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
 import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
 import { applyOps as timelineOps, saveTimeline, timelineData } from '../timelines/timeline.ts'
-import { formData, myResponse, responseCount, responses, submitResponse, summarize, surveyJson } from '../forms/form.ts'
+import { cleanLook, formData, isAsked, lookOf, myResponse, responseCount, responses, saveForm, storeMedia, submitResponse, summarize, surveyJson } from '../forms/form.ts'
+import { emitSpace } from '../events.ts'
 import { linkSheet } from '../forms/sheet.ts'
 import { atLeast, requireItem, requireSpace, updateItem } from '../spaces.ts'
 import { body } from './util.ts'
@@ -121,7 +122,33 @@ items.get('/items/:id/form', (c) => {
   const { item, role } = requireItem(c.req.param('id'), actor)
   if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
   const data = formData(item)
-  return c.json({ survey: surveyJson(item, data), mine: myResponse(item.id, actor.user.id), responses: responseCount(item.id), closed: !!data.closed, anonymous: !!data.anonymous, sheet: data.sheet ?? null, can_see_responses: atLeast(role, 'edit') })
+  return c.json({
+    survey: surveyJson(item, data),
+    mine: myResponse(item.id, actor.user.id),
+    responses: responseCount(item.id),
+    closed: !!data.closed,
+    anonymous: !!data.anonymous,
+    sheet: data.sheet ?? null,
+    can_see_responses: atLeast(role, 'edit'),
+    can_customize: atLeast(role, 'edit'),
+    ...lookOf(item.space_id, data.look),
+  })
+})
+
+/** People who can edit a form change how it looks; "" or null clears a part. Pictures from the web are stored in the space. */
+items.patch('/items/:id/form/look', async (c) => {
+  const media = z.string().max(2000).nullable().optional()
+  const b = await body(c, z.object({ cover: media, logo: media, side: media, background: media, color: z.string().max(7).nullable().optional(), font: z.string().max(80).nullable().optional(), brand: z.boolean().optional() }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'form') throw new HTTPException(400, { message: 'Not a form.' })
+  const data = formData(item)
+  const next: Record<string, unknown> = { ...data.look }
+  for (const [k, v] of Object.entries(b)) next[k] = v === null || v === '' ? undefined : v
+  await storeMedia(item.space_id, undefined, next)
+  const look = cleanLook(next)
+  saveForm(item, { ...data, look })
+  emitSpace(item.space_id, { type: 'form', itemId: item.id })
+  return c.json(lookOf(item.space_id, look))
 })
 
 /** Anyone who can open the form answers it; answering again replaces their answers. */
@@ -141,7 +168,7 @@ items.get('/items/:id/responses', (c) => {
   const data = formData(item)
   const list = responses(item.id)
   return c.json({
-    questions: data.questions,
+    questions: data.questions.filter(isAsked),
     summary: summarize(data, list),
     responses: list.map((r) => ({ id: r.id, who: data.anonymous ? null : r.user_name, at: r.updated_at, data: r.data })),
   })

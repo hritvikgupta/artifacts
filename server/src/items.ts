@@ -14,7 +14,7 @@ import { createDesign, starterBoard } from './design/design.ts'
 import { addCriteria, addOptions } from './compare/compare.ts'
 import { cleanTiles } from './dashboards/dashboard.ts'
 import { addEdges, addGroups, addNodes, checkDiagram, type DiagramData, DIRECTIONS } from './diagrams/diagram.ts'
-import { cleanQuestions, type FormData } from './forms/form.ts'
+import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
 import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
 import { cleanPlaces } from './maps/maps.ts'
 import { decks } from './slides/engine.ts'
@@ -122,10 +122,10 @@ export function createDashboardItem(spaceId: string, actor: Actor, title: string
 }
 
 /** A form or survey; with no questions yet, an empty one an agent fills. */
-export function createFormItem(spaceId: string, actor: Actor, title: string, input: Partial<Omit<FormData, 'questions' | 'sheet' | 'sheet_rows'>> & { questions?: Array<Record<string, unknown>> } = {}) {
+export function createFormItem(spaceId: string, actor: Actor, title: string, input: Partial<Omit<FormData, 'questions' | 'sheet' | 'sheet_rows' | 'look'>> & { questions?: Array<Record<string, unknown>>; look?: Record<string, unknown> } = {}) {
   const questions = cleanQuestions(input.questions ?? [])
   const s = (v: string | undefined, max: number) => (v?.trim() ? v.trim().slice(0, max) : undefined)
-  const data = { description: s(input.description, 1000), submit_label: s(input.submit_label, 40), thank_you: s(input.thank_you, 1000), anonymous: input.anonymous || undefined, questions }
+  const data = { look: cleanLook(input.look), description: s(input.description, 1000), submit_label: s(input.submit_label, 40), thank_you: s(input.thank_you, 1000), anonymous: input.anonymous || undefined, questions }
   return createItem(spaceId, 'form', title, actor, Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)))
 }
 

@@ -45,6 +45,8 @@ export async function renderView(
         Promise.all([...document.images].map((img) => img.complete ? null : new Promise((r) => { img.onload = img.onerror = r }))),
         new Promise((r) => setTimeout(r, 8000)),
       ])`)
+      // An embedded video (a form's YouTube link) paints once its player has loaded: wait for the network to settle (at most 6 s).
+      if (await page.evaluate(() => [...document.querySelectorAll('iframe')].some((f) => /^https?:/.test(f.src)))) await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
       // Content wider than the window (a table with many columns) widens the window to show it all.
       const wide = await page.evaluate(() => document.documentElement.scrollWidth)

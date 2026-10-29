@@ -18,7 +18,7 @@ import { requireActor } from '../auth.ts'
 import { KIND_LABEL, shareCard } from '../brandCard.ts'
 import { brandView, listBrands, spaceBrand } from '../brands.ts'
 import { db } from '../db.ts'
-import { type FormData, formData, submitVisitorResponse, visitorResponse } from '../forms/form.ts'
+import { type FormData, formData, lookOf, submitVisitorResponse, visitorResponse } from '../forms/form.ts'
 import { filePath } from '../items.ts'
 import {
   chosenFrames, copyPublished, designFrames, type DesignFrame, ensureVersion, linkedItem, makePart, publish, publishedItem, publishedPart, publishState, setPublishOptions, unpublish,
@@ -269,11 +269,14 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
   app.get('/form', async (c) => {
     const o = await open(c)
     kind(o, 'form')
-    const { survey } = await partJson<{ survey: unknown }>(o, 'form')
+    const { survey, data } = await partJson<{ survey: unknown; data: FormData }>(o, 'form')
     const current = formData(o.item)
     const visitor = visitorId(c, false)
+    // Its pictures point at this page's copies of them.
+    const here = <T,>(v: T): T => JSON.parse(JSON.stringify(v).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`))
     return c.json({
-      survey,
+      survey: here(survey),
+      ...here(lookOf(o.item.space_id, data.look)),
       mine: o.via === 'publish' && visitor ? visitorResponse(o.item.id, visitor) : null,
       // Closing a form stops answers at once; it is a setting, not something to publish.
       closed: !!current.closed,
