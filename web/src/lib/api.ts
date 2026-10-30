@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar'
 
 export type User = { id: string; email: string; name: string; color: string }
 export type Member = User & { role: Role; joined_at: number }
@@ -321,12 +321,42 @@ export type TimelineEntry = {
 export type TimelineDependency = { from: string; to: string }
 
 export type PdfRect = { x: number; y: number; w: number; h: number }
+/** An option of a poll (the server's PollOption). */
+export type PollOption = { id: string; title: string; description?: string; image?: string; url?: string; added_by?: string }
+export type PollVoter = { id: string; name: string; color: string }
+/** Where a poll's votes are kept: a sheet's tab or a database's table. */
+export type PollVotesIn = { kind: 'sheet' | 'database'; item_id: string; item_title: string; where: string }
+/**
+ * A poll as people see it (GET /items/:id/poll), counted from its votes: its settings, each option's votes and
+ * voters (none when anonymous), the leaders, what this person picked, where the votes are, what is wrong there.
+ */
+export type PollResults = {
+  description?: string
+  multiple?: boolean
+  max_choices?: number
+  anonymous?: boolean
+  open_options?: boolean
+  closed?: boolean
+  closes_at?: string
+  open: boolean
+  voters: number
+  votes_cast: number
+  options: Array<PollOption & { votes: number; voters?: PollVoter[] }>
+  leaders: string[]
+  mine: string[]
+  votes_in: PollVotesIn | null
+  problems: string[]
+}
+/** A published poll's counts (no names). */
+export type PollCounts = { voters: number; votes: number; leaders: string[]; open: boolean; counts: Record<string, number> }
+
 /** A Kanban board's card: a record of a database table or a row of a sheet; `key` is its connection and record (or row). */
 export type KanbanCard = { key: string; source: string; ref: string; title: string; values: Array<{ field: string; name: string; kind: string; text: string; color?: string }> }
 export type KanbanColumn = { name: string; cards: KanbanCard[] }
 /** One connection of a board: a database table or a sheet's rows, and the field whose value is a card's column. */
 export type KanbanSource = { id: string; kind: 'database' | 'sheet'; item_id: string; item_title: string; where: string; table?: string; tab?: string; range?: string; key?: string; group: string; title: string; fields: string[]; error?: string }
-export type KanbanBoard = { description?: string; sources: KanbanSource[]; columns: KanbanColumn[]; problems: string[] }
+/** `group` is set on a public page (which says nothing of the board's sources): the field the columns come from. */
+export type KanbanBoard = { description?: string; sources: KanbanSource[]; columns: KanbanColumn[]; problems: string[]; group?: string }
 /** A card's whole record or row, as its panel shows it. */
 export type KanbanCardField = { id: string; name: string; kind: string; text: string; value: string | number | boolean | null; choices?: string[]; editable: boolean }
 export type KanbanCardDetails = { card: KanbanCard; column: string; source: { kind: 'database' | 'sheet'; item_id: string; item_title: string; where: string }; fields: KanbanCardField[] }
@@ -335,6 +365,12 @@ export type KanbanConnectable = {
   databases: Array<{ id: string; title: string; tables: Array<{ id: string; name: string; fields: Array<{ id: string; name: string; type: string }> }> }>
   sheets: Array<{ id: string; title: string; tabs: Array<{ name: string; header: string[] }> }>
 }
+export type CalendarColor = 'blue' | 'orange' | 'teal' | 'yellow' | 'pink' | 'green' | 'purple' | 'red'
+/** A calendar's event, on its day ("2026-11-04") or at its time ("2026-11-04T14:30"); `end` is its last day, or its end time. */
+export type CalendarEvent = { id: string; title: string; start: string; end?: string; all_day: boolean; location?: string; notes?: string; color?: CalendarColor }
+export type CalendarView = 'month' | 'week' | 'list'
+export type CalendarData = { view: CalendarView; events: CalendarEvent[] }
+
 /** A connection as the Connect dialog sends it. */
 export type KanbanSourceInput = { id?: string; database?: string; table?: string; sheet?: string; tab?: string; range?: string; group: string; title?: string; fields?: string[]; key?: string }
 
@@ -361,6 +397,8 @@ export type Anchor =
   | { kind: 'product'; id: string; label: string }
   /** A card on a Kanban board, by its key; `label` is its title. */
   | { kind: 'card'; id: string; label: string }
+  /** An event on a calendar, by its key; `label` is its title. */
+  | { kind: 'event'; id: string; label: string }
   /** A question on a form, by its name; `label` is its title. */
   | { kind: 'question'; name: string; label: string }
   /** A node in a diagram, by its id; `label` is its label. */

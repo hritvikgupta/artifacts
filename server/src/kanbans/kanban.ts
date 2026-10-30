@@ -7,11 +7,13 @@
  * its columns in order (empty ones too) and the cards' order in their columns.
  */
 import { HTTPException } from 'hono/http-exception'
-import { nanoid } from 'nanoid'
 import type { Actor } from '../auth.ts'
-import { applyOps, context, type Field, findField, findTable, primaryOf, recordsOf, tablesOf, type Value, valueText } from '../databases/database.ts'
-import { quoteTab, sheets } from '../sheets/engine.ts'
-import { getItem, type Item, listItems, listMembers, requireItem, roleOfItem, setItemData } from '../spaces.ts'
+import { addRow, cellKind, databaseOf, deleteRows, describeLink, isDatabaseLink, type LinkInput, openInput, type RowField, rowDetails, sheetKey, sheetOf, shownValue, writeRow } from '../connections/rows.ts'
+import { applyOps, type Field, primaryOf, recordsOf, valueText } from '../databases/database.ts'
+import { cellOf, headerAt, needHeader, writeCells, writerOf } from '../sheets/block.ts'
+import { getItem, type Item, requireItem, setItemData } from '../spaces.ts'
+
+export { connectable } from '../connections/rows.ts'
 
 /** A database table's records as cards; `group`, `title` and `fields` are field ids. */
 export type DatabaseSource = { id: string; database: string; table: string; group: string; title?: string; fields?: string[] }
@@ -53,7 +55,7 @@ export type BoardSource = {
   /** What is wrong with this connection (its table or column is gone); its cards are not on the board. */
   error?: string
 }
-export type Board = { description?: string; sources: BoardSource[]; columns: BoardColumn[]; problems: string[] }
+export type Board = { description?: string; sources: BoardSource[]; columns: BoardColumn[]; problems: string[]; group?: string }
 
 export const MAX_SOURCES = 10
 const MAX_CARDS = 2000
@@ -66,7 +68,7 @@ const SHOWN_TYPES: Field['type'][] = ['select', 'multi_select', 'person', 'date'
 const bad = (message: string) => new HTTPException(400, { message })
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-const isDatabase = (s: KanbanSource): s is DatabaseSource => 'database' in s
+const isDatabase = (s: KanbanSource): s is DatabaseSource => isDatabaseLink(s)
 
 export function kanbanData(item: Item): KanbanData {
   const d = item.data as Partial<KanbanData>
@@ -87,108 +89,22 @@ export function saveKanban(item: Item, data: KanbanData) {
   } as Record<string, unknown>)
 }
 
-// ---- sheets ----
-
-type Raw = string | number | boolean | null | { error: string }
-/** A sheet's rows under its header row; `row` is the sheet's row number, `row0` the header row's, `col0` the first column's index. */
-type Block = { tab: string; col0: number; row0: number; end: number | null; header: string[]; rows: Array<{ row: number; values: Raw[]; text: string[] }> }
-
-const colIndex = (letters: string) => [...letters.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
-function colLetters(i: number) {
-  let s = ''
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s
-  return s
-}
-const RANGE = /^\$?([A-Za-z]{1,3})\$?(\d+):\$?([A-Za-z]{1,3})\$?(\d+)$/
-
-/** The rows of a sheet connection as they are now: the header row's names, and each row with any value. */
-function readBlock(src: Pick<SheetSource, 'sheet' | 'tab' | 'range'>): Block {
-  const call = (formatted: boolean) => {
-    const range = src.range ? (src.tab ? `${quoteTab(src.tab)}!${src.range}` : src.range) : undefined
-    const out = sheets.tool(src.sheet, 'kanban', 'Artifacts', 'read_range', { ...(range ? { range } : {}), formatted }, src.tab ? { tab: src.tab } : {})
-    const text = out.result.map((r) => r.text).join('\n')
-    if (out.isError) throw bad(`Can't read ${src.range ?? src.tab ?? 'the sheet'}: ${text.replace(/^read_range: /, '')}`)
-    return JSON.parse(text) as { range: string; sheet: string; values: Raw[][] }
-  }
-  const raw = call(false)
-  const shown = call(true).values as unknown as Array<Array<string | null>>
-  const corner = /\$?([A-Z]+)\$?(\d+)(?::\$?[A-Z]+\$?\d+)?$/i.exec(raw.range.split('!').pop() ?? '')
-  const col0 = corner ? colIndex(corner[1]) : 0
-  const row0 = corner ? Number(corner[2]) : 1
-  const header = (shown[0] ?? []).map((h, i) => String(h ?? '').trim() || `Column ${colLetters(col0 + i)}`)
-  const rows = raw.values
-    .slice(1)
-    .map((values, i) => ({ row: row0 + 1 + i, values, text: (shown[i + 1] ?? []).map((t) => String(t ?? '')) }))
-    .filter((r) => r.values.some((v) => v !== null && v !== ''))
-  const given = src.range ? RANGE.exec(src.range) : null
-  return { tab: raw.sheet, col0, row0, end: given ? Number(given[4]) : null, header, rows }
-}
-
-const headerAt = (b: Block, name: string) => b.header.findIndex((h) => same(h, name))
-function needHeader(b: Block, name: string, what: string) {
-  const i = headerAt(b, name)
-  if (i < 0) throw bad(`No column "${name}" (${what}) in the header row of ${b.tab}. Its columns: ${b.header.join(', ')}.`)
-  return i
-}
-
-/** Writes cells of one sheet as `actor`, as one change (sheet_undo takes it back). */
-function writeCells(sheetId: string, actor: Actor, cells: Array<{ cell: string; value: string | number | boolean | null }>, what: string) {
-  const by = actor.agent ? `agent:${actor.user.id}:${actor.agent}` : `user:${actor.user.id}`
-  const out = sheets.tools(sheetId, by, actor.agent ?? actor.user.name, cells.map((c) => ({ name: 'write_range', args: { range: c.cell, values: [[c.value]] } })), what)
-  const failed = out.find((o) => o.isError)
-  if (failed) throw bad(`Could not write the sheet: ${failed.result.map((r) => r.text).join(' ')}`)
-}
-
 // ---- connections ----
 
 /** A connection as an agent or the Connect dialog gives it: names or ids, checked against the table or sheet. */
-export type SourceInput = {
-  id?: string
-  database?: string
-  table?: string
-  sheet?: string
-  tab?: string
-  range?: string
-  group?: string
-  title?: string
-  fields?: string[]
-  key?: string
-}
+export type SourceInput = LinkInput & { group?: string; title?: string; fields?: string[] }
 
 export function cleanSource(raw: SourceInput, spaceId: string): KanbanSource {
-  const id = str(raw.id, 40) ?? `src_${nanoid(6)}`
   const group = str(raw.group, 200)
   if (!group) throw bad('A connection needs group: the field (or the sheet\'s column) whose value is a card\'s column — a status, a stage, an owner.')
-  if (!raw.database === !raw.sheet) throw bad('A connection is a database (database and table) or a spreadsheet (sheet, and tab or range), one of them.')
-  if (raw.database) {
-    const item = getItem(raw.database)
-    if (!item || item.space_id !== spaceId || item.type !== 'database') throw bad(`${raw.database} is not a database in this space. get_space lists the space's items.`)
-    const tables = tablesOf(item.id)
-    if (!raw.table && tables.length !== 1) throw bad(`Give table: one of ${tables.map((t) => t.name).join(', ')}.`)
-    const table = raw.table ? findTable(tables, raw.table) : tables[0]
-    const g = findField(table, group)
+  const open = openInput(raw, spaceId)
+  const shown = (fields: string[] | undefined, pick: (f: string) => string) => (fields ? { fields: [...new Set(fields.map(pick))].slice(0, 8) } : {})
+  if (open.kind === 'database') {
+    const g = open.field(group)
     if (!GROUP_TYPES.includes(g.type)) throw bad(`A card's column comes from a select, person or text field; ${g.name} is a ${g.type.replace('_', ' ')} field.`)
-    const title = raw.title ? findField(table, raw.title) : undefined
-    const fields = raw.fields?.map((f) => findField(table, f).id)
-    return { id, database: item.id, table: table.id, group: g.id, ...(title ? { title: title.id } : {}), ...(fields ? { fields: [...new Set(fields)].slice(0, 8) } : {}) }
+    return { ...open.link, group: g.id, ...(raw.title ? { title: open.field(raw.title).id } : {}), ...shown(raw.fields, (f) => open.field(f).id) }
   }
-  const sheet = getItem(raw.sheet!)
-  if (!sheet || sheet.space_id !== spaceId || sheet.type !== 'sheet') throw bad(`${raw.sheet} is not a spreadsheet in this space. get_space lists the space's items.`)
-  let tab = str(raw.tab, 100)
-  let range = str(raw.range, 40)
-  // "Tasks!A1:F40" names its tab.
-  if (range?.includes('!')) {
-    const at = range.lastIndexOf('!')
-    tab = range.slice(0, at).replace(/^'(.*)'$/, '$1').replace(/''/g, "'")
-    range = range.slice(at + 1)
-  }
-  if (range && !RANGE.exec(range)) throw bad(`range is a block with its header row on top, "A1:F200"; "${range}" is not one. Leave it out to use every row of the tab.`)
-  const b = readBlock({ sheet: sheet.id, tab, range })
-  const g = b.header[needHeader(b, group, 'group')]
-  const title = raw.title ? b.header[needHeader(b, raw.title, 'title')] : undefined
-  const fields = raw.fields?.map((f) => b.header[needHeader(b, f, 'fields')])
-  const key = raw.key ? b.header[needHeader(b, raw.key, 'key')] : undefined
-  return { id, sheet: sheet.id, ...(tab ? { tab: b.tab } : {}), ...(range ? { range } : {}), group: g, ...(title ? { title } : {}), ...(fields ? { fields: [...new Set(fields)].slice(0, 8) } : {}), ...(key ? { key } : {}) }
+  return { ...open.link, group: open.column(group, 'group'), ...(raw.title ? { title: open.column(raw.title, 'title') } : {}), ...shown(raw.fields, (f) => open.column(f, 'fields')) }
 }
 
 export function cleanSources(raw: SourceInput[], spaceId: string): KanbanSource[] {
@@ -217,36 +133,26 @@ export function findSource(data: KanbanData, ref: string | undefined): KanbanSou
 
 type Placed = Card & { column: string; n: number }
 
-/** The table, its fields and the space's people, for a database connection; throws what is gone. */
+/** The table, its group, title and shown fields, for a database connection; throws what is gone. */
 function databaseParts(src: DatabaseSource) {
-  const item = getItem(src.database)
-  if (!item || item.type !== 'database') throw bad('Its database is gone.')
-  const table = tablesOf(item.id).find((t) => t.id === src.table)
-  if (!table) throw bad(`Its table is gone from ${item.title}.`)
+  const parts = databaseOf(src)
+  const { table } = parts
   const group = table.fields.find((f) => f.id === src.group)
   if (!group) throw bad(`The field its columns come from is gone from ${table.name}.`)
   const title = table.fields.find((f) => f.id === src.title) ?? primaryOf(table)
   const shown = src.fields
     ? src.fields.map((id) => table.fields.find((f) => f.id === id)).filter((f): f is Field => !!f)
     : table.fields.filter((f) => f !== group && f !== title && SHOWN_TYPES.includes(f.type)).slice(0, 3)
-  return { item, table, group, title, shown, ctx: context(item), people: listMembers(item.space_id) }
+  return { ...parts, group, title, shown }
 }
 
 function sheetParts(src: SheetSource) {
-  const item = getItem(src.sheet)
-  if (!item || item.type !== 'sheet') throw bad('Its spreadsheet is gone.')
-  const b = readBlock(src)
+  const { item, b, k } = sheetOf(src)
   const g = needHeader(b, src.group, 'group')
-  const k = src.key ? needHeader(b, src.key, 'key') : -1
   const t = src.title ? needHeader(b, src.title, 'title') : b.header.findIndex((_, i) => i !== g && i !== k)
   const shown = src.fields ? src.fields.map((f) => headerAt(b, f)).filter((i) => i >= 0) : b.header.map((_, i) => i).filter((i) => i !== g && i !== t && i !== k).slice(0, 2)
   return { item, b, g, t, k, shown }
 }
-
-/** A sheet cell's kind on a card: a date is a number the sheet shows as a day ("2026-11-04"), as cards show a database's dates. */
-const cellKind = (v: Raw, text: string) => (typeof v === 'number' ? (/^\d{4}-\d{2}-\d{2}$/.test(text) ? 'date' : 'number') : 'text')
-
-const sheetKey = (src: SheetSource, k: number, r: Block['rows'][number]) => `${src.id}:${k >= 0 && r.text[k]?.trim() ? r.text[k].trim() : `r${r.row}`}`
 
 function readSource(src: KanbanSource, cards: Placed[], names: string[]): BoardSource {
   if (isDatabase(src)) {
@@ -258,13 +164,7 @@ function readSource(src: KanbanSource, cards: Placed[], names: string[]): BoardS
         source: src.id,
         ref: r.id,
         title: valueText(title, r.values[title.id] ?? null, ctx),
-        values: shown
-          .map((f) => {
-            const v = r.values[f.id] ?? null
-            const p = f.type === 'person' ? people.find((x) => x.id === v) : undefined
-            return { field: f.id, name: f.name, kind: f.type, text: valueText(f, v, ctx), ...(p ? { color: p.color } : {}) }
-          })
-          .filter((v) => v.text),
+        values: shown.map((f) => shownValue(f, r.values[f.id] ?? null, ctx, people)).filter((v) => v.text),
         column: valueText(group, r.values[group.id] ?? null, ctx).trim(),
         n: cards.length,
       })
@@ -299,9 +199,7 @@ function readSource(src: KanbanSource, cards: Placed[], names: string[]): BoardS
 }
 
 function describe(src: KanbanSource): BoardSource {
-  const item = getItem(isDatabase(src) ? src.database : src.sheet)
-  const where = isDatabase(src) ? { table: src.table } : { ...(src.tab ? { tab: src.tab } : {}), ...(src.range ? { range: src.range } : {}), ...(src.key ? { key: src.key } : {}) }
-  return { id: src.id, kind: isDatabase(src) ? 'database' : 'sheet', item_id: item?.id ?? '', item_title: item?.title ?? 'Removed', where: isDatabase(src) ? '' : (src.tab ?? ''), ...where, group: src.group, title: src.title ?? '', fields: src.fields ?? [] }
+  return { ...describeLink(src), group: src.group, title: src.title ?? '', fields: src.fields ?? [] }
 }
 
 /**
@@ -340,6 +238,15 @@ export function resolveKanban(item: Item): Board {
   return { ...(data.description ? { description: data.description } : {}), sources, columns, problems }
 }
 
+/**
+ * The board as its public page shows it: the columns and their cards, and nothing of where they come from —
+ * no tables, sheets or problems naming them. `group` names the cards' column field for the "No …" column.
+ */
+export function publicBoard(board: Board): Board {
+  const groups = [...new Set(board.sources.filter((s) => !s.error).map((s) => s.group))]
+  return { ...(board.description ? { description: board.description } : {}), sources: [], columns: board.columns, problems: [], ...(groups.length === 1 ? { group: groups[0] } : board.group ? { group: board.group } : {}) }
+}
+
 export function findCard(board: Board, key: string): { card: Card; column: string } {
   for (const col of board.columns) {
     const card = col.cards.find((c) => c.key === key)
@@ -352,21 +259,7 @@ export function findCard(board: Board, key: string): { card: Card; column: strin
 
 /** Sets fields of a card's record or row (by field name or id; a sheet's by header name), as `actor`. */
 function writeCard(src: KanbanSource, card: Card, values: Record<string, unknown>, actor: Actor) {
-  if (isDatabase(src)) {
-    requireItem(src.database, actor, 'edit')
-    const { item, table } = databaseParts(src)
-    const given = Object.fromEntries(Object.entries(values).map(([k, v]) => [findField(table, k).id, v]))
-    applyOps(item, [{ op: 'update_records', table: table.id, records: [{ id: card.ref, values: given }] }], actor)
-    return
-  }
-  requireItem(src.sheet, actor, 'edit')
-  const { b } = sheetParts(src)
-  const row = Number(card.ref)
-  const cells = Object.entries(values).map(([name, v]) => ({
-    cell: `${quoteTab(b.tab)}!${colLetters(b.col0 + needHeader(b, name, 'a field'))}${row}`,
-    value: v === undefined || v === '' ? null : (v as string | number | boolean | null),
-  }))
-  writeCells(src.sheet, actor, cells, `card ${card.title || row}`)
+  writeRow(src, card.ref, values, actor, `card ${card.title || card.ref}`)
 }
 
 /** The group field's (or column's) name, for writing a card's column. */
@@ -408,27 +301,10 @@ export function addCard(item: Item, actor: Actor, input: { source?: string; colu
   const board = resolveKanban(item)
   const column = board.columns.find((c) => same(c.name, input.column))?.name ?? input.column.trim()
   const title = input.title.trim().slice(0, 500)
-  let key: string
-  if (isDatabase(src)) {
-    requireItem(src.database, actor, 'edit')
-    const { item: dbItem, table, group, title: titleField } = databaseParts(src)
-    const values = { ...Object.fromEntries(Object.entries(input.values ?? {}).map(([k, v]) => [findField(table, k).id, v])), [titleField.id]: title, ...(column ? { [group.id]: column } : {}) }
-    const made = applyOps(dbItem, [{ op: 'add_records', table: table.id, records: [{ values }] }], actor)
-    key = `${src.id}:${made.records[0]}`
-  } else {
-    requireItem(src.sheet, actor, 'edit')
-    const { b, g, t, k } = sheetParts(src)
-    const row = (b.rows.at(-1)?.row ?? b.row0) + 1
-    if (b.end && row > b.end) throw bad(`The range ${src.range} is full (its last row is ${b.end}); widen it to add cards.`)
-    const cells: Array<string | number | boolean | null> = b.header.map(() => null)
-    for (const [name, v] of Object.entries(input.values ?? {})) cells[needHeader(b, name, 'a field')] = v === undefined || v === '' ? null : (v as string | number | boolean | null)
-    if (t >= 0) cells[t] = title
-    if (column) cells[g] = column
-    const by = actor.agent ? `agent:${actor.user.id}:${actor.agent}` : `user:${actor.user.id}`
-    const out = sheets.tool(src.sheet, by, actor.agent ?? actor.user.name, 'write_range', { range: `${quoteTab(b.tab)}!${colLetters(b.col0)}${row}`, values: [cells] })
-    if (out.isError) throw bad(`Could not add the row: ${out.result.map((r) => r.text).join(' ')}`)
-    key = `${src.id}:${k >= 0 && cells[k] !== null ? String(cells[k]) : `r${row}`}`
-  }
+  // The card's title and column, in the field or column each comes from.
+  const [titleRef, groupRef] = isDatabase(src) ? (({ title: t, group: g }) => [t.id, g.id])(databaseParts(src)) : (({ b, t, g }) => [t >= 0 ? b.header[t] : null, b.header[g]])(sheetParts(src))
+  const values = { ...(input.values ?? {}), ...(titleRef ? { [titleRef]: title } : {}), ...(column ? { [groupRef]: column } : {}) }
+  const key = addRow(src, values, actor, `card ${title}`)
   if (column && !data.columns.some((n) => same(n, column))) saveKanban(item, { ...data, columns: columnNames(board, column) })
   return { card: key, column }
 }
@@ -451,24 +327,7 @@ export function deleteCards(item: Item, actor: Actor, keys: string[]) {
   const data = kanbanData(item)
   const board = resolveKanban(item)
   const cards = [...new Set(keys)].map((k) => findCard(board, k).card)
-  for (const src of data.sources) {
-    const mine = cards.filter((c) => c.source === src.id)
-    if (!mine.length) continue
-    if (isDatabase(src)) {
-      requireItem(src.database, actor, 'edit')
-      const { item: dbItem, table } = databaseParts(src)
-      applyOps(dbItem, [{ op: 'delete_records', table: table.id, ids: mine.map((c) => c.ref) }], actor)
-      continue
-    }
-    requireItem(src.sheet, actor, 'edit')
-    const { b } = sheetParts(src)
-    const rows = mine.map((c) => Number(c.ref)).sort((x, y) => y - x)
-    const span = (row: number) => `${quoteTab(b.tab)}!${colLetters(b.col0)}${row}:${colLetters(b.col0 + b.header.length - 1)}${row}`
-    const by = actor.agent ? `agent:${actor.user.id}:${actor.agent}` : `user:${actor.user.id}`
-    const out = sheets.tools(src.sheet, by, actor.agent ?? actor.user.name, rows.map((row) => ({ name: 'execute_command', args: { command: 'home.deleteCells', params: { range: span(row), shift: 'up' } } })), `delete ${rows.length} row${rows.length === 1 ? '' : 's'}`)
-    const failed = out.find((o) => o.isError)
-    if (failed) throw bad(`Could not delete the rows: ${failed.result.map((r) => r.text).join(' ')}`)
-  }
+  for (const src of data.sources) deleteRows(src, cards.filter((c) => c.source === src.id).map((c) => c.ref), actor)
   const now = getItem(item.id)!
   const after = kanbanData(now)
   const gone = new Set(cards.map((c) => c.key))
@@ -515,7 +374,7 @@ export function renameColumn(item: Item, actor: Actor, from: string, to: string)
     } else if (cards.length) {
       requireItem(src.sheet, actor, 'edit')
       const { b, g } = sheetParts(src)
-      writeCells(src.sheet, actor, cards.map((c) => ({ cell: `${quoteTab(b.tab)}!${colLetters(b.col0 + g)}${c.ref}`, value: name })), `rename ${col.name}`)
+      writeCells(src.sheet, writerOf(actor), cards.map((c) => ({ cell: cellOf(b, g, Number(c.ref)), value: name })), `rename ${col.name}`)
     }
   }
   const now = kanbanData(getItem(item.id)!)
@@ -551,60 +410,11 @@ export function setColumns(item: Item, columns: string[]) {
 
 // ---- a card's whole record ----
 
-export type CardField = { id: string; name: string; kind: string; text: string; value: string | number | boolean | null; choices?: string[]; editable: boolean }
+export type CardField = RowField
 
 /** Every field of a card's record or row, with what can be changed from the board. */
 export function cardDetails(item: Item, key: string) {
   const data = kanbanData(item)
   const { card, column } = findCard(resolveKanban(item), key)
-  const src = findSource(data, card.source)
-  if (isDatabase(src)) {
-    const { item: dbItem, table, ctx, people } = databaseParts(src)
-    const record = recordsOf(table.id).find((r) => r.id === card.ref)
-    if (!record) throw bad('Its record is gone.')
-    const fields: CardField[] = table.fields.map((f) => {
-      const v: Value = record.values[f.id] ?? null
-      const text = valueText(f, v, ctx)
-      return {
-        id: f.id,
-        name: f.name,
-        kind: f.type,
-        text,
-        value: f.type === 'checkbox' ? !!v : f.type === 'number' ? (typeof v === 'number' ? v : null) : f.type === 'person' ? text || null : typeof v === 'string' ? v : text || null,
-        ...(f.type === 'select' ? { choices: f.choices ?? [] } : f.type === 'person' ? { choices: people.map((p) => p.name) } : {}),
-        editable: !['multi_select', 'link', 'file'].includes(f.type),
-      }
-    })
-    return { card, column, source: { kind: 'database' as const, item_id: dbItem.id, item_title: dbItem.title, where: table.name }, fields }
-  }
-  const { item: sheetItem, b } = sheetParts(src)
-  const row = b.rows.find((r) => String(r.row) === card.ref)
-  if (!row) throw bad('Its row is gone.')
-  const fields: CardField[] = b.header.map((h, i) => ({ id: h, name: h, kind: cellKind(row.values[i], row.text[i] ?? ''), text: row.text[i] ?? '', value: row.text[i] ?? null, editable: true }))
-  return { card, column, source: { kind: 'sheet' as const, item_id: sheetItem.id, item_title: sheetItem.title, where: `${b.tab}!${colLetters(b.col0)}${row.row}` }, fields }
-}
-
-// ---- what a board can connect to ----
-
-/** The space's databases (tables and fields) and spreadsheets (tabs and their header rows) `who` can open. */
-export function connectable(item: Item, who: Actor) {
-  const visible = listItems(item.space_id).filter((i) => (i.type === 'database' || i.type === 'sheet') && roleOfItem(i, who) !== null)
-  return {
-    databases: visible
-      .filter((i) => i.type === 'database')
-      .map((d) => ({ id: d.id, title: d.title, tables: tablesOf(d.id).map((t) => ({ id: t.id, name: t.name, fields: t.fields.map((f) => ({ id: f.id, name: f.name, type: f.type })) })) })),
-    sheets: visible
-      .filter((i) => i.type === 'sheet')
-      .map((s) => ({
-        id: s.id,
-        title: s.title,
-        tabs: sheets.tabs(s.id).map(({ name }) => {
-          try {
-            return { name, header: readBlock({ sheet: s.id, tab: name }).header }
-          } catch {
-            return { name, header: [] as string[] }
-          }
-        }),
-      })),
-  }
+  return { card, column, ...rowDetails(findSource(data, card.source), card.ref) }
 }

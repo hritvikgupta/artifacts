@@ -294,7 +294,8 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
     <div className={cn('flex flex-col bg-muted/60', render ? 'min-h-svh' : 'h-full min-h-0')} style={font ? { fontFamily: `'${font}', ui-sans-serif, system-ui, sans-serif` } : undefined}>
       <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5">
         <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{query.data?.subtitle}</p>
-        {!!query.data?.sources.length && (
+        {/* Where the numbers come from is the space's business: a public page doesn't say. */}
+        {!!query.data?.sources.length && !source && (
           <p className="flex min-w-0 shrink items-center gap-1.5 text-xs text-muted-foreground">
             <span className="shrink-0">Data from</span>
             {query.data.sources.map((src, i) => (

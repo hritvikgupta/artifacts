@@ -19,7 +19,9 @@ import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
 import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
 import { cleanPlaces } from './maps/maps.ts'
 import { addProducts } from './products/products.ts'
+import { addEvents, type CalendarView, type EventInput } from './calendars/calendar.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
+import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
 import { createItem, deleteItem, getItem, type Item } from './spaces.ts'
@@ -154,6 +156,18 @@ export function createKanbanItem(spaceId: string, actor: Actor, title: string, i
   const sources = cleanSources(input.sources ?? [], spaceId)
   const columns = [...new Set((input.columns ?? []).map((c) => c.trim().slice(0, 200)).filter(Boolean))]
   return createItem(spaceId, 'kanban', title, actor, { ...(input.description?.trim() ? { description: input.description.trim().slice(0, 2000) } : {}), sources, columns })
+}
+
+/** A calendar, with its first events (kept in calendar_events); with none, an empty one people and agents fill. */
+export function createCalendarItem(spaceId: string, actor: Actor, title: string, input: { view?: CalendarView; events?: EventInput[] } = {}) {
+  const item = createItem(spaceId, 'calendar', title, actor, input.view && input.view !== 'month' ? { view: input.view } : {})
+  if (input.events?.length) addEvents(item, actor, input.events)
+  return item
+}
+
+/** A poll: its question (the title), options and settings, checked, and where its votes go (polls/target.ts). */
+export function createPollItem(spaceId: string, actor: Actor, title: string, data: PollData) {
+  return createItem(spaceId, 'poll', title, actor, data as unknown as Record<string, unknown>)
 }
 
 /** A form or survey; with no questions yet, an empty one an agent fills. */

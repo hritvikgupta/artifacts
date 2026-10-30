@@ -133,6 +133,9 @@ export function actorFromApiKey(key: string | undefined): (Actor & { keyName: st
   return { user, agent: row.name, agentId: row.id, keyName: row.name }
 }
 
+/** A value derived from `text` with the server's secret: the same text gives the same value, and nobody can work back from it. */
+export const signed = (text: string) => crypto.createHmac('sha256', SECRET).update(text).digest('base64url')
+
 // ---- WebSocket tokens: short-lived, signed, so the browser never needs the session cookie in JS ----
 
 export function issueWsToken(userId: string): string {

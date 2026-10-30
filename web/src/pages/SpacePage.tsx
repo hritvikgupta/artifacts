@@ -17,7 +17,9 @@ import { type CompareSelection, CompareView } from '@/components/space/CompareVi
 import { type DashboardSelection, DashboardView } from '@/components/space/DashboardView'
 import { type DatabaseSelection, DatabaseView } from '@/components/space/DatabaseView'
 import { type ProductSelection, ProductsView } from '@/components/space/ProductsView'
+import { type CalendarSelection, CalendarView } from '@/components/space/CalendarView'
 import { type KanbanSelection, KanbanView } from '@/components/space/KanbanView'
+import { type PollSelection, PollView } from '@/components/space/PollView'
 import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
 import { type TimelineSelection, TimelineView } from '@/components/space/TimelineView'
@@ -96,6 +98,8 @@ export function SpacePage() {
   const [databaseRecord, setDatabaseRecord] = useState<DatabaseSelection | null>(null)
   const [product, setProduct] = useState<ProductSelection | null>(null)
   const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
+  const [calendarEvent, setCalendarEvent] = useState<CalendarSelection | null>(null)
+  const [pollOption, setPollOption] = useState<PollSelection | null>(null)
   const [codeSelection, setCodeSelection] = useState<CodeSelection | null>(null)
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null)
 
@@ -390,6 +394,12 @@ export function SpacePage() {
               {item.type === 'kanban' && (
                 <KanbanView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setKanbanCard} />
               )}
+              {item.type === 'calendar' && (
+                <CalendarView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
+              )}
+              {item.type === 'poll' && (
+                <PollView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setPollOption} />
+              )}
               {item.type === 'code' && (
                 <CodeView
                   key={item.id}
@@ -511,8 +521,12 @@ export function SpacePage() {
                                       ? { label: `Comment on ${databaseRecord.title}`, start: () => startComment({ anchor: { kind: 'record', id: databaseRecord.id, label: databaseRecord.title } }) }
                                     : item.type === 'catalog' && product
                                       ? { label: `Comment on ${product.title}`, start: () => startComment({ anchor: { kind: 'product', id: product.id, label: product.title } }) }
+                                    : item.type === 'poll' && pollOption
+                                      ? { label: `Comment on ${pollOption.title}`, start: () => startComment({ anchor: { kind: 'option', id: pollOption.id, label: pollOption.title } }) }
                                     : item.type === 'kanban' && kanbanCard
                                       ? { label: `Comment on ${kanbanCard.title}`, start: () => startComment({ anchor: { kind: 'card', id: kanbanCard.id, label: kanbanCard.title } }) }
+                                    : item.type === 'calendar' && calendarEvent
+                                      ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection
                                       ? {
                                           label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,

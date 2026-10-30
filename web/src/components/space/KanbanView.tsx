@@ -123,10 +123,10 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
   if (!board) return null
 
   const sources = board.sources
-  const groupName = sources.length && sources.every((s) => s.group === sources[0].group) ? sources[0].group : 'column'
+  const groupName = board.group ?? (sources.length && sources.every((s) => s.group === sources[0].group) ? sources[0].group : 'column')
   const connect = canEdit && <KanbanConnect itemId={item.id} sources={sources} open={connecting} onOpenChange={setConnecting} />
 
-  if (!sources.length) {
+  if (!sources.length && !source) {
     return (
       <div className="grid h-full place-items-center px-6 text-center">
         <div className="max-w-sm">
@@ -157,31 +157,36 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
 
   return (
     <div className={cn('flex flex-col bg-background', render ? 'min-h-svh' : 'h-full min-h-0')}>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
-        <p className="min-w-0 flex-1 basis-48 truncate text-sm text-muted-foreground">{board.description}</p>
-        <p className="flex min-w-0 shrink flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="shrink-0">Cards from</span>
-          {sources.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              disabled={render || !!source}
-              title={source ? s.item_title : `Open ${s.item_title}`}
-              onClick={() => navigate(`/s/${item.space_id}/${s.item_id}`)}
-              className="inline-flex min-w-0 items-center gap-1 rounded-sm px-1 py-0.5 font-medium text-foreground hover:bg-muted disabled:hover:bg-transparent"
-            >
-              <ItemIcon type={s.kind} className="size-3.5" />
-              <span className="truncate">{s.item_title}</span>
-              {s.where && <span className="truncate font-normal text-muted-foreground">· {s.where}</span>}
-            </button>
-          ))}
-        </p>
-        {canEdit && (
-          <Button size="sm" variant="outline" onClick={() => setConnecting(true)}>
-            <Cable /> Connect
-          </Button>
-        )}
-      </div>
+      {/* Where the cards come from is the space's business: a public page shows only the description. */}
+      {(!source || board.description) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
+          <p className="min-w-0 flex-1 basis-48 truncate text-sm text-muted-foreground">{board.description}</p>
+          {!source && (
+            <p className="flex min-w-0 shrink flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="shrink-0">Cards from</span>
+              {sources.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={render}
+                  title={`Open ${s.item_title}`}
+                  onClick={() => navigate(`/s/${item.space_id}/${s.item_id}`)}
+                  className="inline-flex min-w-0 items-center gap-1 rounded-sm px-1 py-0.5 font-medium text-foreground hover:bg-muted disabled:hover:bg-transparent"
+                >
+                  <ItemIcon type={s.kind} className="size-3.5" />
+                  <span className="truncate">{s.item_title}</span>
+                  {s.where && <span className="truncate font-normal text-muted-foreground">· {s.where}</span>}
+                </button>
+              ))}
+            </p>
+          )}
+          {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => setConnecting(true)}>
+              <Cable /> Connect
+            </Button>
+          )}
+        </div>
+      )}
       {board.problems.length > 0 && (
         <p className="flex shrink-0 items-center gap-1.5 border-b bg-amber-50/70 px-4 py-1.5 text-xs text-amber-900" title={board.problems.join('\n')}>
           <AlertTriangle className="size-3.5 shrink-0" />
@@ -240,8 +245,8 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
                         value={c.key}
                         asHandle={canEdit}
                         data-card={c.key}
-                        onClick={() => !render && setOpen(c.key)}
-                        className={cn('cursor-pointer rounded-md border bg-card p-3 shadow-xs transition-colors hover:border-foreground/20', c.key === open && 'border-ring ring-2 ring-ring/30', comments.has(c.key) && c.key !== open && 'border-amber-300')}
+                        onClick={() => !render && !source && setOpen(c.key)}
+                        className={cn(!render && !source && 'cursor-pointer', 'rounded-md border bg-card p-3 shadow-xs transition-colors hover:border-foreground/20', c.key === open && 'border-ring ring-2 ring-ring/30', comments.has(c.key) && c.key !== open && 'border-amber-300')}
                       >
                         <CardBody card={c} comments={comments.get(c.key)?.length ?? 0} />
                       </KanbanItem>
@@ -255,7 +260,7 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
           </KanbanBoard>
           <KanbanOverlay>{({ value, variant }) => (variant === 'column' ? <div className="size-full rounded-lg bg-primary/10" /> : overlay(String(value)))}</KanbanOverlay>
         </Kanban>
-        {openCard && !render && (
+        {openCard && !render && !source && (
           <CardPanel
             key={openCard.key}
             itemId={item.id}

@@ -1,14 +1,14 @@
 import { type ReactElement, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { AppWindow, ClipboardList, Code2, Columns3, FileText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2 } from 'lucide-react'
+import { AppWindow, CalendarDays, ClipboardList, Code2, Columns3, FileText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { api, type Item } from '@/lib/api'
 
-const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board' } as const
+const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar' } as const
 
-/** The menu that adds a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, database, product catalog, Kanban board or PDF to a space, then opens it. */
+/** The menu that adds a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, database, product catalog, Kanban board, poll, calendar or PDF to a space, then opens it. */
 export function NewItemMenu({ spaceId, trigger, align = 'start' }: { spaceId: string; trigger: ReactElement; align?: 'start' | 'end' }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
@@ -89,6 +89,12 @@ export function NewItemMenu({ spaceId, trigger, align = 'start' }: { spaceId: st
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => create('kanban')}>
             <SquareKanban className="text-purple-600" /> Kanban
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => create('poll')}>
+            <Vote className="text-violet-500" /> Poll
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => create('calendar')}>
+            <CalendarDays className="text-red-500" /> Calendar
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => create('page')}>
             <AppWindow className="text-amber-600" /> Page

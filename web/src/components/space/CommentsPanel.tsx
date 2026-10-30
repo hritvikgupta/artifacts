@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, ChevronRight, ClipboardList, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Workflow } from 'lucide-react'
+import { Bot, CalendarDays, Check, ChevronRight, ClipboardList, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentBadge } from '@/components/AgentBadge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { type Anchor, api, atLeast, type Author, type Item, type Role, type Thread, type User } from '@/lib/api'
+import { type Anchor, api, atLeast, type Author, type Item, type Role, type Thread, type User, type ItemType } from '@/lib/api'
 import { initials, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -40,7 +40,7 @@ function AuthorAvatar({ author }: { author: Author }) {
   )
 }
 
-function AnchorLabel({ anchor }: { anchor: Anchor }) {
+function AnchorLabel({ anchor, itemType }: { anchor: Anchor; itemType?: ItemType }) {
   if (anchor.kind === 'figure') {
     return (
       <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
@@ -101,6 +101,22 @@ function AnchorLabel({ anchor }: { anchor: Anchor }) {
     return (
       <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-800 ring-1 ring-purple-200 ring-inset">
         <SquareKanban className="size-3 shrink-0" />
+        <span className="truncate">{anchor.label}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'event') {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-800 ring-1 ring-red-200 ring-inset">
+        <CalendarDays className="size-3 shrink-0" />
+        <span className="truncate">{anchor.label}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'option' && itemType === 'poll') {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800 ring-1 ring-violet-200 ring-inset">
+        <Vote className="size-3 shrink-0" />
         <span className="truncate">{anchor.label}</span>
       </span>
     )
@@ -256,7 +272,7 @@ function ThreadCard({ thread, active, onActivate, role, me }: {
       )}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
-        <AnchorLabel anchor={thread.anchor} />
+        <AnchorLabel anchor={thread.anchor} itemType={thread.item_type} />
         {canComment && (
           <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 data-[active=true]:opacity-100" data-active={active}>
             <Tooltip>
@@ -358,6 +374,10 @@ export function CommentsPanel(props: Props) {
                           ? 'Open a product, then comment on it.'
                         : item.type === 'kanban'
                           ? 'Open a card, then comment on it.'
+                        : item.type === 'calendar'
+                          ? 'Open an event, then comment on it.'
+                        : item.type === 'poll'
+                          ? 'Pick Comment in an option\'s menu, then write.'
                         : 'Select text on a page to comment on it.'
 
   return (
@@ -374,7 +394,7 @@ export function CommentsPanel(props: Props) {
           {draft && (
             <div className="rounded-xl border border-amber-300 bg-card p-3 ring-2 ring-amber-200/60">
               <div className="mb-2">
-                <AnchorLabel anchor={draft.anchor} />
+                <AnchorLabel anchor={draft.anchor} itemType={item.type} />
               </div>
               <Composer autoFocus placeholder="Add a comment… (⌘↵ to send)" submitLabel="Comment" onSubmit={createThread} onCancel={onDraftDone} />
             </div>

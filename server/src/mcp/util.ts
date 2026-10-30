@@ -51,6 +51,8 @@ const KINDS: Record<string, { name: string; tools: string }> = {
   database: { name: 'a database', tools: 'read_database, list_records, add_records, update_records and update_database' },
   catalog: { name: 'a product catalog', tools: 'read_catalog and update_catalog' },
   kanban: { name: 'a Kanban board', tools: 'read_kanban and update_kanban' },
+  poll: { name: 'a poll', tools: 'read_poll and update_poll' },
+  calendar: { name: 'a calendar', tools: 'read_calendar and update_calendar' },
   pdf: { name: 'a PDF', tools: 'read_pdf' },
   code: { name: 'a code item', tools: 'read_code, edit_code, code_history and code_diff' },
   page: { name: 'a working page', tools: 'read_page, edit_page, render_page, code_history and code_diff' },

@@ -16,12 +16,15 @@ import { COMPONENTS_DIR } from '../../shared/design-compose.ts'
 import { readFiles } from './code/files.ts'
 import { composedPage as composedCode } from './code/page.ts'
 import type { Files } from './code/versions.ts'
-import { resolveDashboard } from './dashboards/dashboard.ts'
+import { publicDashboard, resolveDashboard } from './dashboards/dashboard.ts'
 import { restoreSnapshot, type Snapshot, snapshot, tablesOf } from './databases/database.ts'
 import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
 import { type FormData, formData, surveyJson } from './forms/form.ts'
-import { type KanbanSource, kanbanData, resolveKanban } from './kanbans/kanban.ts'
+import { type Calendar, copyEvents, resolveCalendar } from './calendars/calendar.ts'
+import { type KanbanSource, kanbanData, publicBoard, resolveKanban } from './kanbans/kanban.ts'
+import { pollData, publicResults } from './polls/polls.ts'
+import { connectVotes } from './polls/target.ts'
 import { createCodeItem, createDocItem, createPageItem, createPdfItem, createSheetFromFile, createSlidesItem, filePath } from './items.ts'
 import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
@@ -70,6 +73,12 @@ export async function contentHash(item: Item): Promise<string> {
       break
     case 'kanban':
       h.update(JSON.stringify(resolveKanban(item)))
+      break
+    case 'calendar':
+      h.update(JSON.stringify(resolveCalendar(item)))
+      break
+    case 'poll':
+      h.update(JSON.stringify({ data: item.data, results: publicResults(item) }))
       break
     case 'database':
       h.update(JSON.stringify(snapshot(item).tables))
@@ -157,7 +166,7 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
     case 'sheet.source':
       return Buffer.from(sheets.snapshot(item.id).book, 'base64')
     case 'dashboard.dashboard':
-      return json(resolveDashboard(item))
+      return json(publicDashboard(resolveDashboard(item)))
     case 'dashboard.data-sheets': {
       // The sheets its tiles read, as they are, so a copy brings its numbers.
       const out: Record<string, { title: string; book: string }> = {}
@@ -169,8 +178,10 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
     }
     case 'database.database':
       return json(snapshot(item))
+    case 'poll.results':
+      return json(publicResults(item))
     case 'kanban.kanban':
-      return json(resolveKanban(item))
+      return json(publicBoard(resolveKanban(item)))
     case 'kanban.data-sources': {
       // The tables and sheets its cards come from, as they are, so a copy brings its cards.
       const out: DataSources = { sheets: {}, databases: {} }
@@ -182,6 +193,8 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
       }
       return json(out)
     }
+    case 'calendar.calendar':
+      return json(resolveCalendar(item))
     case 'form.form':
       return json({ survey: surveyJson(item, formContent(item)), data: formContent(item) })
     case 'design.design':
@@ -214,6 +227,8 @@ function partNames(item: Item): string[] {
     catalog: [],
     database: ['database'],
     kanban: ['kanban', 'data-sources'],
+    calendar: ['calendar'],
+    poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
     page: ['code', 'page'],
@@ -253,17 +268,17 @@ export type PublishState = { published: boolean; slug: string | null; published_
 /**
  * Where and how the item is published, and whether it changed since. An item not edited since it
  * was published has not changed; one edited is compared by its content's fingerprint (an edit that
- * was undone is no change). A dashboard or a Kanban board is always compared: what it shows comes from its sheets and tables.
+ * was undone is no change). A dashboard, a Kanban board or a poll is always compared: what it shows comes from its sheets and tables.
  */
 export async function publishState(item: Item): Promise<PublishState> {
   const r = row(item.id)
   if (!r) return { published: false, slug: null, published_at: null, download: false, copy: false, changed: false }
   const published = !!r.published_at
   let changed = false
-  if (published && (item.type === 'dashboard' || item.type === 'kanban' || item.updated_at > (r.publish_seen_at ?? 0))) {
+  if (published && (item.type === 'dashboard' || item.type === 'kanban' || item.type === 'poll' || item.updated_at > (r.publish_seen_at ?? 0))) {
     changed = (await contentHash(item)) !== r.publish_hash
     // The same content after an edit: remember this edit time, so the next look is quick.
-    if (!changed && item.type !== 'dashboard' && item.type !== 'kanban') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
+    if (!changed && item.type !== 'dashboard' && item.type !== 'kanban' && item.type !== 'poll') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
   }
   return { published, slug: r.publish_slug, published_at: r.published_at, download: !!r.publish_download, copy: !!r.publish_copy, changed }
 }
@@ -433,6 +448,18 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
       }
       const d = kanbanData({ ...item, data: meta.data })
       return createItem(spaceId, 'kanban', title, actor, { ...(d.description ? { description: d.description } : {}), sources, columns: d.columns })
+    }
+    case 'calendar': {
+      // Its events, as published.
+      const copy = createItem(spaceId, 'calendar', title, actor, data(meta.data))
+      copyEvents(data(publishedJson<Calendar>(item.id, 'calendar')!.events), copy, actor)
+      return copy
+    }
+    case 'poll': {
+      // The question, options and settings; no votes (they are the original's people's), a new votes sheet.
+      const { votes: _to, ...d } = pollData({ ...item, data: data(meta.data) })
+      const options = d.options.map(({ added_by: _a, ...o }) => o)
+      return createItem(spaceId, 'poll', title, actor, { ...d, options, votes: await connectVotes(spaceId, actor, title, options.map((o) => o.title)) })
     }
     case 'database': {
       const copy = createItem(spaceId, 'database', title, actor)

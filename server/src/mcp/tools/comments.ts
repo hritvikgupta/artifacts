@@ -9,7 +9,9 @@ import { findEntry, timelineData } from '../../timelines/timeline.ts'
 import { findRecord } from '../../databases/database.ts'
 import { findPlace, mapData } from '../../maps/maps.ts'
 import { findProduct, productsData } from '../../products/products.ts'
+import { findEvent } from '../../calendars/calendar.ts'
 import { findCard, resolveKanban } from '../../kanbans/kanban.ts'
+import { findOption as findPollOption, pollData } from '../../polls/polls.ts'
 import { decks } from '../../slides/engine.ts'
 import { findQuote } from '../../pdfs/text.ts'
 import { sheets } from '../../sheets/engine.ts'
@@ -61,7 +63,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
   server.registerTool(
     'comment',
     {
-      description: 'Start a comment thread. On a spreadsheet give cell — a cell "B4" or a range "B4:D9" — or object_id (a chart, picture or shape: the id sheet_inspect_workbook lists), and tab (default: the first); on a document give quote — exact text from one paragraph to attach it to — or figure (a picture, chart, diagram, shape or text box: its index in the figures read_doc lists); on a slide deck give slide (number) and, for one shape on it, shape (its id from read_slides), or for words on it quote (exact words from read_slides; shape optional), or for a table cell shape and table_cell ({row, column}); on a design give board (its file) and element (a CSS selector in that artboard); on a map give place (its id from read_map, or its number); on a comparison give option (its id from read_compare, or its number) and, for one value, criterion (its key); on a dashboard give tile (its id from read_dashboard, or its number); on a form give question (its name, or its number); on a diagram give node (its id, or its number); on a timeline give entry (its id, or its number); on a database give record (its id from list_records); on a product catalog give product (its id from read_catalog, or its number); on a Kanban board give card (its key from read_kanban); on code or a page give file (its path) and lines ({from, to}, from 1: the numbers read_code / read_page show with numbered: true), or on a page element (a CSS selector) for a part of the page; on a PDF give quote — exact words from read_pdf, highlighted on the page (page is found when left out) — or page alone for the whole page.',
+      description: 'Start a comment thread. On a spreadsheet give cell — a cell "B4" or a range "B4:D9" — or object_id (a chart, picture or shape: the id sheet_inspect_workbook lists), and tab (default: the first); on a document give quote — exact text from one paragraph to attach it to — or figure (a picture, chart, diagram, shape or text box: its index in the figures read_doc lists); on a slide deck give slide (number) and, for one shape on it, shape (its id from read_slides), or for words on it quote (exact words from read_slides; shape optional), or for a table cell shape and table_cell ({row, column}); on a design give board (its file) and element (a CSS selector in that artboard); on a map give place (its id from read_map, or its number); on a comparison give option (its id from read_compare, or its number) and, for one value, criterion (its key); on a dashboard give tile (its id from read_dashboard, or its number); on a form give question (its name, or its number); on a diagram give node (its id, or its number); on a timeline give entry (its id, or its number); on a database give record (its id from list_records); on a product catalog give product (its id from read_catalog, or its number); on a Kanban board give card (its key from read_kanban); on a calendar give event (its id from read_calendar); on a poll give option (its id from read_poll, or its number); on code or a page give file (its path) and lines ({from, to}, from 1: the numbers read_code / read_page show with numbered: true), or on a page element (a CSS selector) for a part of the page; on a PDF give quote — exact words from read_pdf, highlighted on the page (page is found when left out) — or page alone for the whole page.',
       inputSchema: {
         item_id: z.string(),
         text: z.string(),
@@ -77,12 +79,13 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         board: z.string().optional(),
         element: z.string().optional(),
         place: z.union([z.string(), z.number().int().min(1)]).optional().describe('Map: a place, by its id from read_map or its number (1 = first).'),
-        option: z.union([z.string(), z.number().int().min(1)]).optional().describe('Comparison: an option, by its id from read_compare or its number (1 = first).'),
+        option: z.union([z.string(), z.number().int().min(1)]).optional().describe('Comparison or poll: an option, by its id from read_compare or read_poll, or its number (1 = first).'),
         criterion: z.string().optional().describe('Comparison: with option, one value — the criterion key.'),
         tile: z.union([z.string(), z.number().int().min(1)]).optional().describe('Dashboard: a tile, by its id from read_dashboard or its number (1 = first).'),
         record: z.string().optional().describe('Database: a record, by its id from list_records.'),
         product: z.union([z.string(), z.number().int().min(1)]).optional().describe('Product catalog: a product, by its id from read_catalog or its number (1 = first).'),
         card: z.string().optional().describe('Kanban board: a card, by its key from read_kanban.'),
+        event: z.string().optional().describe('Calendar: an event, by its id from read_calendar.'),
         question: z.union([z.string(), z.number().int().min(1)]).optional().describe('Form: a question, by its name or its number (1 = first).'),
         node: z.union([z.string(), z.number().int().min(1)]).optional().describe('Diagram: a node, by its id or its number (1 = first).'),
         entry: z.union([z.string(), z.number().int().min(1)]).optional().describe('Timeline: an entry, by its id or its number (1 = first).'),
@@ -90,7 +93,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         lines: z.object({ from: z.number().int().min(1), to: z.number().int().min(1).optional() }).strict().optional().describe('Code or page: with file, the lines (from 1; to defaults to from).'),
       },
     },
-    run(async (a: { item_id: string; text: string; cell?: string; object_id?: number; tab?: string; quote?: string; figure?: number; page?: number; slide?: number; shape?: number; table_cell?: { row: number; column: number }; board?: string; element?: string; place?: string | number; option?: string | number; criterion?: string; tile?: string | number; record?: string; product?: string | number; card?: string; question?: string | number; node?: string | number; entry?: string | number; file?: string; lines?: { from: number; to?: number } }) => {
+    run(async (a: { item_id: string; text: string; cell?: string; object_id?: number; tab?: string; quote?: string; figure?: number; page?: number; slide?: number; shape?: number; table_cell?: { row: number; column: number }; board?: string; element?: string; place?: string | number; option?: string | number; criterion?: string; tile?: string | number; record?: string; product?: string | number; card?: string; event?: string; question?: string | number; node?: string | number; entry?: string | number; file?: string; lines?: { from: number; to?: number } }) => {
       const { item } = requireItem(a.item_id, actor, 'comment')
       let anchor: Parameters<typeof createThread>[2]
       if (item.type === 'sheet') {
@@ -156,6 +159,10 @@ export function registerCommentTools({ server, actor }: ToolContext) {
       } else if (item.type === 'compare') {
         if (a.option === undefined) throw new Error('Give option: its id from read_compare, or its number; add criterion (a key) to comment on one value.')
         anchor = optionAnchor(item, a.option, a.criterion)
+      } else if (item.type === 'poll') {
+        if (a.option === undefined) throw new Error('Give option: its id from read_poll, or its number.')
+        const o = findPollOption(pollData(item), a.option)
+        anchor = { kind: 'option', id: o.id, label: o.title }
       } else if (item.type === 'dashboard') {
         if (a.tile === undefined) throw new Error('Give tile: its id from read_dashboard, or its number.')
         const t = findTile(dashboardData(item), a.tile)
@@ -184,6 +191,10 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         if (!a.card) throw new Error('Give card: its key from read_kanban.')
         const { card } = findCard(resolveKanban(item), a.card)
         anchor = { kind: 'card', id: card.key, label: card.title || 'Untitled card' }
+      } else if (item.type === 'calendar') {
+        if (!a.event) throw new Error('Give event: its id from read_calendar.')
+        const ev = findEvent(item, a.event)
+        anchor = { kind: 'event', id: ev.id, label: ev.title || 'Untitled event' }
       } else if (item.type === 'code' || item.type === 'page') {
         if (item.type === 'page' && a.element !== undefined && a.file === undefined) {
           anchor = { kind: 'element', board: 'index.html', path: a.element, label: a.element === 'body' ? 'The page' : a.element }

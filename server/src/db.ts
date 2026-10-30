@@ -300,6 +300,25 @@ CREATE INDEX IF NOT EXISTS db_records_table ON db_records(table_id, position);
   if (!columns.includes('page')) db.exec('ALTER TABLE db_records ADD COLUMN page TEXT')
 }
 
+// A calendar's events, a row each: its day ("2026-11-04") or time ("2026-11-04T14:30"), its end (the last day,
+// or the end time), and what it says.
+db.exec(`
+CREATE TABLE IF NOT EXISTS calendar_events (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  start TEXT NOT NULL,
+  end TEXT,
+  location TEXT,
+  notes TEXT,
+  color TEXT,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS calendar_events_item ON calendar_events(item_id, start);
+`)
+
 // The published version of an item, in parts (its pages, tabs, data, files): what its public page
 // and Make a copy serve, until the owner publishes changes.
 db.exec(`

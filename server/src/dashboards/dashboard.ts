@@ -590,6 +590,25 @@ export function resolveDashboard(item: Item) {
   return { subtitle: data.subtitle, look: data.look ?? {}, font_href: data.look?.font ? fontHref([data.look.font]) : null, sources, tiles: data.tiles.map(resolveTile) }
 }
 
+/**
+ * The dashboard as its public page shows it: the tiles and their numbers, and nothing of where the numbers
+ * come from — no sheets, no ranges, no problems naming cells. A tile that can't be read says only that.
+ */
+export function publicDashboard(resolved: Pick<ReturnType<typeof resolveDashboard>, 'tiles'> & Record<string, unknown>) {
+  const { sources: _s, ...rest } = resolved
+  return {
+    ...rest,
+    sources: [],
+    tiles: rest.tiles.map(({ sheet: _sheet, range: _range, compare_range: _c, trend_range: _t, problems: _p, error, ...t }) => ({ ...t, ...(error ? { error: 'This tile can\'t be shown.' } : {}) })),
+  }
+}
+
+/** A dashboard's own data on its public page: its tiles without the sheets and ranges they read. */
+export function publicDashboardData(data: Record<string, unknown>) {
+  const tiles = Array.isArray(data.tiles) ? (data.tiles as Array<Record<string, unknown>>) : []
+  return { ...data, tiles: tiles.map(({ sheet: _sheet, range: _range, compare_range: _c, trend_range: _t, ...t }) => t) }
+}
+
 // A saved sheet tells its space, so open dashboards read their numbers again.
 sheets.onSaved((itemId) => {
   const item = getItem(itemId)

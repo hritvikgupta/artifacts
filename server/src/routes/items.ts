@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createKanbanItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createPollItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
@@ -13,6 +13,9 @@ import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
 import { applyOps as timelineOps, saveTimeline, timelineData } from '../timelines/timeline.ts'
 import { cleanLook, formData, isAsked, lookOf, myResponse, responseCount, responses, saveForm, storeMedia, submitResponse, summarize, surveyJson } from '../forms/form.ts'
 import { emitSpace } from '../events.ts'
+import { applyPollOps, moveVotes, pollData, pollResults, suggestOption, vote } from '../polls/polls.ts'
+import { connectVotes } from '../polls/target.ts'
+import { addEvents, changeEvent, deleteEvents, findEvent, resolveCalendar, setView, VIEWS } from '../calendars/calendar.ts'
 import { addCard, cardDetails, cleanSources, connectable, deleteCards, editCard, kanbanData, moveCard, renameColumn, resolveKanban, saveKanban, setColumns } from '../kanbans/kanban.ts'
 import { linkSheet } from '../forms/sheet.ts'
 import { atLeast, requireItem, requireSpace, updateItem } from '../spaces.ts'
@@ -22,7 +25,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban']), title: z.string().max(200) }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar']), title: z.string().max(200) }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -54,6 +57,10 @@ items.post('/spaces/:id/items', async (c) => {
                               ? createProductsItem(spaceId, actor, b.title)
                               : b.type === 'kanban'
                                 ? createKanbanItem(spaceId, actor, b.title)
+                                : b.type === 'poll'
+                                  ? createPollItem(spaceId, actor, b.title, { options: [] })
+                                  : b.type === 'calendar'
+                                    ? createCalendarItem(spaceId, actor, b.title)
                               : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
@@ -446,4 +453,113 @@ items.post('/items/:id/kanban/columns/rename', async (c) => {
   const b = await body(c, z.object({ from: z.string().max(200), to: z.string().max(200) }))
   const { item, actor } = kanbanItem(c, 'edit')
   return c.json(renameColumn(item, actor, b.from, b.to))
+})
+
+/** A calendar's events in date order, and the view it opens on. */
+const calendarItem = (c: Parameters<typeof requireActor>[0], role?: 'edit') => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id') ?? '', actor, role)
+  if (item.type !== 'calendar') throw new HTTPException(400, { message: 'Not a calendar.' })
+  return { item, actor }
+}
+items.get('/items/:id/calendar', (c) => c.json(resolveCalendar(calendarItem(c).item)))
+
+/** The view it opens on. */
+items.patch('/items/:id/calendar', async (c) => {
+  const b = await body(c, z.object({ view: z.enum(VIEWS) }))
+  const { item } = calendarItem(c, 'edit')
+  setView(item, b.view)
+  return c.json({ ok: true })
+})
+
+const eventFields = {
+  title: z.string().max(500).optional(),
+  start: z.string().max(40).optional(),
+  end: z.string().max(40).nullable().optional(),
+  location: z.string().max(500).nullable().optional(),
+  notes: z.string().max(10_000).nullable().optional(),
+  color: z.string().max(20).nullable().optional(),
+}
+
+/** A new event (a click on a day, or New event). */
+items.post('/items/:id/calendar/events', async (c) => {
+  const b = await body(c, z.object(eventFields))
+  const { item, actor } = calendarItem(c, 'edit')
+  const [id] = addEvents(item, actor, [b])
+  return c.json(findEvent(item, id))
+})
+
+/** An event changed: dragged to another day or time, its end dragged, or edited in its panel. */
+items.patch('/items/:id/calendar/events/:eventId', async (c) => {
+  const b = await body(c, z.object(eventFields))
+  const { item } = calendarItem(c, 'edit')
+  return c.json(changeEvent(item, c.req.param('eventId') ?? '', b))
+})
+
+items.delete('/items/:id/calendar/events/:eventId', (c) => {
+  const { item } = calendarItem(c, 'edit')
+  return c.json({ deleted: deleteEvents(item, [c.req.param('eventId') ?? '']) })
+})
+
+/** A poll with its votes counted, and what this person picked. */
+const pollItem = (c: Parameters<typeof requireActor>[0], role?: 'comment' | 'edit') => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id') ?? '', actor, role)
+  if (item.type !== 'poll') throw new HTTPException(400, { message: 'Not a poll.' })
+  return { item, actor }
+}
+items.get('/items/:id/poll', (c) => {
+  const { item, actor } = pollItem(c)
+  return c.json(pollResults(item, actor.user.id))
+})
+
+/** Where a poll's votes can go: the space's databases and spreadsheets. */
+items.get('/items/:id/poll/connectable', (c) => {
+  const { item, actor } = pollItem(c, 'edit')
+  return c.json(connectable(item, actor))
+})
+
+/**
+ * Someone's vote: the options they pick now ([] takes it back). A poll with nowhere to keep votes yet gets a
+ * sheet of its own first, named after it.
+ */
+items.post('/items/:id/poll/vote', async (c) => {
+  const b = await body(c, z.object({ options: z.array(z.string().max(40)).max(50) }))
+  const { item, actor } = pollItem(c, 'comment')
+  if (!pollData(item).votes) moveVotes(item, await connectVotes(item.space_id, actor, item.title, pollData(item).options.map((o) => o.title)))
+  const now = requireItem(item.id, actor).item
+  vote(now, actor, b.options)
+  return c.json(pollResults(requireItem(item.id, actor).item, actor.user.id))
+})
+
+/** An option someone suggests, when the poll takes people's options. */
+items.post('/items/:id/poll/options', async (c) => {
+  const b = await body(c, z.object({ title: z.string().max(200), description: z.string().max(1000).optional() }))
+  const { item, actor } = pollItem(c, 'comment')
+  return c.json(suggestOption(item, actor, b))
+})
+
+const pollOption = z.object({ title: z.string().max(200).optional(), description: z.string().max(1000).nullable().optional(), image: z.string().max(2000).nullable().optional(), url: z.string().max(2000).nullable().optional() })
+/** An editor's changes to a poll: settings, options, clearing the votes. */
+items.post('/items/:id/poll/ops', async (c) => {
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('set'), description: z.string().max(2000).nullable().optional(), multiple: z.boolean().optional(), max_choices: z.number().int().min(1).max(50).nullable().optional(), anonymous: z.boolean().optional(), open_options: z.boolean().optional(), closed: z.boolean().optional(), closes_at: z.string().max(40).nullable().optional() }),
+      z.object({ op: z.literal('add_options'), options: z.array(pollOption).max(50), at: z.number().int().min(0).optional() }),
+      z.object({ op: z.literal('change_option'), id: z.string().max(40), changes: pollOption }),
+      z.object({ op: z.literal('remove_options'), ids: z.array(z.string().max(40)).max(50) }),
+      z.object({ op: z.literal('move_option'), id: z.string().max(40), to: z.number().int().min(0) }),
+      z.object({ op: z.literal('clear_votes') }),
+    ])).max(100),
+  }))
+  const { item } = pollItem(c, 'edit')
+  return c.json(applyPollOps(item, b.ops))
+})
+
+/** Where the votes go from now on: a new sheet, or a tab or table of the space (the votes so far are copied there). */
+items.put('/items/:id/poll/votes-to', async (c) => {
+  const b = await body(c, z.object({ sheet: z.string().max(40).optional(), tab: z.string().max(100).optional(), database: z.string().max(40).optional(), table: z.string().max(100).optional() }))
+  const { item, actor } = pollItem(c, 'edit')
+  moveVotes(item, await connectVotes(item.space_id, actor, item.title, pollData(item).options.map((o) => o.title), b))
+  return c.json(pollResults(requireItem(item.id, actor).item, actor.user.id))
 })

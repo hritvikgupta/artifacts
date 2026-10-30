@@ -12,6 +12,8 @@ import fs from 'node:fs'
 import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
+import { publicDashboard, publicDashboardData } from '../dashboards/dashboard.ts'
+import { type Board, publicBoard } from '../kanbans/kanban.ts'
 import { z } from 'zod'
 import { storedFile, uploadPath } from '../assets/images.ts'
 import { requireActor } from '../auth.ts'
@@ -132,7 +134,13 @@ const UPLOAD = /\/api\/uploads\/(f_[A-Za-z0-9_-]{12})/g
 /** The item's own data as the page gets it: images point at this page's copies of them. */
 function publicData(o: Opened, data: Record<string, unknown>): Record<string, unknown> {
   if (o.item.type === 'pdf') return { fileName: data.fileName, size: data.size }
-  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog'].includes(o.item.type)) return {}
+  // A poll's options and settings, without who added an option or where its votes are kept.
+  if (o.item.type === 'poll') {
+    const { votes: _to, options, ...rest } = data as { votes?: unknown; options?: Array<Record<string, unknown>> }
+    data = { ...rest, options: (options ?? []).map(({ added_by: _a, ...x }) => x) }
+  }
+  if (o.item.type === 'dashboard') data = publicDashboardData(data)
+  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll'].includes(o.item.type)) return {}
   return JSON.parse(JSON.stringify(data).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`))
 }
 
@@ -266,17 +274,33 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.json(JSON.parse(JSON.stringify(await partJson(o, 'database')).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)))
   })
 
+  /** A poll's counts as published: how many voted for each option, never who. */
+  app.get('/poll', async (c) => {
+    const o = await open(c)
+    kind(o, 'poll')
+    return c.json(await partJson(o, 'results'))
+  })
+
   /** A Kanban board as published: its columns and cards. */
   app.get('/kanban', async (c) => {
     const o = await open(c)
     kind(o, 'kanban')
-    return c.json(await partJson(o, 'kanban'))
+    // Versions published before sources were left out still have them: they are taken out here too.
+    return c.json(publicBoard(await partJson<Board>(o, 'kanban')))
+  })
+
+  /** A calendar as published: its events on their days. */
+  app.get('/calendar', async (c) => {
+    const o = await open(c)
+    kind(o, 'calendar')
+    return c.json(await partJson(o, 'calendar'))
   })
 
   app.get('/dashboard', async (c) => {
     const o = await open(c)
     kind(o, 'dashboard')
-    return c.json(await partJson(o, 'dashboard'))
+    // Versions published before sources were left out still have them: they are taken out here too.
+    return c.json(publicDashboard(await partJson<Parameters<typeof publicDashboard>[0]>(o, 'dashboard')))
   })
 
   /** A form as the browser draws it, and this browser's own answers. Only a published form takes answers. */

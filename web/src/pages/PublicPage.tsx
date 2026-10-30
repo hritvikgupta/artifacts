@@ -8,7 +8,9 @@ import { PublicCode, PublicDesign, PublicSheet, PublicWorkingPage } from '@/comp
 import { PublicPages, PublicSlides } from '@/components/public/PublicPdf'
 import { CompareView } from '@/components/space/CompareView'
 import { ProductsView } from '@/components/space/ProductsView'
+import { CalendarView } from '@/components/space/CalendarView'
 import { KanbanView } from '@/components/space/KanbanView'
+import { PollView } from '@/components/space/PollView'
 import { DashboardView } from '@/components/space/DashboardView'
 import { DatabaseView } from '@/components/space/DatabaseView'
 import { DiagramView } from '@/components/space/DiagramView'
@@ -161,8 +163,12 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
       return <DatabaseView {...view} role="view" source={source} />
     case 'catalog':
       return <ProductsView {...view} role="view" />
+    case 'poll':
+      return <PollView {...view} role="view" source={source} />
     case 'kanban':
       return <KanbanView {...view} role="view" source={source} />
+    case 'calendar':
+      return <CalendarView {...view} role="view" source={source} />
     case 'map':
       return <MapView {...view} />
     case 'design':
