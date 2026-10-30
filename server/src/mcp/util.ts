@@ -53,6 +53,8 @@ const KINDS: Record<string, { name: string; tools: string }> = {
   kanban: { name: 'a Kanban board', tools: 'read_kanban and update_kanban' },
   poll: { name: 'a poll', tools: 'read_poll and update_poll' },
   calendar: { name: 'a calendar', tools: 'read_calendar and update_calendar' },
+  scene: { name: 'a 3D scene', tools: 'read_scene and update_scene' },
+  media: { name: 'media (a video, a sound or a picture)', tools: 'read_media and update_media' },
   pdf: { name: 'a PDF', tools: 'read_pdf' },
   code: { name: 'a code item', tools: 'read_code, edit_code, code_history and code_diff' },
   page: { name: 'a working page', tools: 'read_page, edit_page, render_page, code_history and code_diff' },

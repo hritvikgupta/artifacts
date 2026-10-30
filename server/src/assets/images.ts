@@ -38,6 +38,14 @@ export function storeFile(spaceId: string, name: string, mime: string, bytes: Bu
   return { id, url: `/api/uploads/${id}`, name, type, size: bytes.length }
 }
 
+/** A stored file copied into another space as it is (any kind: it was checked when first stored). Returns the copy's id. */
+export function copyStoredFile(file: StoredFile, toSpace: string): string {
+  const id = `f_${nanoid(12)}`
+  fs.copyFileSync(uploadPath(file.id), uploadPath(id))
+  db.prepare('INSERT INTO files (id, space_id, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, toSpace, file.name, file.mime, file.size, now())
+  return id
+}
+
 export function storedFile(id: string) {
   return db.prepare('SELECT id, space_id, name, mime, size FROM files WHERE id = ?').get(id) as StoredFile | undefined
 }

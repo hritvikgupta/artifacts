@@ -16,7 +16,7 @@ import type { ItemType } from './spaces.ts'
 
 export const KIND_LABEL: Record<ItemType, string> = {
   sheet: 'Spreadsheet', doc: 'Document', pdf: 'PDF', slides: 'Slides', design: 'Design', map: 'Map', compare: 'Comparison',
-  dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page', database: 'Database', catalog: 'Product catalog', kanban: 'Kanban', poll: 'Poll', calendar: 'Calendar',
+  dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page', database: 'Database', catalog: 'Product catalog', kanban: 'Kanban', poll: 'Poll', calendar: 'Calendar', media: 'Media', scene: '3D scene',
 }
 
 const CARDS = path.join(DATA_DIR, 'cards')

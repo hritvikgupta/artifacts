@@ -9,6 +9,8 @@ import { PublicPages, PublicSlides } from '@/components/public/PublicPdf'
 import { CompareView } from '@/components/space/CompareView'
 import { ProductsView } from '@/components/space/ProductsView'
 import { CalendarView } from '@/components/space/CalendarView'
+import { SceneView } from '@/components/space/SceneView'
+import { MediaView } from '@/components/space/MediaView'
 import { KanbanView } from '@/components/space/KanbanView'
 import { PollView } from '@/components/space/PollView'
 import { DashboardView } from '@/components/space/DashboardView'
@@ -169,6 +171,10 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
       return <KanbanView {...view} role="view" source={source} />
     case 'calendar':
       return <CalendarView {...view} role="view" source={source} />
+    case 'media':
+      return <MediaView {...view} role="view" source={source} />
+    case 'scene':
+      return <SceneView {...view} role="view" source={source} />
     case 'map':
       return <MapView {...view} />
     case 'design':

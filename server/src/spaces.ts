@@ -7,8 +7,8 @@ import { emitSpace } from './events.ts'
 import { touched } from './presence.ts'
 
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar'
-const ID_PREFIX: Record<ItemType, string> = { sheet: 's', doc: 'd', pdf: 'p', slides: 'k', design: 'g', map: 'mp', compare: 'cp', dashboard: 'db', form: 'fm', diagram: 'dg', timeline: 'tm', code: 'cd', page: 'pg', database: 'dt', catalog: 'pd', kanban: 'kb', poll: 'pl', calendar: 'cl' }
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene'
+const ID_PREFIX: Record<ItemType, string> = { sheet: 's', doc: 'd', pdf: 'p', slides: 'k', design: 'g', map: 'mp', compare: 'cp', dashboard: 'db', form: 'fm', diagram: 'dg', timeline: 'tm', code: 'cd', page: 'pg', database: 'dt', catalog: 'pd', kanban: 'kb', poll: 'pl', calendar: 'cl', media: 'md', scene: 'sc' }
 const RANK: Record<Role, number> = { view: 0, comment: 1, edit: 2, owner: 3 }
 export const SHARE_ROLES = ['view', 'comment', 'edit'] as const
 

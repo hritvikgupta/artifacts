@@ -4,6 +4,8 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { requireActor } from '../auth.ts'
 import { IMAGE_TYPES, storedFile, storeFile, storeImage, uploadPath } from '../assets/images.ts'
+import { fileResponse } from '../assets/serve.ts'
+import { MEDIA_TYPES } from '../media/media.ts'
 import { guestItems, requireSpace, roleOf } from '../spaces.ts'
 
 export const uploads = new Hono()
@@ -35,14 +37,12 @@ uploads.get('/uploads/:fileId', (c) => {
   if (actor.agentId || roleOf(file.space_id, actor) !== null || !guestItems(file.space_id, actor.user.id).length) requireSpace(file.space_id, actor)
   if (!fs.existsSync(uploadPath(file.id))) throw new HTTPException(404, { message: 'No file.' })
   // An SVG opened on its own never runs as Folio.
-  return new Response(fs.readFileSync(uploadPath(file.id)), {
-    headers: {
-      'content-type': file.mime,
-      'cache-control': 'private, max-age=86400',
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-      'x-content-type-options': 'nosniff',
-      // Anything but a picture is downloaded, never shown as a page.
-      ...(IMAGE_TYPES.includes(file.mime) || file.mime === 'application/pdf' ? {} : { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}` }),
-    },
+  return fileResponse(c.req.raw, uploadPath(file.id), {
+    'content-type': file.mime,
+    'cache-control': 'private, max-age=86400',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    'x-content-type-options': 'nosniff',
+    // Anything but a picture, a PDF, a video or a sound is downloaded, never shown as a page.
+    ...(IMAGE_TYPES.includes(file.mime) || MEDIA_TYPES.includes(file.mime) || file.mime === 'application/pdf' ? {} : { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}` }),
   })
 })

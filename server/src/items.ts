@@ -20,6 +20,8 @@ import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
 import { cleanPlaces } from './maps/maps.ts'
 import { addProducts } from './products/products.ts'
 import { addEvents, type CalendarView, type EventInput } from './calendars/calendar.ts'
+import { addObjects, cleanSettings, type ObjectInput, type SettingsInput } from './scenes/scene.ts'
+import { cleanChapters, cleanTranscript, type MediaData } from './media/media.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
@@ -163,6 +165,33 @@ export function createCalendarItem(spaceId: string, actor: Actor, title: string,
   const item = createItem(spaceId, 'calendar', title, actor, input.view && input.view !== 'month' ? { view: input.view } : {})
   if (input.events?.length) addEvents(item, actor, input.events)
   return item
+}
+
+/**
+ * A 3D scene: its settings (in the item) and first objects (kept in scene_objects); with none, an empty one
+ * people and agents fill. Made in one go: an object refused leaves no scene behind.
+ */
+export function createSceneItem(spaceId: string, actor: Actor, title: string, input: SettingsInput & { objects?: ObjectInput[] } = {}) {
+  const { objects, ...settings } = input
+  const clean = cleanSettings(settings)
+  return db.transaction(() => {
+    const item = createItem(spaceId, 'scene', title, actor, clean as unknown as Record<string, unknown>)
+    if (objects?.length) addObjects(item, actor, objects)
+    return item
+  })()
+}
+
+/** Media to review together: a video, sound or picture (stored, or a YouTube or Vimeo video); none yet, an empty one a person drops a file on. */
+export function createMediaItem(spaceId: string, actor: Actor, title: string, input: Pick<MediaData, 'kind' | 'file' | 'embed' | 'description'> & { chapters?: unknown[]; transcript?: unknown[] } = {}) {
+  const data: MediaData = {
+    ...(input.kind ? { kind: input.kind } : {}),
+    ...(input.file ? { file: input.file } : {}),
+    ...(input.embed ? { embed: input.embed } : {}),
+    ...(input.description?.trim() ? { description: input.description.trim().slice(0, 5000) } : {}),
+    ...(input.chapters?.length && input.kind !== 'image' ? { chapters: cleanChapters(input.chapters) } : {}),
+    ...(input.transcript?.length && input.kind !== 'image' ? { transcript: cleanTranscript(input.transcript) } : {}),
+  }
+  return createItem(spaceId, 'media', title, actor, data as Record<string, unknown>)
 }
 
 /** A poll: its question (the title), options and settings, checked, and where its votes go (polls/target.ts). */

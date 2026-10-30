@@ -27,7 +27,9 @@ import { registerTimelineTools } from './tools/timelines.ts'
 import { registerDatabaseTools } from './tools/databases.ts'
 import { registerProductTools } from './tools/products.ts'
 import { registerCalendarTools } from './tools/calendars.ts'
+import { registerSceneTools } from './tools/scenes.ts'
 import { registerKanbanTools } from './tools/kanbans.ts'
+import { registerMediaTools } from './tools/media.ts'
 import { registerPollTools } from './tools/polls.ts'
 import { PUBLIC_URL } from './util.ts'
 
@@ -42,20 +44,22 @@ trackers, inventories), product catalogs (things bought or wanted from any store
 each with its pictures, price, store, page, details, reviews, related products and links), Kanban boards (cards in columns,
 read from a database table or a spreadsheet, that people drag from stage to stage), polls (a question people vote on,
 results live, votes kept in a sheet or a database table), calendars (events on their days and times, by month, week or
-list, that people drag from day to day), code
+list, that people drag from day to day), media (a video, a sound or a picture people review together, commenting
+at a moment of it or on a spot), 3D scenes (objects, 3D models, lights and motion in space that people turn around,
+zoom into, click and comment on), code
 (files people read, edit together and review as diffs), working pages (HTML, CSS and JavaScript that run: calculators,
 quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
-Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, code, pages, pdfs) and follow it:
+Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
-render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
+render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
 For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
-  guide: registerGuideTools, spaces: registerSpaceTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, pdfs: registerPdfTools,
+  guide: registerGuideTools, spaces: registerSpaceTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, pdfs: registerPdfTools,
   code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools,
 }
 

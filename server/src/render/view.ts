@@ -2,7 +2,7 @@
  * Renders an item the way people see it: the web app's own view of it (/render/<space>/<item>), opened
  * in the headless browser as the agent's person. The session is made for this one render and deleted
  * after it; it never leaves the server. Used by the render tools of the kinds drawn by the web app
- * (comparisons, dashboards, forms, diagrams, timelines, databases, product catalogs, Kanban boards, polls, calendars).
+ * (comparisons, dashboards, forms, diagrams, timelines, databases, product catalogs, Kanban boards, polls, calendars, media, 3D scenes).
  */
 import { createSession, deleteSession, SESSION_COOKIE } from '../auth.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
@@ -20,12 +20,28 @@ export type ViewRender = {
   facts: Record<string, unknown> | null
   /** Errors the page threw or logged while it rendered. */
   page_errors: string[]
+  /** The same page shown again with other params (`more`): what each showed. */
+  more?: Array<{ params: Record<string, string>; images: Array<{ y: number; h: number; jpeg: Buffer }>; facts: Record<string, unknown> | null }>
 }
 
 export async function renderView(
   item: Item,
   userId: string,
-  opts: { params?: Record<string, string>; width?: number; height?: number; slice?: number; max?: number; fromY?: number } = {},
+  opts: {
+    params?: Record<string, string>
+    width?: number
+    height?: number
+    slice?: number
+    max?: number
+    fromY?: number
+    /**
+     * Other params to show the same page with, one after another, without loading it again: the page shows each
+     * through window.__folioShow(params) and answers with its facts (a 3D scene's other sides).
+     */
+    more?: Array<Record<string, string>>
+    /** How long the page may take to be drawn (ms): a 3D scene drawn by the CPU takes far longer than HTML. */
+    readyTimeout?: number
+  } = {},
 ): Promise<ViewRender> {
   const width = opts.width ?? 1280
   const height = opts.height ?? 800
@@ -39,7 +55,7 @@ export async function renderView(
       const url = new URL(`${PUBLIC_URL}/render/${item.space_id}/${item.id}`)
       for (const [k, v] of Object.entries(opts.params ?? {})) url.searchParams.set(k, v)
       await page.goto(url.toString(), { waitUntil: 'load', timeout: 30000 })
-      await page.waitForSelector('[data-render-ready]', { timeout: 20000 })
+      await page.waitForSelector('[data-render-ready]', { timeout: opts.readyTimeout ?? 20000 })
       // Pictures come from the agent's sources; wait for each to load or fail (at most 8 s).
       await page.evaluate(`Promise.race([
         Promise.all([...document.images].map((img) => img.complete ? null : new Promise((r) => { img.onload = img.onerror = r }))),
@@ -56,7 +72,12 @@ export async function renderView(
       const h = await page.evaluate(() => document.documentElement.scrollHeight)
       const facts = (await page.evaluate('window.__folioRender ?? null')) as Record<string, unknown> | null
       const shot = await slices(page, w, h, { slice: opts.slice ?? height, max: opts.max ?? 3, fromY: opts.fromY })
-      return { width: w, height: h, images: shot.images, more_below: shot.more, facts, page_errors: [...new Set(errors)].slice(0, 10) }
+      const more: NonNullable<ViewRender['more']> = []
+      for (const params of opts.more ?? []) {
+        const shown = (await page.evaluate((p) => (window as unknown as { __folioShow: (p: Record<string, string>) => Promise<Record<string, unknown>> }).__folioShow(p), params)) ?? null
+        more.push({ params, images: (await slices(page, w, h, { slice: opts.slice ?? height, max: opts.max ?? 3 })).images, facts: shown })
+      }
+      return { width: w, height: h, images: shot.images, more_below: shot.more, facts, page_errors: [...new Set(errors)].slice(0, 10), ...(more.length ? { more } : {}) }
     })
   } finally {
     deleteSession(token)

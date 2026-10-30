@@ -48,6 +48,8 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
   if (event.type === 'poll' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['poll', event.itemId] })
   // A calendar's events changed.
   if (event.type === 'calendar' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['calendar', event.itemId] })
+  // A 3D scene's objects changed.
+  if (event.type === 'scene' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['scene', event.itemId] })
   if (event.type === 'design' && event.itemId) queryClient.invalidateQueries({ queryKey: ['design', event.itemId] })
   else if (event.type === 'comments') queryClient.invalidateQueries({ queryKey: ['threads', spaceId] })
   else queryClient.invalidateQueries({ queryKey: ['space', spaceId] })

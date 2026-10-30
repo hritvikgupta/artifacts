@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene'
 
 export type User = { id: string; email: string; name: string; color: string }
 export type Member = User & { role: Role; joined_at: number }
@@ -365,11 +365,73 @@ export type KanbanConnectable = {
   databases: Array<{ id: string; title: string; tables: Array<{ id: string; name: string; fields: Array<{ id: string; name: string; type: string }> }> }>
   sheets: Array<{ id: string; title: string; tabs: Array<{ name: string; header: string[] }> }>
 }
+/** A media item's data (the server's MediaData): its file or the YouTube/Vimeo video it plays, and its words. */
+export type MediaData = {
+  kind?: 'video' | 'audio' | 'image'
+  file?: { url: string; name: string; mime: string; size: number }
+  embed?: { provider: 'youtube' | 'vimeo'; url: string }
+  description?: string
+  duration?: number
+  width?: number
+  height?: number
+  chapters?: Array<{ at: number; title: string }>
+  transcript?: Array<{ at: number; end?: number; text: string; speaker?: string }>
+}
+
 export type CalendarColor = 'blue' | 'orange' | 'teal' | 'yellow' | 'pink' | 'green' | 'purple' | 'red'
 /** A calendar's event, on its day ("2026-11-04") or at its time ("2026-11-04T14:30"); `end` is its last day, or its end time. */
 export type CalendarEvent = { id: string; title: string; start: string; end?: string; all_day: boolean; location?: string; notes?: string; color?: CalendarColor }
 export type CalendarView = 'month' | 'week' | 'list'
 export type CalendarData = { view: CalendarView; events: CalendarEvent[] }
+
+export type Vec3 = [number, number, number]
+export type SceneShape = 'box' | 'sphere' | 'cylinder' | 'cone' | 'torus' | 'plane' | 'capsule' | 'text' | 'model' | 'light' | 'group'
+/** An object in a 3D scene (the server's SceneObject): positions and sizes in meters, turns in degrees. */
+export type SceneObject = {
+  id: string
+  parent?: string
+  name: string
+  shape: SceneShape
+  position: Vec3
+  rotation: Vec3
+  scale: Vec3
+  width?: number
+  height?: number
+  depth?: number
+  radius?: number
+  radius_top?: number
+  tube?: number
+  length?: number
+  text?: string
+  model?: string
+  light?: 'point' | 'spot' | 'directional'
+  intensity?: number
+  target?: Vec3
+  color?: string
+  metalness?: number
+  roughness?: number
+  opacity?: number
+  emissive?: string
+  emissive_intensity?: number
+  image?: string
+  wireframe?: boolean
+  motion?: 'spin' | 'float' | 'pulse'
+  speed?: number
+  axis?: 'x' | 'y' | 'z'
+  label?: boolean
+  notes?: string
+  hidden?: boolean
+}
+export type SceneSavedView = { id: string; name: string; position: Vec3; target: Vec3 }
+export type SceneData = {
+  description?: string
+  background: string
+  ground: 'shadow' | 'grid' | 'none'
+  lighting: 'studio' | 'daylight' | 'night' | 'none'
+  camera: { position: Vec3; target: Vec3; fov: number }
+  views: SceneSavedView[]
+  objects: SceneObject[]
+}
 
 /** A connection as the Connect dialog sends it. */
 export type KanbanSourceInput = { id?: string; database?: string; table?: string; sheet?: string; tab?: string; range?: string; group: string; title?: string; fields?: string[]; key?: string }
@@ -397,8 +459,14 @@ export type Anchor =
   | { kind: 'product'; id: string; label: string }
   /** A card on a Kanban board, by its key; `label` is its title. */
   | { kind: 'card'; id: string; label: string }
-  /** An event on a calendar, by its key; `label` is its title. */
+  /** An event on a calendar, by its id; `label` is its title. */
   | { kind: 'event'; id: string; label: string }
+  /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
+  | { kind: 'moment'; at: number; label: string }
+  /** A spot on a picture, 0–1 across and down from its top left. */
+  | { kind: 'spot'; x: number; y: number; label: string }
+  /** An object in a 3D scene, by its id, and the point on it the pin is at (in its own coordinates); `label` is its name. */
+  | { kind: 'part'; id: string; at?: Vec3; label: string }
   /** A question on a form, by its name; `label` is its title. */
   | { kind: 'question'; name: string; label: string }
   /** A node in a diagram, by its id; `label` is its label. */

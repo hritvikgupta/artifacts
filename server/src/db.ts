@@ -319,6 +319,24 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 CREATE INDEX IF NOT EXISTS calendar_events_item ON calendar_events(item_id, start);
 `)
 
+// A 3D scene's objects, a row each: its shape, the group it is in (another object of the scene), its place
+// in the list, its name, and the rest of it (where it sits, its size, its look, its motion) as JSON.
+db.exec(`
+CREATE TABLE IF NOT EXISTS scene_objects (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  parent_id TEXT,
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  shape TEXT NOT NULL,
+  spec TEXT NOT NULL DEFAULT '{}',
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scene_objects_item ON scene_objects(item_id, position);
+`)
+
 // The published version of an item, in parts (its pages, tabs, data, files): what its public page
 // and Make a copy serve, until the owner publishes changes.
 db.exec(`

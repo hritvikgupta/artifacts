@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, CalendarDays, Check, ChevronRight, ClipboardList, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow } from 'lucide-react'
+import { Bot, Box, CalendarDays, Check, ChevronRight, ClipboardList, Clock, Crosshair, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentBadge } from '@/components/AgentBadge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -101,6 +101,23 @@ function AnchorLabel({ anchor, itemType }: { anchor: Anchor; itemType?: ItemType
     return (
       <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-800 ring-1 ring-purple-200 ring-inset">
         <SquareKanban className="size-3 shrink-0" />
+        <span className="truncate">{anchor.label}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'moment' || anchor.kind === 'spot') {
+    const Icon = anchor.kind === 'moment' ? Clock : Crosshair
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-800 tabular-nums ring-1 ring-red-200 ring-inset">
+        <Icon className="size-3 shrink-0" />
+        <span className="truncate">{anchor.kind === 'moment' ? anchor.label || `${Math.floor(anchor.at / 60)}:${String(Math.floor(anchor.at % 60)).padStart(2, '0')}` : 'On the picture'}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'part') {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 ring-1 ring-sky-200 ring-inset">
+        <Box className="size-3 shrink-0" />
         <span className="truncate">{anchor.label}</span>
       </span>
     )
@@ -376,6 +393,10 @@ export function CommentsPanel(props: Props) {
                           ? 'Open a card, then comment on it.'
                         : item.type === 'calendar'
                           ? 'Open an event, then comment on it.'
+                        : item.type === 'scene'
+                          ? 'Click a point on an object, then comment on it.'
+                        : item.type === 'media'
+                          ? (item.data as { kind?: string }).kind === 'image' ? 'Click a spot on the picture, then comment on it.' : 'Play or pause where you mean, then comment at that moment.'
                         : item.type === 'poll'
                           ? 'Pick Comment in an option\'s menu, then write.'
                         : 'Select text on a page to comment on it.'

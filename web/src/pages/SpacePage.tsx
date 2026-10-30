@@ -19,6 +19,8 @@ import { type DatabaseSelection, DatabaseView } from '@/components/space/Databas
 import { type ProductSelection, ProductsView } from '@/components/space/ProductsView'
 import { type CalendarSelection, CalendarView } from '@/components/space/CalendarView'
 import { type KanbanSelection, KanbanView } from '@/components/space/KanbanView'
+import { type MediaSelection, MediaView, timeLabel } from '@/components/space/MediaView'
+import { type SceneSelection, SceneView } from '@/components/space/SceneView'
 import { type PollSelection, PollView } from '@/components/space/PollView'
 import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
@@ -99,6 +101,8 @@ export function SpacePage() {
   const [product, setProduct] = useState<ProductSelection | null>(null)
   const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
   const [calendarEvent, setCalendarEvent] = useState<CalendarSelection | null>(null)
+  const [mediaSpot, setMediaSpot] = useState<MediaSelection | null>(null)
+  const [scenePoint, setScenePoint] = useState<SceneSelection | null>(null)
   const [pollOption, setPollOption] = useState<PollSelection | null>(null)
   const [codeSelection, setCodeSelection] = useState<CodeSelection | null>(null)
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null)
@@ -115,6 +119,7 @@ export function SpacePage() {
     setActiveThreadId(null)
     setSheetSelection(null)
     setCodeSelection(null)
+    setScenePoint(null)
   }, [itemId])
 
   // The open item's publishing, for the top bar: Publish, Published, or Publish changes.
@@ -394,6 +399,8 @@ export function SpacePage() {
               {item.type === 'kanban' && (
                 <KanbanView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setKanbanCard} />
               )}
+              {item.type === 'media' && <MediaView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setMediaSpot} />}
+              {item.type === 'scene' && <SceneView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setScenePoint} />}
               {item.type === 'calendar' && (
                 <CalendarView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
               )}
@@ -525,6 +532,12 @@ export function SpacePage() {
                                       ? { label: `Comment on ${pollOption.title}`, start: () => startComment({ anchor: { kind: 'option', id: pollOption.id, label: pollOption.title } }) }
                                     : item.type === 'kanban' && kanbanCard
                                       ? { label: `Comment on ${kanbanCard.title}`, start: () => startComment({ anchor: { kind: 'card', id: kanbanCard.id, label: kanbanCard.title } }) }
+                                    : item.type === 'media' && mediaSpot
+                                      ? mediaSpot.kind === 'moment'
+                                        ? { label: `Comment at ${timeLabel(mediaSpot.at)}`, start: () => startComment({ anchor: { kind: 'moment', at: mediaSpot.at, label: timeLabel(mediaSpot.at) } }) }
+                                        : { label: 'Comment on this spot', start: () => startComment({ anchor: { kind: 'spot', x: mediaSpot.x, y: mediaSpot.y, label: 'On the picture' } }) }
+                                    : item.type === 'scene' && scenePoint
+                                      ? { label: `Comment on ${scenePoint.name}`, start: () => startComment({ anchor: { kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name } }) }
                                     : item.type === 'calendar' && calendarEvent
                                       ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection

@@ -6,6 +6,8 @@ import { DashboardView } from '@/components/space/DashboardView'
 import { DatabaseView } from '@/components/space/DatabaseView'
 import { ProductsView } from '@/components/space/ProductsView'
 import { CalendarView } from '@/components/space/CalendarView'
+import { SceneView } from '@/components/space/SceneView'
+import { MediaView } from '@/components/space/MediaView'
 import { KanbanView } from '@/components/space/KanbanView'
 import { PollView } from '@/components/space/PollView'
 import { FormView } from '@/components/space/FormView'
@@ -14,6 +16,8 @@ import { TimelineView } from '@/components/space/TimelineView'
 import { api, type SpaceDetail, type Thread } from '@/lib/api'
 
 const noop = () => {}
+/** A moment from the address: seconds ("83") or minutes and seconds ("1:23"). */
+const parseAt = (v: string) => v.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 
 /**
  * One item drawn alone, at full height, for the server's screenshots of it (an agent's render tool):
@@ -29,7 +33,7 @@ export function RenderPage() {
   const [ready, setReady] = useState(false)
   // Views that load their own data (a dashboard's numbers) say when they have it.
   const [viewReady, setViewReady] = useState(false)
-  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll'
+  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene'
   const onReady = useCallback(() => setViewReady(true), [])
 
   useEffect(() => {
@@ -59,6 +63,10 @@ export function RenderPage() {
         <PollView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
       ) : item.type === 'kanban' ? (
         <KanbanView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
+      ) : item.type === 'media' ? (
+        <MediaView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialAt={params.get('at') ? parseAt(params.get('at')!) : undefined} />
+      ) : item.type === 'scene' ? (
+        <SceneView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialView={params.get('view') ?? undefined} />
       ) : item.type === 'calendar' ? (
         <CalendarView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialDate={params.get('date') ?? undefined} />
       ) : item.type === 'catalog' ? (

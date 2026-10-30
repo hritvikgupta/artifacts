@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import { HTTPException } from 'hono/http-exception'
 import { customAlphabet } from 'nanoid'
 import type { Actor } from './auth.ts'
-import { storedFile, storeImage, uploadPath } from './assets/images.ts'
+import { copyStoredFile, storedFile, uploadPath } from './assets/images.ts'
 import { COMPONENTS_DIR } from '../../shared/design-compose.ts'
 import { readFiles } from './code/files.ts'
 import { composedPage as composedCode } from './code/page.ts'
@@ -22,6 +22,7 @@ import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
 import { type FormData, formData, surveyJson } from './forms/form.ts'
 import { type Calendar, copyEvents, resolveCalendar } from './calendars/calendar.ts'
+import { copyObjects, resolveScene, type Scene } from './scenes/scene.ts'
 import { type KanbanSource, kanbanData, publicBoard, resolveKanban } from './kanbans/kanban.ts'
 import { pollData, publicResults } from './polls/polls.ts'
 import { connectVotes } from './polls/target.ts'
@@ -76,6 +77,9 @@ export async function contentHash(item: Item): Promise<string> {
       break
     case 'calendar':
       h.update(JSON.stringify(resolveCalendar(item)))
+      break
+    case 'scene':
+      h.update(JSON.stringify(resolveScene(item)))
       break
     case 'poll':
       h.update(JSON.stringify({ data: item.data, results: publicResults(item) }))
@@ -195,6 +199,8 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
     }
     case 'calendar.calendar':
       return json(resolveCalendar(item))
+    case 'scene.scene':
+      return json(resolveScene(item))
     case 'form.form':
       return json({ survey: surveyJson(item, formContent(item)), data: formContent(item) })
     case 'design.design':
@@ -228,6 +234,8 @@ function partNames(item: Item): string[] {
     database: ['database'],
     kanban: ['kanban', 'data-sources'],
     calendar: ['calendar'],
+    scene: ['scene'],
+    media: [],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -371,7 +379,7 @@ function copyUploads(text: string, fromSpace: string, toSpace: string, done: Map
     if (!done.has(id)) {
       const f = storedFile(id)
       if (!f || f.space_id !== fromSpace || !fs.existsSync(uploadPath(id))) return whole
-      done.set(id, storeImage(toSpace, f.name, f.mime, fs.readFileSync(uploadPath(id))).id)
+      done.set(id, copyStoredFile(f, toSpace))
     }
     return `/api/uploads/${done.get(id)}`
   })
@@ -420,6 +428,7 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'diagram':
     case 'timeline':
     case 'catalog':
+    case 'media':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
     case 'kanban': {
       // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.
@@ -453,6 +462,12 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
       // Its events, as published.
       const copy = createItem(spaceId, 'calendar', title, actor, data(meta.data))
       copyEvents(data(publishedJson<Calendar>(item.id, 'calendar')!.events), copy, actor)
+      return copy
+    }
+    case 'scene': {
+      // Its settings and objects, as published; their models and pictures copied into the new space.
+      const copy = createItem(spaceId, 'scene', title, actor, data(meta.data))
+      copyObjects(data(publishedJson<Scene>(item.id, 'scene')!.objects), copy, actor)
       return copy
     }
     case 'poll': {

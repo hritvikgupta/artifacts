@@ -19,6 +19,8 @@ import { findRecord } from './databases/database.ts'
 import { findPlace, mapData } from './maps/maps.ts'
 import { findProduct, productsData } from './products/products.ts'
 import { findEvent } from './calendars/calendar.ts'
+import { findObject } from './scenes/scene.ts'
+import { mediaData, timeLabel } from './media/media.ts'
 import { findCard, resolveKanban } from './kanbans/kanban.ts'
 import { findOption as findPollOption, pollData } from './polls/polls.ts'
 import { readFiles } from './code/files.ts'
@@ -66,6 +68,12 @@ export type Anchor =
   | { kind: 'card'; id: string; label: string }
   /** An event on a calendar, by its id; `label` is its title. */
   | { kind: 'event'; id: string; label: string }
+  /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
+  | { kind: 'moment'; at: number; label: string }
+  /** A spot on a picture, from its top left (0–1 across and down); `label` says so. */
+  | { kind: 'spot'; x: number; y: number; label: string }
+  /** An object in a 3D scene, by its id, and the point on it the pin is at (in the object's own coordinates; none: the object as a whole); `label` is its name. */
+  | { kind: 'part'; id: string; at?: [number, number, number]; label: string }
   /** Lines `from`–`to` (from 1) of a file in a code item or a page; `quote` is what they said then. */
   | { kind: 'lines'; path: string; from: number; to: number; quote: string }
 
@@ -184,6 +192,8 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     const ev = findEvent(item, anchor.id)
     anchor = { kind: 'event', id: ev.id, label: ev.title || 'Untitled event' }
   }
+  if (item.type === 'media') anchor = mediaAnchor(item, anchor)
+  if (item.type === 'scene') anchor = sceneAnchor(item, anchor)
   if (item.type === 'code' || item.type === 'page') anchor = await codeAnchor(item, anchor)
   const id = `t_${nanoid(10)}`
   const t = now()
@@ -193,7 +203,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
       :
     anchor.kind === 'text' || anchor.kind === 'pdf'
       ? anchor.quote
-      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record' || anchor.kind === 'product' || anchor.kind === 'card' || anchor.kind === 'event'
+      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record' || anchor.kind === 'product' || anchor.kind === 'card' || anchor.kind === 'event' || anchor.kind === 'moment' || anchor.kind === 'spot' || anchor.kind === 'part'
         ? anchor.label
         : anchor.kind === 'cell'
           ? `${anchor.tab}!${anchor.cell}`
@@ -208,6 +218,31 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
   )
   emitSpace(item.space_id, { type: 'comments', itemId: item.id })
   return listThreads({ spaceId: item.space_id, itemId: item.id }).find((v) => v.id === id)!
+}
+
+/** A comment on a 3D scene: on one of its objects, at a point on it (in its own coordinates) or on it as a whole. */
+export function sceneAnchor(item: Item, anchor: Anchor): Anchor {
+  if (anchor.kind !== 'part') throw new HTTPException(400, { message: 'A comment on a 3D scene is on one of its objects.' })
+  const o = findObject(item, anchor.id)
+  if (anchor.at && !(Array.isArray(anchor.at) && anchor.at.length === 3 && anchor.at.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 10_000))) {
+    throw new HTTPException(400, { message: 'at is a point on the object, [x, y, z] in its own coordinates (its center is [0, 0, 0]).' })
+  }
+  return { kind: 'part', id: o.id, ...(anchor.at ? { at: anchor.at.map((n) => Math.round(n * 1000) / 1000) as [number, number, number] } : {}), label: o.name }
+}
+
+/** A comment on media: at a moment of a video or a sound, or on a spot of a picture. */
+export function mediaAnchor(item: Item, anchor: Anchor): Anchor {
+  const d = mediaData(item)
+  if (d.kind === 'image') {
+    if (anchor.kind !== 'spot') throw new HTTPException(400, { message: 'A comment on a picture is on a spot of it: x and y from 0 to 1, from its top left.' })
+    if (![anchor.x, anchor.y].every((v) => typeof v === 'number' && v >= 0 && v <= 1)) throw new HTTPException(400, { message: 'A spot is x and y from 0 to 1, from the picture\'s top left.' })
+    return { kind: 'spot', x: Math.round(anchor.x * 1000) / 1000, y: Math.round(anchor.y * 1000) / 1000, label: 'On the picture' }
+  }
+  if (anchor.kind !== 'moment') throw new HTTPException(400, { message: `A comment on ${d.kind === 'audio' ? 'a sound' : 'a video'} is at a moment of it: at, in seconds.` })
+  if (!(anchor.at >= 0)) throw new HTTPException(400, { message: 'A moment is seconds from the start, 0 or more.' })
+  if (d.duration && anchor.at > d.duration + 0.5) throw new HTTPException(400, { message: `${timeLabel(anchor.at)} is past the end (${timeLabel(d.duration)}).` })
+  const at = Math.round(anchor.at * 10) / 10
+  return { kind: 'moment', at, label: timeLabel(at) }
 }
 
 /**

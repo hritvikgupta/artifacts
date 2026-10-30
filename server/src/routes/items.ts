@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createPollItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
@@ -15,7 +15,9 @@ import { cleanLook, formData, isAsked, lookOf, myResponse, responseCount, respon
 import { emitSpace } from '../events.ts'
 import { applyPollOps, moveVotes, pollData, pollResults, suggestOption, vote } from '../polls/polls.ts'
 import { connectVotes } from '../polls/target.ts'
+import { cleanChapters, cleanTranscript, mediaData, saveMedia, storeMedia as storeMediaFile } from '../media/media.ts'
 import { addEvents, changeEvent, deleteEvents, findEvent, resolveCalendar, setView, VIEWS } from '../calendars/calendar.ts'
+import { addObjects, changeObject, cleanSettings, copyObject, deleteObjects, findObject, type ObjectInput, resolveScene, saveSettings, sceneSettings, storeModel } from '../scenes/scene.ts'
 import { addCard, cardDetails, cleanSources, connectable, deleteCards, editCard, kanbanData, moveCard, renameColumn, resolveKanban, saveKanban, setColumns } from '../kanbans/kanban.ts'
 import { linkSheet } from '../forms/sheet.ts'
 import { atLeast, requireItem, requireSpace, updateItem } from '../spaces.ts'
@@ -25,7 +27,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar']), title: z.string().max(200) }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene']), title: z.string().max(200) }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -61,6 +63,10 @@ items.post('/spaces/:id/items', async (c) => {
                                   ? createPollItem(spaceId, actor, b.title, { options: [] })
                                   : b.type === 'calendar'
                                     ? createCalendarItem(spaceId, actor, b.title)
+                                    : b.type === 'media'
+                                      ? createMediaItem(spaceId, actor, b.title)
+                                      : b.type === 'scene'
+                                        ? createSceneItem(spaceId, actor, b.title)
                               : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
@@ -455,6 +461,52 @@ items.post('/items/:id/kanban/columns/rename', async (c) => {
   return c.json(renameColumn(item, actor, b.from, b.to))
 })
 
+/** A video, sound or picture dropped on a space: stored there, as a new media item to review. Form field "file", optional "title". */
+items.post('/spaces/:id/media', async (c) => {
+  const actor = requireActor(c)
+  requireSpace(c.req.param('id'), actor, 'edit')
+  const form = await c.req.formData()
+  const file = form.get('file')
+  if (!(file instanceof File)) throw new HTTPException(400, { message: 'Send the file as form field "file".' })
+  const { kind, ...stored } = storeMediaFile(c.req.param('id'), file.name, file.type, Buffer.from(await file.arrayBuffer()))
+  const title = String(form.get('title') ?? '').trim() || file.name.replace(/\.[^.]+$/, '')
+  return c.json(createMediaItem(c.req.param('id'), actor, title, { kind, file: stored }))
+})
+
+/** A new file for a media item (an empty one, or a new cut): what was measured of the old one goes. */
+items.post('/items/:id/media/file', async (c) => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  if (item.type !== 'media') throw new HTTPException(400, { message: 'Not media.' })
+  const file = (await c.req.formData()).get('file')
+  if (!(file instanceof File)) throw new HTTPException(400, { message: 'Send the file as form field "file".' })
+  const { kind, ...stored } = storeMediaFile(item.space_id, file.name, file.type, Buffer.from(await file.arrayBuffer()))
+  const { duration: _d, width: _w, height: _h, embed: _e, ...rest } = mediaData(item)
+  saveMedia(item, { ...rest, kind, file: stored })
+  return c.json({ ok: true })
+})
+
+/** An editor's words about the media: its description, chapters and transcript. */
+items.patch('/items/:id/media', async (c) => {
+  const b = await body(c, z.object({ description: z.string().max(5000).optional(), chapters: z.array(z.record(z.string(), z.unknown())).max(200).optional(), transcript: z.array(z.record(z.string(), z.unknown())).max(5000).optional() }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'media') throw new HTTPException(400, { message: 'Not media.' })
+  const d = mediaData(item)
+  saveMedia(item, { ...d, ...(b.description !== undefined ? { description: b.description } : {}), ...(b.chapters ? { chapters: cleanChapters(b.chapters) } : {}), ...(b.transcript ? { transcript: cleanTranscript(b.transcript) } : {}) })
+  return c.json({ ok: true })
+})
+
+/** What the page measured when the media loaded: its length and size, kept for agents and the comment checks. */
+items.post('/items/:id/media/measure', async (c) => {
+  const b = await body(c, z.object({ duration: z.number().positive().max(86_400).optional(), width: z.number().int().positive().max(20_000).optional(), height: z.number().int().positive().max(20_000).optional() }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'media') throw new HTTPException(400, { message: 'Not media.' })
+  const d = mediaData(item)
+  const next = { ...d, ...(b.duration ? { duration: Math.round(b.duration * 100) / 100 } : {}), ...(b.width ? { width: b.width } : {}), ...(b.height ? { height: b.height } : {}) }
+  if (JSON.stringify(next) !== JSON.stringify(d)) saveMedia(item, next)
+  return c.json({ ok: true })
+})
+
 /** A calendar's events in date order, and the view it opens on. */
 const calendarItem = (c: Parameters<typeof requireActor>[0], role?: 'edit') => {
   const actor = requireActor(c)
@@ -499,6 +551,71 @@ items.patch('/items/:id/calendar/events/:eventId', async (c) => {
 items.delete('/items/:id/calendar/events/:eventId', (c) => {
   const { item } = calendarItem(c, 'edit')
   return c.json({ deleted: deleteEvents(item, [c.req.param('eventId') ?? '']) })
+})
+
+/** A 3D scene: its settings and objects. */
+const sceneItem = (c: Parameters<typeof requireActor>[0], role?: 'edit') => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id') ?? '', actor, role)
+  if (item.type !== 'scene') throw new HTTPException(400, { message: 'Not a 3D scene.' })
+  return { item, actor }
+}
+items.get('/items/:id/scene', (c) => c.json(resolveScene(sceneItem(c).item)))
+
+const vec = z.tuple([z.number(), z.number(), z.number()])
+/** Its settings: background, ground, lighting, the camera it opens on, saved views. */
+items.patch('/items/:id/scene', async (c) => {
+  const b = await body(c, z.object({
+    description: z.string().max(2000).nullable().optional(),
+    background: z.string().max(20).optional(),
+    ground: z.string().max(20).optional(),
+    lighting: z.string().max(20).optional(),
+    camera: z.object({ position: vec.optional(), target: vec.optional(), fov: z.number().optional() }).optional(),
+    views: z.array(z.object({ id: z.string().max(40).optional(), name: z.string().max(100), position: vec, target: vec })).max(30).optional(),
+  }))
+  const { item } = sceneItem(c, 'edit')
+  const settings = cleanSettings(b, sceneSettings(item))
+  saveSettings(item, settings)
+  return c.json(settings)
+})
+
+/** An object as the page sends it: any of its fields, checked in scenes/scene.ts. */
+const objectBody = z.record(z.string(), z.unknown())
+
+/** New objects (Add, Duplicate, a dropped model). */
+items.post('/items/:id/scene/objects', async (c) => {
+  const b = await body(c, z.object({ objects: z.array(objectBody).min(1).max(500) }))
+  const { item, actor } = sceneItem(c, 'edit')
+  const ids = addObjects(item, actor, b.objects as ObjectInput[])
+  return c.json(ids.map((id) => findObject(item, id)))
+})
+
+/** An object changed: moved, turned or sized in the scene, or edited in its panel. */
+items.patch('/items/:id/scene/objects/:objectId', async (c) => {
+  const b = await body(c, objectBody)
+  const { item } = sceneItem(c, 'edit')
+  return c.json(changeObject(item, c.req.param('objectId') ?? '', b as ObjectInput))
+})
+
+/** A copy of an object, with what it holds (Duplicate), at the place given. */
+items.post('/items/:id/scene/objects/:objectId/copy', async (c) => {
+  const b = await body(c, z.object({ position: vec, name: z.string().max(200).optional() }))
+  const { item, actor } = sceneItem(c, 'edit')
+  return c.json(findObject(item, copyObject(item, actor, c.req.param('objectId') ?? '', b)))
+})
+
+/** An object deleted, with what it holds. */
+items.delete('/items/:id/scene/objects/:objectId', (c) => {
+  const { item } = sceneItem(c, 'edit')
+  return c.json({ deleted: deleteObjects(item, [c.req.param('objectId') ?? '']) })
+})
+
+/** A 3D model file (GLB, or a glTF with everything inside it) stored in the space, for a model object. */
+items.post('/items/:id/scene/models', async (c) => {
+  const { item } = sceneItem(c, 'edit')
+  const file = (await c.req.formData()).get('file')
+  if (!(file instanceof File)) throw new HTTPException(400, { message: 'Send the model as form field "file".' })
+  return c.json(storeModel(item.space_id, file.name, Buffer.from(await file.arrayBuffer())))
 })
 
 /** A poll with its votes counted, and what this person picked. */

@@ -54,7 +54,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   }
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search" description="Find a space or anything in one: a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, database, product catalog, Kanban board, poll, calendar, page, code or PDF">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search" description="Find a space or anything in one: a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, database, product catalog, Kanban board, poll, calendar, media, 3D scene, page, code or PDF">
       <Command filter={matchWords}>
         <CommandInput placeholder="Search spaces and items…" />
         <CommandList className="max-h-[min(60vh,420px)]">

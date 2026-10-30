@@ -16,6 +16,7 @@ import { publicDashboard, publicDashboardData } from '../dashboards/dashboard.ts
 import { type Board, publicBoard } from '../kanbans/kanban.ts'
 import { z } from 'zod'
 import { storedFile, uploadPath } from '../assets/images.ts'
+import { fileResponse } from '../assets/serve.ts'
 import { requireActor } from '../auth.ts'
 import { KIND_LABEL, shareCard } from '../brandCard.ts'
 import { brandView, listBrands, spaceBrand } from '../brands.ts'
@@ -140,7 +141,7 @@ function publicData(o: Opened, data: Record<string, unknown>): Record<string, un
     data = { ...rest, options: (options ?? []).map(({ added_by: _a, ...x }) => x) }
   }
   if (o.item.type === 'dashboard') data = publicDashboardData(data)
-  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll'].includes(o.item.type)) return {}
+  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll', 'media'].includes(o.item.type)) return {}
   return JSON.parse(JSON.stringify(data).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`))
 }
 
@@ -296,6 +297,13 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.json(await partJson(o, 'calendar'))
   })
 
+  /** A 3D scene as published: its settings and objects; models and pictures point at this page's copies. */
+  app.get('/scene', async (c) => {
+    const o = await open(c)
+    kind(o, 'scene')
+    return c.json(JSON.parse(JSON.stringify(await partJson(o, 'scene')).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)))
+  })
+
   app.get('/dashboard', async (c) => {
     const o = await open(c)
     kind(o, 'dashboard')
@@ -380,18 +388,19 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     })
   })
 
-  /** A picture the page shows (a comparison's or a map's), and only those. */
+  /** A picture the page shows (a comparison's or a map's), or a scene's model, and only those. */
   app.get('/uploads/:fileId', async (c) => {
     const o = await open(c)
     const id = c.req.param('fileId')
     const file = storedFile(id)
     const { data } = await shown(o)
-    if (!file || file.space_id !== o.item.space_id || !JSON.stringify(data).includes(`/api/uploads/${id}`) || !fs.existsSync(uploadPath(id))) {
+    // A scene's models and pictures are in its objects, published beside its settings.
+    const named = JSON.stringify(data) + (o.item.type === 'scene' ? JSON.stringify(await partJson(o, 'scene')) : '')
+    if (!file || file.space_id !== o.item.space_id || !named.includes(`/api/uploads/${id}`) || !fs.existsSync(uploadPath(id))) {
       throw new HTTPException(404, { message: 'No file.' })
     }
-    return new Response(fs.readFileSync(uploadPath(id)), {
-      headers: { 'content-type': file.mime, 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'x-content-type-options': 'nosniff' },
-    })
+    // In parts when asked (a video seeking), as the app's own uploads are.
+    return fileResponse(c.req.raw, uploadPath(id), { 'content-type': file.mime, 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'x-content-type-options': 'nosniff' })
   })
 
   /** Make a copy: a person with an account copies the published version into one of their spaces. */
