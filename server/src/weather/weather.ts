@@ -90,8 +90,11 @@ export function resolvePlace(input: PlaceInput, id = `wp_${nanoid(8)}`): Weather
   }
 }
 
-export function resolveArea(input: AreaInput): Area | undefined {
-  if (input === 'world') return undefined
+/** The whole world, as the map frames it: every continent but Antarctica, all the way round. */
+export const WORLD: Area = { name: 'The world', bounds: [-180, -58, 180, 78] }
+
+export function resolveArea(input: AreaInput): Area {
+  if (input === 'world') return WORLD
   if (input.bounds) {
     const [w, s, e, n] = input.bounds
     if (input.bounds.length !== 4 || [w, s, e, n].some((v) => typeof v !== 'number' || !Number.isFinite(v)) || s >= n || Math.abs(s) > 90 || Math.abs(n) > 90 || w >= e)
