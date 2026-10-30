@@ -52,8 +52,11 @@ export const MentionList = forwardRef<MentionListHandle, { items: Candidate[]; c
                 <AvatarFallback style={{ background: c.color, color: 'white' }} className="text-[10px] font-medium">{initials(c.label)}</AvatarFallback>
               </Avatar>
             )}
-            <span className="min-w-0 flex-1 truncate font-medium">{c.label}</span>
-            <span className="shrink-0 truncate text-xs text-muted-foreground">{c.detail}</span>
+            {/* Name over detail, so a long detail ("Artifacts agent · works with your access") wraps instead of pushing the name out. */}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{c.label}</span>
+              <span className="line-clamp-2 text-xs text-muted-foreground">{c.detail}</span>
+            </span>
           </button>
         ))}
       </div>
