@@ -142,7 +142,6 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
                 <span className="truncate text-[13px] font-medium">{me.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{me.email}</span>
               </div>
-              <Settings className="size-4 text-muted-foreground" />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
