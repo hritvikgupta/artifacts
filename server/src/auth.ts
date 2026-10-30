@@ -54,6 +54,27 @@ export async function createUser(email: string, name: string, password: string):
   return user
 }
 
+/**
+ * The person a Google account signs in as: the one it signed in as before; else the account with its email (Google
+ * checked the email is theirs), now linked to it; else a new account, with a random password nobody knows.
+ */
+export async function userFromGoogle(google: { sub: string; email: string; name: string }): Promise<User> {
+  const linked = db.prepare('SELECT id, email, name, color FROM users WHERE google_id = ?').get(google.sub) as User | undefined
+  if (linked) return publicUser(linked)
+  const email = google.email.trim().toLowerCase()
+  const same = db.prepare('SELECT id, email, name, color FROM users WHERE email = ?').get(email) as User | undefined
+  if (same) {
+    db.prepare('UPDATE users SET google_id = ? WHERE id = ?').run(google.sub, same.id)
+    return publicUser(same)
+  }
+  const count = (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n
+  const user = { id: `u_${nanoid(12)}`, email, name: google.name.trim().slice(0, 80) || email.split('@')[0], color: COLORS[count % COLORS.length] }
+  db.prepare('INSERT INTO users (id, email, name, password_hash, color, created_at, google_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    user.id, user.email, user.name, await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), user.color, now(), google.sub,
+  )
+  return user
+}
+
 export async function verifyPassword(email: string, password: string): Promise<User | null> {
   const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase()) as
     | (User & { password_hash: string })

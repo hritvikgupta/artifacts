@@ -184,6 +184,12 @@ CREATE TABLE IF NOT EXISTS form_responses (
 );
 `)
 
+// The Google account a person signs in with, once they have (one Google account per person).
+if (!(db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).some((c) => c.name === 'google_id')) {
+  db.exec('ALTER TABLE users ADD COLUMN google_id TEXT')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_id)')
+}
+
 // An agent's kind (claude_code, codex, other), asked when its key is made.
 if (!(db.prepare('PRAGMA table_info(api_keys)').all() as Array<{ name: string }>).some((c) => c.name === 'kind')) {
   db.exec("ALTER TABLE api_keys ADD COLUMN kind TEXT NOT NULL DEFAULT 'other'")

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { FcGoogle } from 'react-icons/fc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,7 +13,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const next = params.get('next') || '/home'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [error, setError] = useState('')
+  // Back from Google with an error, it shows here.
+  const [error, setError] = useState(params.get('error') ?? '')
+  const providers = useQuery({ queryKey: ['auth-providers'], queryFn: () => api.get<{ google: boolean }>('/auth/providers'), staleTime: Infinity })
   const [busy, setBusy] = useState(false)
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -42,6 +45,17 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             {next.startsWith('/s/') ? 'Sign in to open what was shared with you.' : 'Where your agents publish work and your team works on it.'}
           </p>
         </div>
+        {providers.data?.google && (
+          <>
+            {/* A plain link: the server sends the browser on to Google and back. */}
+            <a href={`/api/auth/google?next=${encodeURIComponent(next)}`} className="flex h-9 w-full items-center justify-center gap-2 rounded-md border bg-background text-sm font-medium shadow-xs transition-colors hover:bg-muted">
+              <FcGoogle className="size-4" /> Continue with Google
+            </a>
+            <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" /> or with email <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        )}
         <form onSubmit={submit} className="space-y-4">
           {mode === 'signup' && (
             <div className="space-y-1.5">

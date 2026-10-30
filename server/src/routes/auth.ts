@@ -6,8 +6,9 @@ import { z } from 'zod'
 import { agentIsListening } from '../agents.ts'
 import {
   AGENT_KINDS, createApiKey, createSession, createUser, deleteApiKey, deleteSession, issueWsToken, listApiKeys, requireActor,
-  SESSION_COOKIE, verifyPassword,
+  SESSION_COOKIE, signed, userFromGoogle, verifyPassword,
 } from '../auth.ts'
+import { googleFinish, googleReady, googleStart } from '../google.ts'
 import { body } from './util.ts'
 
 export const auth = new Hono()
@@ -34,6 +35,46 @@ auth.post('/auth/logout', (c) => {
   if (token) deleteSession(token)
   deleteCookie(c, SESSION_COOKIE, { path: '/' })
   return c.json({ ok: true })
+})
+
+/** Which ways to sign in there are besides email and password. */
+auth.get('/auth/providers', (c) => c.json({ google: googleReady() }))
+
+/** Where to go after signing in: a page of this app (never another site), else Home. */
+const nextPage = (next: string | undefined) => (next && /^\/(?![/\\])/.test(next) ? next : '/home')
+const backToLogin = (next: string, error: string) => `/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent(error)}`
+
+/** What the Google callback checks: the state it was sent with, the PKCE verifier and the page to go back to, signed. */
+const GOOGLE_COOKIE = 'folio_google'
+const googleCookieOpts = { httpOnly: true, sameSite: 'Lax' as const, path: '/api/auth/google', maxAge: 600 }
+
+/** Signing in with Google: off to Google to choose an account. */
+auth.get('/auth/google', async (c) => {
+  const next = nextPage(c.req.query('next'))
+  if (!googleReady()) return c.redirect(backToLogin(next, 'Signing in with Google is not set up here.'))
+  const { url, state, verifier } = await googleStart()
+  const value = Buffer.from(JSON.stringify({ state, verifier, next })).toString('base64url')
+  setCookie(c, GOOGLE_COOKIE, `${value}.${signed(value)}`, googleCookieOpts)
+  return c.redirect(url)
+})
+
+/** Back from Google: the account checked, the person signed in (or their account made), and on to where they were going. */
+auth.get('/auth/google/callback', async (c) => {
+  const raw = getCookie(c, GOOGLE_COOKIE) ?? ''
+  deleteCookie(c, GOOGLE_COOKIE, { path: googleCookieOpts.path })
+  const [value, signature] = raw.split('.')
+  const saved = value && signature === signed(value) ? (JSON.parse(Buffer.from(value, 'base64url').toString()) as { state: string; verifier: string; next: string }) : null
+  const next = nextPage(saved?.next)
+  if (c.req.query('error')) return c.redirect(backToLogin(next, c.req.query('error') === 'access_denied' ? 'Signing in with Google was cancelled.' : `Google said: ${c.req.query('error')}`))
+  const code = c.req.query('code')
+  if (!saved || !code || c.req.query('state') !== saved.state) return c.redirect(backToLogin(next, 'That Google sign-in had expired. Try again.'))
+  try {
+    const user = await userFromGoogle(await googleFinish(code, saved.verifier))
+    setCookie(c, SESSION_COOKIE, createSession(user.id), cookieOpts)
+    return c.redirect(next)
+  } catch (err) {
+    return c.redirect(backToLogin(next, `Signing in with Google failed: ${(err as Error).message}`))
+  }
 })
 
 auth.get('/me', (c) => c.json(requireActor(c).user))
