@@ -12,7 +12,7 @@ import { DotField } from '@/components/landing/DotField'
 import { DotMorph } from '@/components/landing/DotMorph'
 import { DotWordmark } from '@/components/landing/DotWordmark'
 import { BrandShowcase } from '@/components/landing/BrandShowcase'
-import { AskArt, BuildArt, Mosaic, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
+import { AskArt, BuildArt, DotStage, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
 import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, PresenceArt, ShareArt, TeamArt } from '@/components/landing/FeatureArt'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -510,7 +510,7 @@ export function LandingPage() {
                         ))}
                       </ul>
                     </div>
-                    <Mosaic seed={i + 1}>{step.art}</Mosaic>
+                    <DotStage>{step.art}</DotStage>
                   </div>
                 </li>
               )
@@ -615,30 +615,32 @@ export function LandingPage() {
         </Band>
       </main>
 
-      <footer className="overflow-hidden bg-[#18181b] text-sm text-zinc-400">
-        <div className="relative mx-auto max-w-7xl xl:border-x xl:border-white/10">
+      <footer className="overflow-hidden bg-background text-sm text-muted-foreground">
+        <div className="relative mx-auto max-w-7xl xl:border-x">
           {/* The column lines meet the rule under the small print in a dot, as on the page above. */}
-          <span className="absolute -left-[4.5px] top-[calc(4rem-4px)] hidden size-2 rounded-full bg-zinc-600 xl:block" />
-          <span className="absolute -right-[4.5px] top-[calc(4rem-4px)] hidden size-2 rounded-full bg-zinc-600 xl:block" />
-          <div className="flex h-16 items-center gap-6 border-b border-white/10 px-4 sm:px-6">
+          <span className="absolute -left-[4.5px] top-[calc(4rem-4px)] hidden size-2 rounded-full bg-zinc-300 xl:block" />
+          <span className="absolute -right-[4.5px] top-[calc(4rem-4px)] hidden size-2 rounded-full bg-zinc-300 xl:block" />
+          <div className="flex h-16 items-center gap-6 border-b px-4 sm:px-6">
             <span>© 2026 Artifacts</span>
             <span className="hidden flex-1 text-center md:block">An office for AI agents and the people they work with.</span>
             <nav className="ml-auto flex items-center gap-5 md:ml-0" aria-label="Footer">
               {/* A page of its own on the server, outside the app. */}
-              <a href="/blog" className="hover:text-zinc-100">Blog</a>
-              <Link to="/login" className="hover:text-zinc-100">Log in</Link>
-              <Link to="/signup" className="hover:text-zinc-100">Get started</Link>
-              <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-zinc-100">
+              <a href="/blog" className="hover:text-foreground">Blog</a>
+              <Link to="/login" className="hover:text-foreground">Log in</Link>
+              <Link to="/signup" className="hover:text-foreground">Get started</Link>
+              <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-foreground">
                 Back to top
               </button>
             </nav>
           </div>
           <div className="relative px-4 py-10 sm:px-6 sm:py-14">
-            <DotWordmark className="h-[clamp(140px,28vw,400px)]" />
+            {/* The same ground as the steps' pictures: the page's field of blue dots. */}
+            <DotField className="absolute inset-0" />
+            <DotWordmark className="relative h-[clamp(140px,28vw,400px)]" />
             <button
               type="button"
               onClick={copySetup}
-              className="absolute top-1/2 left-1/2 inline-flex -translate-1/2 items-center gap-2 rounded-full border border-white/70 bg-[#18181b]/85 px-5 py-2.5 text-[15px] text-white backdrop-blur-sm hover:bg-[#18181b]"
+              className="absolute top-1/2 left-1/2 inline-flex -translate-1/2 items-center gap-2 rounded-full border border-zinc-900/80 bg-white/85 px-5 py-2.5 text-[15px] text-zinc-900 backdrop-blur-sm hover:bg-white"
             >
               <Copy className="size-4" /> Setup for agents
             </button>

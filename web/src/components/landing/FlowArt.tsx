@@ -1,15 +1,16 @@
 /**
  * The landing page's four steps from a prompt to a team: the request typed in Claude Code, the agent
  * building the dashboard in Artifacts, the share dialog, and the comments and chat around it. Each is a
- * picture of the screen it happens on, in the app's words and the demo space's Q4 budget, set on a
- * mosaic of the page's blues. The typing in the first and the replies in the last play once, when they come into view.
+ * picture of the screen it happens on, in the app's words and the demo space's Q4 budget, set on the
+ * page's field of blue dots. The typing in the first and the replies in the last play once, when they come into view.
  */
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { ArrowUp, Bot, ChevronDown, Copy, LayoutDashboard, Link2, MessageSquare, MessagesSquare, X } from 'lucide-react'
 import { AgentBadge } from '@/components/AgentBadge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
-import { BLUE, BLUE_DEEP, BLUE_SOFT } from './theme'
+import { DotField } from './DotField'
+import { BLUE, BLUE_SOFT } from './theme'
 
 /**
  * Whether a picture has come into view: 'idle' until it is near (so the page's static copy and people
@@ -46,45 +47,17 @@ function useStage<T extends Element>() {
 /** Shows once the picture plays, `at` seconds in (index.css: .landing-reveal). */
 const at = (seconds: number) => ({ '--d': `${seconds}s` }) as CSSProperties
 
-/** A small seeded random, so the mosaic is the same on the server's copy of the page and in the browser. */
-function random(seed: number) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-/** The mosaic's blues, lighter ones more often. */
-const TILES = ['#5b82ea', '#4f78e8', '#4a74e6', BLUE, BLUE, '#3159d4', '#2c51c8', '#2648ba', BLUE_DEEP]
-const CELLS = 20
-
-/** A square of blue blocks, one to three cells wide, with the picture's cards on top. */
-export function Mosaic({ seed, children }: { seed: number; children: ReactNode }) {
-  const next = random(seed * 7919 + 17)
-  const blocks: Array<{ x: number; y: number; w: number; fill: string }> = []
-  for (let y = 0; y < CELLS; y++)
-    for (let x = 0; x < CELLS; ) {
-      const w = Math.min(CELLS - x, 1 + Math.floor(next() * 3))
-      blocks.push({ x, y, w, fill: TILES[Math.floor(next() * TILES.length)] })
-      x += w
-    }
+/** The picture's ground: the page's own field of blue dots (as in the hero), with the picture's cards on top. */
+export function DotStage({ children }: { children: ReactNode }) {
   return (
-    <div className="relative grid min-w-0 grid-cols-1 place-items-center px-4 py-10 sm:px-12 sm:py-14 lg:aspect-square lg:px-[9%] lg:py-10" style={{ background: BLUE }}>
-      <svg viewBox={`0 0 ${CELLS} ${CELLS}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" shapeRendering="crispEdges" aria-hidden>
-        {blocks.map((b) => (
-          <rect key={`${b.x}-${b.y}`} x={b.x} y={b.y} width={b.w} height={1} fill={b.fill} />
-        ))}
-      </svg>
+    <div className="relative grid min-w-0 grid-cols-1 place-items-center bg-white px-4 py-10 sm:px-12 sm:py-14 lg:aspect-square lg:px-[9%] lg:py-10">
+      <DotField className="absolute inset-0" />
       <div className="relative flex w-full max-w-[460px] flex-col gap-2.5">{children}</div>
     </div>
   )
 }
 
-/** A white card on the mosaic. */
+/** A white card on the dots. */
 function Card({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
     <div className={cn('min-w-0 bg-white text-[12.5px] text-zinc-900 shadow-[0_18px_40px_-14px_rgb(10_20_70/0.55)]', className)} style={style}>

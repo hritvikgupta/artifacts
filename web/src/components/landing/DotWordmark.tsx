@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { BLUE } from './theme'
 
-const WORD = 'artifacts'
+const WORD = 'Artifacts'
 
 /**
- * Folio's name in dots for the footer: the word set in Inter at the width of the box, sampled on a
- * grid; dots wholly inside the letters are solid, those on their edges are rings, and the dot of the
- * i is blue. Dots near the pointer turn blue too.
+ * The name in dots for the footer: the word set in Inter at the width of the box, sampled on a grid;
+ * dots wholly inside the letters are solid ink, those on their edges are rings, and the dot of the i is
+ * blue. Dots near the pointer turn blue too. Drawn on the page's white, over its field of blue dots.
  */
 export function DotWordmark({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -69,23 +69,23 @@ export function DotWordmark({ className }: { className?: string }) {
     function draw() {
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx!.clearRect(0, 0, w, h)
-      const solid = { white: new Path2D(), blue: new Path2D() }
-      const ring = { white: new Path2D(), blue: new Path2D() }
+      const solid = { ink: new Path2D(), blue: new Path2D() }
+      const ring = { ink: new Path2D(), blue: new Path2D() }
       for (const d of dots) {
         const near = Math.hypot(d.x - pointer.x, d.y - pointer.y) < 110
-        const tone = d.accent || near ? 'blue' : 'white'
+        const tone = d.accent || near ? 'blue' : 'ink'
         const r = pitch * (d.ring ? 0.3 : 0.36)
         const path = d.ring ? ring[tone] : solid[tone]
         path.moveTo(d.x + r, d.y)
         path.arc(d.x, d.y, r, 0, Math.PI * 2)
       }
-      ctx!.fillStyle = '#fafafa'
-      ctx!.fill(solid.white)
+      ctx!.fillStyle = '#18181b'
+      ctx!.fill(solid.ink)
       ctx!.fillStyle = BLUE
       ctx!.fill(solid.blue)
       ctx!.lineWidth = 1
-      ctx!.strokeStyle = '#d4d4d8'
-      ctx!.stroke(ring.white)
+      ctx!.strokeStyle = '#71717a'
+      ctx!.stroke(ring.ink)
       ctx!.strokeStyle = BLUE
       ctx!.stroke(ring.blue)
     }
