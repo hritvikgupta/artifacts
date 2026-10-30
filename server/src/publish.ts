@@ -17,10 +17,11 @@ import { readFiles } from './code/files.ts'
 import { composedPage as composedCode } from './code/page.ts'
 import type { Files } from './code/versions.ts'
 import { resolveDashboard } from './dashboards/dashboard.ts'
-import { restoreSnapshot, type Snapshot, snapshot } from './databases/database.ts'
+import { restoreSnapshot, type Snapshot, snapshot, tablesOf } from './databases/database.ts'
 import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
 import { type FormData, formData, surveyJson } from './forms/form.ts'
+import { type KanbanSource, kanbanData, resolveKanban } from './kanbans/kanban.ts'
 import { createCodeItem, createDocItem, createPageItem, createPdfItem, createSheetFromFile, createSlidesItem, filePath } from './items.ts'
 import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
@@ -66,6 +67,9 @@ export async function contentHash(item: Item): Promise<string> {
       break
     case 'dashboard':
       h.update(JSON.stringify(resolveDashboard(item)))
+      break
+    case 'kanban':
+      h.update(JSON.stringify(resolveKanban(item)))
       break
     case 'database':
       h.update(JSON.stringify(snapshot(item).tables))
@@ -165,6 +169,19 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
     }
     case 'database.database':
       return json(snapshot(item))
+    case 'kanban.kanban':
+      return json(resolveKanban(item))
+    case 'kanban.data-sources': {
+      // The tables and sheets its cards come from, as they are, so a copy brings its cards.
+      const out: DataSources = { sheets: {}, databases: {} }
+      for (const s of kanbanData(item).sources) {
+        const src = getItem('database' in s ? s.database : s.sheet)
+        if (!src || src.space_id !== item.space_id) continue
+        if (src.type === 'database' && !out.databases[src.id]) out.databases[src.id] = { title: src.title, snapshot: snapshot(src) }
+        if (src.type === 'sheet' && !out.sheets[src.id]) out.sheets[src.id] = { title: src.title, book: sheets.snapshot(src.id).book }
+      }
+      return json(out)
+    }
     case 'form.form':
       return json({ survey: surveyJson(item, formContent(item)), data: formContent(item) })
     case 'design.design':
@@ -177,6 +194,9 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
   }
   throw new Error(`No part ${name} for a ${item.type}.`)
 }
+
+/** A Kanban board's tables and sheets, published with it for Make a copy. */
+type DataSources = { sheets: Record<string, { title: string; book: string }>; databases: Record<string, { title: string; snapshot: Snapshot }> }
 
 /** Every part a public page and Make a copy need, for this kind. */
 function partNames(item: Item): string[] {
@@ -193,6 +213,7 @@ function partNames(item: Item): string[] {
     timeline: [],
     catalog: [],
     database: ['database'],
+    kanban: ['kanban', 'data-sources'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
     page: ['code', 'page'],
@@ -232,17 +253,17 @@ export type PublishState = { published: boolean; slug: string | null; published_
 /**
  * Where and how the item is published, and whether it changed since. An item not edited since it
  * was published has not changed; one edited is compared by its content's fingerprint (an edit that
- * was undone is no change). A dashboard is always compared: its numbers come from its sheets.
+ * was undone is no change). A dashboard or a Kanban board is always compared: what it shows comes from its sheets and tables.
  */
 export async function publishState(item: Item): Promise<PublishState> {
   const r = row(item.id)
   if (!r) return { published: false, slug: null, published_at: null, download: false, copy: false, changed: false }
   const published = !!r.published_at
   let changed = false
-  if (published && (item.type === 'dashboard' || item.updated_at > (r.publish_seen_at ?? 0))) {
+  if (published && (item.type === 'dashboard' || item.type === 'kanban' || item.updated_at > (r.publish_seen_at ?? 0))) {
     changed = (await contentHash(item)) !== r.publish_hash
     // The same content after an edit: remember this edit time, so the next look is quick.
-    if (!changed && item.type !== 'dashboard') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
+    if (!changed && item.type !== 'dashboard' && item.type !== 'kanban') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
   }
   return { published, slug: r.publish_slug, published_at: r.published_at, download: !!r.publish_download, copy: !!r.publish_copy, changed }
 }
@@ -385,6 +406,34 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'timeline':
     case 'catalog':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
+    case 'kanban': {
+      // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.
+      const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }
+      const made = new Map<string, string>()
+      const sources: KanbanSource[] = []
+      for (const s of kanbanData({ ...item, data: meta.data }).sources) {
+        if ('database' in s) {
+          const got = parts.databases[s.database]
+          if (!got) continue
+          if (!made.has(s.database)) {
+            const copy = createItem(spaceId, 'database', got.title, actor)
+            restoreSnapshot(copy, data(got.snapshot))
+            made.set(s.database, copy.id)
+          }
+          // A copied table has a new id and the same name and fields.
+          const name = got.snapshot.tables.find((t) => t.id === s.table)?.name
+          const table = tablesOf(made.get(s.database)!).find((t) => t.name === name)
+          if (table) sources.push({ ...s, database: made.get(s.database)!, table: table.id })
+        } else {
+          const got = parts.sheets[s.sheet]
+          if (!got) continue
+          if (!made.has(s.sheet)) made.set(s.sheet, createSheetFromFile(spaceId, actor, got.title, Buffer.from(got.book, 'base64'), 'book.json').id)
+          sources.push({ ...s, sheet: made.get(s.sheet)! })
+        }
+      }
+      const d = kanbanData({ ...item, data: meta.data })
+      return createItem(spaceId, 'kanban', title, actor, { ...(d.description ? { description: d.description } : {}), sources, columns: d.columns })
+    }
     case 'database': {
       const copy = createItem(spaceId, 'database', title, actor)
       restoreSnapshot(copy, data(publishedJson<Snapshot>(item.id, 'database')!))

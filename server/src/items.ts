@@ -19,6 +19,7 @@ import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
 import { addEntries, checkTimeline, spans } from './timelines/timeline.ts'
 import { cleanPlaces } from './maps/maps.ts'
 import { addProducts } from './products/products.ts'
+import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
 import { createItem, deleteItem, getItem, type Item } from './spaces.ts'
@@ -143,6 +144,16 @@ export function createDatabaseItem(spaceId: string, actor: Actor, title: string,
 export function createProductsItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; products?: Array<Record<string, unknown>> } = {}) {
   const { products } = addProducts({ products: [] }, input.products ?? [])
   return createItem(spaceId, 'catalog', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), products })
+}
+
+/**
+ * A Kanban board: cards from the database tables and spreadsheets given (`sources`), in columns by each
+ * one's group field; with none yet, a board to connect.
+ */
+export function createKanbanItem(spaceId: string, actor: Actor, title: string, input: { description?: string; sources?: SourceInput[]; columns?: string[] } = {}) {
+  const sources = cleanSources(input.sources ?? [], spaceId)
+  const columns = [...new Set((input.columns ?? []).map((c) => c.trim().slice(0, 200)).filter(Boolean))]
+  return createItem(spaceId, 'kanban', title, actor, { ...(input.description?.trim() ? { description: input.description.trim().slice(0, 2000) } : {}), sources, columns })
 }
 
 /** A form or survey; with no questions yet, an empty one an agent fills. */

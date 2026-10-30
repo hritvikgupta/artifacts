@@ -108,7 +108,7 @@ type Ctx = {
   grew: Set<Field>
 }
 
-function context(item: Item): Ctx {
+export function context(item: Item): Ctx {
   let people: Array<{ id: string; name: string; email: string }> | null = null
   const labels = new Map<string, Map<string, string>>()
   return {
@@ -296,6 +296,8 @@ export type Op =
   | { op: 'change_field'; table: string; field: string; changes: FieldInput }
   | { op: 'remove_field'; table: string; field: string }
   | { op: 'move_field'; table: string; field: string; to: number }
+  /** A select's (or multi-select's) choice renamed, on the field and on every record that has it. */
+  | { op: 'rename_choice'; table: string; field: string; from: string; to: string }
   | { op: 'add_records'; table: string; records: Array<{ id?: string; values: Record<string, unknown>; page?: string | null }>; after?: string | null }
   | { op: 'update_records'; table: string; records: Array<{ id: string; values?: Record<string, unknown>; page?: string | null }> }
   | { op: 'delete_records'; table: string; ids: string[] }
@@ -412,6 +414,21 @@ export function applyOps(item: Item, ops: Op[], actor: Actor | null): OpsResult 
         rest.splice(Math.max(0, Math.min(rest.length, o.to)), 0, field)
         table.fields = rest
         saveFields(table)
+      } else if (o.op === 'rename_choice') {
+        const field = findField(table, o.field)
+        if (field.type !== 'select' && field.type !== 'multi_select') throw bad(`${field.name} has no choices to rename.`)
+        const to = str(o.to, 200)
+        if (!to) throw bad('A choice needs a name.')
+        const at = field.choices?.indexOf(o.from) ?? -1
+        if (at < 0) throw bad(`${field.name} has no choice "${o.from}".`)
+        if (field.choices!.some((c, i) => i !== at && c.toLowerCase() === to.toLowerCase())) throw bad(`${field.name} already has a choice "${to}".`)
+        field.choices![at] = to
+        saveFields(table)
+        for (const r of recordsOf(table.id)) {
+          const v = r.values[field.id]
+          const next = Array.isArray(v) ? (v as string[]).map((c) => (c === o.from ? to : c)) : v === o.from ? to : v
+          if (JSON.stringify(next) !== JSON.stringify(v)) saveRecord(r.id, { ...r.values, [field.id]: next as Value })
+        }
       } else if (o.op === 'add_records') {
         result.records.push(...addRecords(table, o.records, o.after, ctx, actor))
       } else if (o.op === 'update_records') {

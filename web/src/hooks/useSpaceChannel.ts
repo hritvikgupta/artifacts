@@ -28,13 +28,20 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
   if (event.type === 'inbox') return void queryClient.invalidateQueries({ queryKey: ['chat', spaceId] })
   if (event.type === 'agents') return void queryClient.invalidateQueries({ queryKey: ['space', spaceId] })
   // A sheet's changes were saved: dashboards read their numbers again (they may read that sheet).
-  if (event.type === 'sheet') return void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  if (event.type === 'sheet') {
+    // Kanban boards read their cards from sheets and databases too.
+    queryClient.invalidateQueries({ queryKey: ['kanban'] })
+    return void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  }
   // Someone sent or changed a response: the form's counts and its responses.
   if (event.type === 'form' && event.itemId) {
     queryClient.invalidateQueries({ queryKey: ['form', event.itemId] })
     return void queryClient.invalidateQueries({ queryKey: ['responses', event.itemId] })
   }
-  if (event.type === 'database' && event.itemId) queryClient.invalidateQueries({ queryKey: ['database', event.itemId] })
+  if (event.type === 'database' && event.itemId) {
+    queryClient.invalidateQueries({ queryKey: ['database', event.itemId] })
+    queryClient.invalidateQueries({ queryKey: ['kanban'] })
+  }
   if (event.type === 'design' && event.itemId) queryClient.invalidateQueries({ queryKey: ['design', event.itemId] })
   else if (event.type === 'comments') queryClient.invalidateQueries({ queryKey: ['threads', spaceId] })
   else queryClient.invalidateQueries({ queryKey: ['space', spaceId] })

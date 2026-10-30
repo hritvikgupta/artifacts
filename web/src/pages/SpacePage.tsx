@@ -17,6 +17,7 @@ import { type CompareSelection, CompareView } from '@/components/space/CompareVi
 import { type DashboardSelection, DashboardView } from '@/components/space/DashboardView'
 import { type DatabaseSelection, DatabaseView } from '@/components/space/DatabaseView'
 import { type ProductSelection, ProductsView } from '@/components/space/ProductsView'
+import { type KanbanSelection, KanbanView } from '@/components/space/KanbanView'
 import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
 import { type TimelineSelection, TimelineView } from '@/components/space/TimelineView'
@@ -94,6 +95,7 @@ export function SpacePage() {
   const [timelineEntry, setTimelineEntry] = useState<TimelineSelection | null>(null)
   const [databaseRecord, setDatabaseRecord] = useState<DatabaseSelection | null>(null)
   const [product, setProduct] = useState<ProductSelection | null>(null)
+  const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
   const [codeSelection, setCodeSelection] = useState<CodeSelection | null>(null)
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null)
 
@@ -385,6 +387,9 @@ export function SpacePage() {
               {item.type === 'catalog' && (
                 <ProductsView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setProduct} />
               )}
+              {item.type === 'kanban' && (
+                <KanbanView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setKanbanCard} />
+              )}
               {item.type === 'code' && (
                 <CodeView
                   key={item.id}
@@ -506,6 +511,8 @@ export function SpacePage() {
                                       ? { label: `Comment on ${databaseRecord.title}`, start: () => startComment({ anchor: { kind: 'record', id: databaseRecord.id, label: databaseRecord.title } }) }
                                     : item.type === 'catalog' && product
                                       ? { label: `Comment on ${product.title}`, start: () => startComment({ anchor: { kind: 'product', id: product.id, label: product.title } }) }
+                                    : item.type === 'kanban' && kanbanCard
+                                      ? { label: `Comment on ${kanbanCard.title}`, start: () => startComment({ anchor: { kind: 'card', id: kanbanCard.id, label: kanbanCard.title } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection
                                       ? {
                                           label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,

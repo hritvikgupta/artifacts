@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createKanbanItem, createTimelineItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
@@ -13,6 +13,7 @@ import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
 import { applyOps as timelineOps, saveTimeline, timelineData } from '../timelines/timeline.ts'
 import { cleanLook, formData, isAsked, lookOf, myResponse, responseCount, responses, saveForm, storeMedia, submitResponse, summarize, surveyJson } from '../forms/form.ts'
 import { emitSpace } from '../events.ts'
+import { addCard, cardDetails, cleanSources, connectable, deleteCards, editCard, kanbanData, moveCard, renameColumn, resolveKanban, saveKanban, setColumns } from '../kanbans/kanban.ts'
 import { linkSheet } from '../forms/sheet.ts'
 import { atLeast, requireItem, requireSpace, updateItem } from '../spaces.ts'
 import { body } from './util.ts'
@@ -21,7 +22,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog']), title: z.string().max(200) }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban']), title: z.string().max(200) }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -51,6 +52,8 @@ items.post('/spaces/:id/items', async (c) => {
                             ? createDatabaseItem(spaceId, actor, b.title)
                             : b.type === 'catalog'
                               ? createProductsItem(spaceId, actor, b.title)
+                              : b.type === 'kanban'
+                                ? createKanbanItem(spaceId, actor, b.title)
                               : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
@@ -354,4 +357,93 @@ items.post('/items/:id/timeline/ops', async (c) => {
   if (item.type !== 'timeline') throw new HTTPException(400, { message: 'Not a timeline.' })
   saveTimeline(item, timelineOps(timelineData(item), b.ops))
   return c.json({ ok: true })
+})
+
+/** A Kanban board's cards in their columns, read from its tables and sheets as they are now. */
+const kanbanItem = (c: Parameters<typeof requireActor>[0], role?: 'edit') => {
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id') ?? '', actor, role)
+  if (item.type !== 'kanban') throw new HTTPException(400, { message: 'Not a Kanban board.' })
+  return { item, actor }
+}
+items.get('/items/:id/kanban', (c) => c.json(resolveKanban(kanbanItem(c).item)))
+
+/** Every field of one card's record or row. */
+items.get('/items/:id/kanban/card', (c) => c.json(cardDetails(kanbanItem(c).item, c.req.query('key') ?? '')))
+
+/** The databases and spreadsheets in the space a board can read. */
+items.get('/items/:id/kanban/connectable', (c) => {
+  const { item, actor } = kanbanItem(c, 'edit')
+  return c.json(connectable(item, actor))
+})
+
+const source = z.object({
+  id: z.string().max(40).optional(),
+  database: z.string().max(40).optional(),
+  table: z.string().max(100).optional(),
+  sheet: z.string().max(40).optional(),
+  tab: z.string().max(100).optional(),
+  range: z.string().max(140).optional(),
+  group: z.string().max(200),
+  title: z.string().max(200).optional(),
+  fields: z.array(z.string().max(200)).max(8).optional(),
+  key: z.string().max(200).optional(),
+})
+
+/** What the board reads: its connections, replaced whole. */
+items.put('/items/:id/kanban/sources', async (c) => {
+  const b = await body(c, z.object({ sources: z.array(source).max(10) }))
+  const { item } = kanbanItem(c, 'edit')
+  saveKanban(item, { ...kanbanData(item), sources: cleanSources(b.sources, item.space_id) })
+  return c.json({ ok: true })
+})
+
+items.patch('/items/:id/kanban', async (c) => {
+  const b = await body(c, z.object({ description: z.string().max(2000) }))
+  const { item } = kanbanItem(c, 'edit')
+  saveKanban(item, { ...kanbanData(item), description: b.description })
+  return c.json({ ok: true })
+})
+
+/** A card dragged: to a column (its record's or row's group value is written) and a place in it. */
+items.post('/items/:id/kanban/move', async (c) => {
+  const b = await body(c, z.object({ card: z.string().max(300), column: z.string().max(200), before: z.string().max(300).nullable().optional() }))
+  const { item, actor } = kanbanItem(c, 'edit')
+  return c.json(moveCard(item, actor, b.card, b.column, b.before))
+})
+
+/** A new card: a record in the table, or a row under the sheet's last. */
+items.post('/items/:id/kanban/cards', async (c) => {
+  const b = await body(c, z.object({ source: z.string().max(40).optional(), column: z.string().max(200), title: z.string().max(500), values: z.record(z.string(), z.unknown()).optional() }))
+  const { item, actor } = kanbanItem(c, 'edit')
+  return c.json(addCard(item, actor, b))
+})
+
+/** A card's fields changed in its panel. */
+items.patch('/items/:id/kanban/card', async (c) => {
+  const b = await body(c, z.object({ card: z.string().max(300), values: z.record(z.string(), z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()])) }))
+  const { item, actor } = kanbanItem(c, 'edit')
+  return c.json(editCard(item, actor, b.card, b.values))
+})
+
+/** The columns in a new order, added or removed (only empty ones). */
+items.put('/items/:id/kanban/columns', async (c) => {
+  const b = await body(c, z.object({ columns: z.array(z.string().max(200)).max(60) }))
+  const { item } = kanbanItem(c, 'edit')
+  setColumns(item, b.columns)
+  return c.json({ ok: true })
+})
+
+/** A card deleted: its record from the database, or its row from the sheet. */
+items.post('/items/:id/kanban/delete', async (c) => {
+  const b = await body(c, z.object({ card: z.string().max(300) }))
+  const { item, actor } = kanbanItem(c, 'edit')
+  return c.json(deleteCards(item, actor, [b.card]))
+})
+
+/** A column renamed, on the board and in its tables and sheets. */
+items.post('/items/:id/kanban/columns/rename', async (c) => {
+  const b = await body(c, z.object({ from: z.string().max(200), to: z.string().max(200) }))
+  const { item, actor } = kanbanItem(c, 'edit')
+  return c.json(renameColumn(item, actor, b.from, b.to))
 })

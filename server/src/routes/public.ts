@@ -266,6 +266,13 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.json(JSON.parse(JSON.stringify(await partJson(o, 'database')).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)))
   })
 
+  /** A Kanban board as published: its columns and cards. */
+  app.get('/kanban', async (c) => {
+    const o = await open(c)
+    kind(o, 'kanban')
+    return c.json(await partJson(o, 'kanban'))
+  })
+
   app.get('/dashboard', async (c) => {
     const o = await open(c)
     kind(o, 'dashboard')

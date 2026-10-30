@@ -5,6 +5,7 @@ import { CompareView } from '@/components/space/CompareView'
 import { DashboardView } from '@/components/space/DashboardView'
 import { DatabaseView } from '@/components/space/DatabaseView'
 import { ProductsView } from '@/components/space/ProductsView'
+import { KanbanView } from '@/components/space/KanbanView'
 import { FormView } from '@/components/space/FormView'
 import { DiagramView } from '@/components/space/DiagramView'
 import { TimelineView } from '@/components/space/TimelineView'
@@ -26,7 +27,7 @@ export function RenderPage() {
   const [ready, setReady] = useState(false)
   // Views that load their own data (a dashboard's numbers) say when they have it.
   const [viewReady, setViewReady] = useState(false)
-  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database'
+  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban'
   const onReady = useCallback(() => setViewReady(true), [])
 
   useEffect(() => {
@@ -52,6 +53,8 @@ export function RenderPage() {
         <TimelineView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'list' ? 'list' : 'chart'} onReady={onReady} />
       ) : item.type === 'database' ? (
         <DatabaseView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialTable={params.get('table') ?? undefined} initialRecord={params.get('record') ?? undefined} />
+      ) : item.type === 'kanban' ? (
+        <KanbanView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
       ) : item.type === 'catalog' ? (
         <ProductsView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialProduct={params.get('product') ?? undefined} />
       ) : (

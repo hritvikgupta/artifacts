@@ -543,7 +543,7 @@ function OpenOnFocus({ rowId, onOpen }: { rowId: string | null; onOpen: (id: str
  * The open record, as a Notion page: its name as the title (when the first field is text), its fields as
  * rows of name and value, and under them its page of notes. Every change is saved as it is made.
  */
-function RecordPanel({ itemId, spaceId, table, record, published, lookups, canEdit, send, threads, onFocusThread, onPrev, onNext, onClose, onCommit }: {
+export function RecordPanel({ itemId, spaceId, table, record, published, lookups, canEdit, send, threads, onFocusThread, onPrev, onNext, onClose, onCommit, onDelete }: {
   itemId: string
   spaceId: string
   table: DbTable
@@ -558,6 +558,8 @@ function RecordPanel({ itemId, spaceId, table, record, published, lookups, canEd
   onNext?: () => void
   onClose: () => void
   onCommit: (field: DbField, value: DbValue) => void
+  /** Where the panel offers to delete the record (a Kanban card). */
+  onDelete?: () => void
 }) {
   const first = table.fields[0]
   const titled = !!first && ['text', 'email', 'url', 'phone'].includes(first.type)
@@ -583,6 +585,11 @@ function RecordPanel({ itemId, spaceId, table, record, published, lookups, canEd
           <Button variant="ghost" size="icon-xs" aria-label="Next record" disabled={!onNext} onClick={onNext}>
             <ChevronDown />
           </Button>
+          {onDelete && canEdit && (
+            <Button variant="ghost" size="icon-xs" aria-label="Delete" title="Delete" onClick={onDelete}>
+              <Trash2 />
+            </Button>
+          )}
           <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={onClose}>
             <X />
           </Button>
