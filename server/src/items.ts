@@ -22,6 +22,7 @@ import { addProducts } from './products/products.ts'
 import { addEvents, type CalendarView, type EventInput } from './calendars/calendar.ts'
 import { addObjects, cleanSettings, type ObjectInput, type SettingsInput } from './scenes/scene.ts'
 import { cleanChapters, cleanTranscript, type MediaData } from './media/media.ts'
+import { newWeatherData } from './weather/weather.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
@@ -192,6 +193,11 @@ export function createMediaItem(spaceId: string, actor: Actor, title: string, in
     ...(input.transcript?.length && input.kind !== 'image' ? { transcript: cleanTranscript(input.transcript) } : {}),
   }
   return createItem(spaceId, 'media', title, actor, data as Record<string, unknown>)
+}
+
+/** A weather map: its places (found by name, by id or by coordinates), the area it frames and the heat map it opens on; with none, the world, for people to add places to. */
+export function createWeatherItem(spaceId: string, actor: Actor, title: string, input: Parameters<typeof newWeatherData>[0] = {}) {
+  return createItem(spaceId, 'weather', title, actor, newWeatherData(input) as unknown as Record<string, unknown>)
 }
 
 /** A poll: its question (the title), options and settings, checked, and where its votes go (polls/target.ts). */

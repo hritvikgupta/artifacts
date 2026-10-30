@@ -1,18 +1,41 @@
-import { type ReactElement, useRef } from 'react'
+import { type ReactElement, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { AppWindow, Box, CalendarDays, Clapperboard, ClipboardList, Code2, Columns3, FileText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
 import { toast } from 'sonner'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, type Item } from '@/lib/api'
+import { ItemIcon, TYPE_LABEL } from './ItemIcon'
 
-const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene' } as const
+const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene', weather: 'Untitled weather map' } as const
+type Kind = keyof typeof TITLES | 'pdf'
 
-/** The menu that adds a spreadsheet, document, deck, design, map, comparison, dashboard, form, diagram, timeline, database, product catalog, Kanban board, poll, calendar, media, 3D scene or PDF to a space, then opens it. */
+/** The kinds, a tab each group, so the menu fits on a screen. */
+const GROUPS: Array<{ id: string; label: string; kinds: Kind[] }> = [
+  { id: 'office', label: 'Office', kinds: ['sheet', 'doc', 'slides', 'form', 'poll', 'pdf'] },
+  { id: 'daily', label: 'Daily use', kinds: ['calendar', 'kanban', 'database', 'timeline', 'compare', 'catalog'] },
+  { id: 'visual', label: 'Visual', kinds: ['design', 'diagram', 'dashboard', 'media', 'scene'] },
+  { id: 'maps', label: 'Maps', kinds: ['map', 'weather'] },
+  { id: 'build', label: 'Build', kinds: ['page', 'code'] },
+]
+const LABEL: Partial<Record<Kind, string>> = { media: 'Video, audio or picture', pdf: 'Upload PDF…' }
+
+const TAB_KEY = 'artifacts:new-item-tab'
+const lastTab = () => {
+  try {
+    const id = localStorage.getItem(TAB_KEY)
+    return GROUPS.some((g) => g.id === id) ? id! : GROUPS[0].id
+  } catch {
+    return GROUPS[0].id
+  }
+}
+
+/** The menu that adds an item of any kind to a space (its kinds in tabs), or uploads a PDF, then opens it. */
 export function NewItemMenu({ spaceId, trigger, align = 'start' }: { spaceId: string; trigger: ReactElement; align?: 'start' | 'end' }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const [tab, setTab] = useState(lastTab)
 
   const opened = async (item: Item) => {
     await Promise.all([
@@ -43,75 +66,37 @@ export function NewItemMenu({ spaceId, trigger, align = 'start' }: { spaceId: st
     }
   }
 
+  const chooseTab = (id: string) => {
+    setTab(id)
+    try {
+      localStorage.setItem(TAB_KEY, id)
+    } catch {
+      // Not kept: the menu opens on Office next time.
+    }
+  }
+
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={trigger} />
-        <DropdownMenuContent align={align} className="w-52">
+        <DropdownMenuContent align={align} className="w-80">
           <DropdownMenuGroup>
             <DropdownMenuLabel className="text-xs text-muted-foreground">Add to this space</DropdownMenuLabel>
           </DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => create('sheet')}>
-            <Sheet className="text-emerald-600" /> Spreadsheet
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('doc')}>
-            <FileText className="text-blue-600" /> Document
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('slides')}>
-            <Presentation className="text-orange-600" /> Slides
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('design')}>
-            <Palette className="text-fuchsia-600" /> Design
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('map')}>
-            <MapPinned className="text-sky-600" /> Map
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('compare')}>
-            <Columns3 className="text-indigo-600" /> Comparison
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('dashboard')}>
-            <LayoutDashboard className="text-teal-600" /> Dashboard
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('form')}>
-            <ClipboardList className="text-violet-600" /> Form
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('diagram')}>
-            <Workflow className="text-cyan-600" /> Diagram
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('timeline')}>
-            <GanttChart className="text-pink-600" /> Timeline
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('database')}>
-            <Table2 className="text-lime-600" /> Database
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('catalog')}>
-            <ShoppingBag className="text-orange-500" /> Product catalog
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('kanban')}>
-            <SquareKanban className="text-purple-600" /> Kanban
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('poll')}>
-            <Vote className="text-violet-500" /> Poll
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('calendar')}>
-            <CalendarDays className="text-red-500" /> Calendar
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('media')}>
-            <Clapperboard className="text-red-500" /> Video, audio or picture
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('scene')}>
-            <Box className="text-sky-500" /> 3D scene
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('page')}>
-            <AppWindow className="text-amber-600" /> Page
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => create('code')}>
-            <Code2 className="text-slate-600" /> Code
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => fileInput.current?.click()}>
-            <FileType2 className="text-rose-600" /> Upload PDF…
-          </DropdownMenuItem>
+          <Tabs value={tab} onValueChange={(v) => chooseTab(String(v))} className="px-1 pb-1">
+            <TabsList className="w-full">
+              {GROUPS.map((g) => (
+                <TabsTrigger key={g.id} value={g.id} className="text-xs">
+                  {g.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          {GROUPS.find((g) => g.id === tab)!.kinds.map((kind) => (
+            <DropdownMenuItem key={kind} onClick={() => (kind === 'pdf' ? fileInput.current?.click() : create(kind))}>
+              <ItemIcon type={kind} /> {LABEL[kind] ?? TYPE_LABEL[kind]}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
       <input

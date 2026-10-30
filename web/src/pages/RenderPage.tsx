@@ -7,6 +7,7 @@ import { DatabaseView } from '@/components/space/DatabaseView'
 import { ProductsView } from '@/components/space/ProductsView'
 import { CalendarView } from '@/components/space/CalendarView'
 import { SceneView } from '@/components/space/SceneView'
+import { WeatherView } from '@/components/space/WeatherView'
 import { MediaView } from '@/components/space/MediaView'
 import { KanbanView } from '@/components/space/KanbanView'
 import { PollView } from '@/components/space/PollView'
@@ -33,7 +34,7 @@ export function RenderPage() {
   const [ready, setReady] = useState(false)
   // Views that load their own data (a dashboard's numbers) say when they have it.
   const [viewReady, setViewReady] = useState(false)
-  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene'
+  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather'
   const onReady = useCallback(() => setViewReady(true), [])
 
   useEffect(() => {
@@ -67,6 +68,10 @@ export function RenderPage() {
         <MediaView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialAt={params.get('at') ? parseAt(params.get('at')!) : undefined} />
       ) : item.type === 'scene' ? (
         <SceneView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialView={params.get('view') ?? undefined} />
+      ) : item.type === 'weather' ? (
+        <div className="h-svh">
+          <WeatherView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initial={{ layer: params.get('layer') ?? undefined, hours: params.get('hours') ? Number(params.get('hours')) : undefined, place: params.get('place') ?? undefined }} />
+        </div>
       ) : item.type === 'calendar' ? (
         <CalendarView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialDate={params.get('date') ?? undefined} />
       ) : item.type === 'catalog' ? (

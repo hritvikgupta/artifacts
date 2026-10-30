@@ -1,4 +1,4 @@
-import { AppWindow, Box, CalendarDays, Clapperboard, ClipboardList, Code2, Columns3, FileText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
+import { AppWindow, Box, CalendarDays, CloudSun, Clapperboard, ClipboardList, Code2, Columns3, FileText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
 import type { ItemType } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -23,9 +23,10 @@ const ICONS = {
   calendar: { Icon: CalendarDays, className: 'text-red-500' },
   media: { Icon: Clapperboard, className: 'text-red-500' },
   scene: { Icon: Box, className: 'text-sky-500' },
+  weather: { Icon: CloudSun, className: 'text-amber-500' },
 } as const
 
-export const TYPE_LABEL: Record<ItemType, string> = { sheet: 'Spreadsheet', doc: 'Document', pdf: 'PDF', slides: 'Slides', design: 'Design', map: 'Map', compare: 'Comparison', dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page', database: 'Database', catalog: 'Product catalog', kanban: 'Kanban', poll: 'Poll', calendar: 'Calendar', media: 'Media', scene: '3D scene' }
+export const TYPE_LABEL: Record<ItemType, string> = { sheet: 'Spreadsheet', doc: 'Document', pdf: 'PDF', slides: 'Slides', design: 'Design', map: 'Map', compare: 'Comparison', dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page', database: 'Database', catalog: 'Product catalog', kanban: 'Kanban', poll: 'Poll', calendar: 'Calendar', media: 'Media', scene: '3D scene', weather: 'Weather map' }
 
 export function ItemIcon({ type, className }: { type: ItemType; className?: string }) {
   const { Icon, className: color } = ICONS[type]

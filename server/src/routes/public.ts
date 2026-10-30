@@ -141,7 +141,7 @@ function publicData(o: Opened, data: Record<string, unknown>): Record<string, un
     data = { ...rest, options: (options ?? []).map(({ added_by: _a, ...x }) => x) }
   }
   if (o.item.type === 'dashboard') data = publicDashboardData(data)
-  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll', 'media'].includes(o.item.type)) return {}
+  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll', 'media', 'weather'].includes(o.item.type)) return {}
   return JSON.parse(JSON.stringify(data).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`))
 }
 

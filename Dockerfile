@@ -4,10 +4,12 @@
 # The document, deck and sheet engines are WebAssembly built already (server/vendor and
 # web/src/vendor), so their Rust sources (word/, deck/, grid/) are not needed here. better-sqlite3
 # is native and compiles on install; Chromium draws the pictures agents check their work with.
+# ecCodes (ECMWF's GRIB tools) reads the weather maps' forecast grids, which ECMWF compresses in a
+# way only ecCodes reads.
 
 FROM node:22-slim
 
-RUN apt-get update && apt-get install -y --no-install-recommends python3 build-essential ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends python3 build-essential ca-certificates libeccodes-tools \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

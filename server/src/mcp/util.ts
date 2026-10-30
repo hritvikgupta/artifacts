@@ -54,6 +54,7 @@ const KINDS: Record<string, { name: string; tools: string }> = {
   poll: { name: 'a poll', tools: 'read_poll and update_poll' },
   calendar: { name: 'a calendar', tools: 'read_calendar and update_calendar' },
   scene: { name: 'a 3D scene', tools: 'read_scene and update_scene' },
+  weather: { name: 'a weather map', tools: 'read_weather_map and update_weather_map' },
   media: { name: 'media (a video, a sound or a picture)', tools: 'read_media and update_media' },
   pdf: { name: 'a PDF', tools: 'read_pdf' },
   code: { name: 'a code item', tools: 'read_code, edit_code, code_history and code_diff' },

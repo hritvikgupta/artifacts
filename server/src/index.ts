@@ -15,6 +15,7 @@ import { startArtifact } from './artifact/agent.ts'
 import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
+import { startGrids } from './weather/grids.ts'
 import { type PublicHead, publicSlug, withPublicHead } from '../../shared/public-head.ts'
 
 // The built-in agent's API keys (OPENROUTER_API_KEY, PARALLEL_API_KEY), kept out of the code and of git.
@@ -65,6 +66,7 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST 
 
 void loadFonts()
 startArtifact()
+startGrids()
 
 const wsUpgrade = createWsUpgrade()
 server.on('upgrade', (req, socket, head) => {

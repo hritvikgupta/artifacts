@@ -17,6 +17,7 @@ import { findQuestion, formData } from './forms/form.ts'
 import { findEntry, timelineData } from './timelines/timeline.ts'
 import { findRecord } from './databases/database.ts'
 import { findPlace, mapData } from './maps/maps.ts'
+import { findWeatherPlace, weatherData } from './weather/weather.ts'
 import { findProduct, productsData } from './products/products.ts'
 import { findEvent } from './calendars/calendar.ts'
 import { findObject } from './scenes/scene.ts'
@@ -142,6 +143,11 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     if (anchor.kind !== 'place') throw new HTTPException(400, { message: 'A comment on a map is on one of its places.' })
     const place = findPlace(mapData(item), anchor.id)
     anchor = { kind: 'place', id: place.id, label: place.title }
+  }
+  if (item.type === 'weather') {
+    if (anchor.kind !== 'place') throw new HTTPException(400, { message: 'A comment on a weather map is on one of its places.' })
+    const place = findWeatherPlace(weatherData(item), anchor.id)
+    anchor = { kind: 'place', id: place.id, label: place.name }
   }
   if (item.type === 'compare') {
     if (anchor.kind !== 'option') throw new HTTPException(400, { message: 'A comment on a comparison is on one of its options, or on one value.' })

@@ -375,6 +375,8 @@ export function CommentsPanel(props: Props) {
             ? 'Select an element on the canvas, then comment on it.'
             : item.type === 'map'
               ? 'Select a place on the map or its card, then comment on it.'
+              : item.type === 'weather'
+                ? 'Open a place on the map, then comment on it.'
               : item.type === 'compare'
                 ? 'Select an option, or a value in the table, then comment on it.'
                 : item.type === 'dashboard'

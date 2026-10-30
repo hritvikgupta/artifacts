@@ -8,6 +8,7 @@ import { findQuestion, formData } from '../../forms/form.ts'
 import { findEntry, timelineData } from '../../timelines/timeline.ts'
 import { findRecord } from '../../databases/database.ts'
 import { findPlace, mapData } from '../../maps/maps.ts'
+import { findWeatherPlace, weatherData } from '../../weather/weather.ts'
 import { findProduct, productsData } from '../../products/products.ts'
 import { findEvent } from '../../calendars/calendar.ts'
 import { findObject } from '../../scenes/scene.ts'
@@ -40,7 +41,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
   server.registerTool(
     'list_comments',
     {
-      description: 'Comment threads people left in a space (or one item), newest activity first. Each has an anchor (a sheet cell, range or object such as a chart; quoted text; a figure in a document (picture, chart, diagram, shape) with its index now, null when it is gone; a PDF page; a slide; a design element; a place on a map; an option or one value in a comparison; a tile on a dashboard; a question on a form; a node in a diagram; an entry on a timeline; a record in a database) and the full conversation. Open threads only unless include_resolved.',
+      description: 'Comment threads people left in a space (or one item), newest activity first. Each has an anchor (a sheet cell, range or object such as a chart; quoted text; a figure in a document (picture, chart, diagram, shape) with its index now, null when it is gone; a PDF page; a slide; a design element; a place on a map or a weather map; an option or one value in a comparison; a tile on a dashboard; a question on a form; a node in a diagram; an entry on a timeline; a record in a database) and the full conversation. Open threads only unless include_resolved.',
       inputSchema: { space_id: z.string(), item_id: z.string().optional(), include_resolved: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -65,7 +66,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
   server.registerTool(
     'comment',
     {
-      description: 'Start a comment thread. On a spreadsheet give cell — a cell "B4" or a range "B4:D9" — or object_id (a chart, picture or shape: the id sheet_inspect_workbook lists), and tab (default: the first); on a document give quote — exact text from one paragraph to attach it to — or figure (a picture, chart, diagram, shape or text box: its index in the figures read_doc lists); on a slide deck give slide (number) and, for one shape on it, shape (its id from read_slides), or for words on it quote (exact words from read_slides; shape optional), or for a table cell shape and table_cell ({row, column}); on a design give board (its file) and element (a CSS selector in that artboard); on a map give place (its id from read_map, or its number); on a comparison give option (its id from read_compare, or its number) and, for one value, criterion (its key); on a dashboard give tile (its id from read_dashboard, or its number); on a form give question (its name, or its number); on a diagram give node (its id, or its number); on a timeline give entry (its id, or its number); on a database give record (its id from list_records); on a product catalog give product (its id from read_catalog, or its number); on a Kanban board give card (its key from read_kanban); on a calendar give event (its id from read_calendar); on media give at (a moment of a video or a sound: seconds or "1:23") or, on a picture, spot ({x, y} from 0 to 1); on a 3D scene give scene_object (its id from read_scene) and, for a spot on it, point ([x, y, z] in its own coordinates); on a poll give option (its id from read_poll, or its number); on code or a page give file (its path) and lines ({from, to}, from 1: the numbers read_code / read_page show with numbered: true), or on a page element (a CSS selector) for a part of the page; on a PDF give quote — exact words from read_pdf, highlighted on the page (page is found when left out) — or page alone for the whole page.',
+      description: 'Start a comment thread. On a spreadsheet give cell — a cell "B4" or a range "B4:D9" — or object_id (a chart, picture or shape: the id sheet_inspect_workbook lists), and tab (default: the first); on a document give quote — exact text from one paragraph to attach it to — or figure (a picture, chart, diagram, shape or text box: its index in the figures read_doc lists); on a slide deck give slide (number) and, for one shape on it, shape (its id from read_slides), or for words on it quote (exact words from read_slides; shape optional), or for a table cell shape and table_cell ({row, column}); on a design give board (its file) and element (a CSS selector in that artboard); on a map give place (its id from read_map, or its number); on a weather map give place (its id from read_weather_map, or its number); on a comparison give option (its id from read_compare, or its number) and, for one value, criterion (its key); on a dashboard give tile (its id from read_dashboard, or its number); on a form give question (its name, or its number); on a diagram give node (its id, or its number); on a timeline give entry (its id, or its number); on a database give record (its id from list_records); on a product catalog give product (its id from read_catalog, or its number); on a Kanban board give card (its key from read_kanban); on a calendar give event (its id from read_calendar); on media give at (a moment of a video or a sound: seconds or "1:23") or, on a picture, spot ({x, y} from 0 to 1); on a 3D scene give scene_object (its id from read_scene) and, for a spot on it, point ([x, y, z] in its own coordinates); on a poll give option (its id from read_poll, or its number); on code or a page give file (its path) and lines ({from, to}, from 1: the numbers read_code / read_page show with numbered: true), or on a page element (a CSS selector) for a part of the page; on a PDF give quote — exact words from read_pdf, highlighted on the page (page is found when left out) — or page alone for the whole page.',
       inputSchema: {
         item_id: z.string(),
         text: z.string(),
@@ -80,7 +81,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         table_cell: z.object({ row: z.number().int().min(1), column: z.number().int().min(1) }).strict().optional().describe('Slide deck: with shape (a table), one cell of it (1 = first row or column).'),
         board: z.string().optional(),
         element: z.string().optional(),
-        place: z.union([z.string(), z.number().int().min(1)]).optional().describe('Map: a place, by its id from read_map or its number (1 = first).'),
+        place: z.union([z.string(), z.number().int().min(1)]).optional().describe('Map or weather map: a place, by its id from read_map or read_weather_map, or its number (1 = first).'),
         option: z.union([z.string(), z.number().int().min(1)]).optional().describe('Comparison or poll: an option, by its id from read_compare or read_poll, or its number (1 = first).'),
         criterion: z.string().optional().describe('Comparison: with option, one value — the criterion key.'),
         tile: z.union([z.string(), z.number().int().min(1)]).optional().describe('Dashboard: a tile, by its id from read_dashboard or its number (1 = first).'),
@@ -162,6 +163,10 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         if (a.place === undefined) throw new Error('Give place: its id from read_map, or its number on the map.')
         const place = findPlace(mapData(item), a.place)
         anchor = { kind: 'place', id: place.id, label: place.title }
+      } else if (item.type === 'weather') {
+        if (a.place === undefined) throw new Error('Give place: its id from read_weather_map, or its number on the map.')
+        const place = findWeatherPlace(weatherData(item), a.place)
+        anchor = { kind: 'place', id: place.id, label: place.name }
       } else if (item.type === 'compare') {
         if (a.option === undefined) throw new Error('Give option: its id from read_compare, or its number; add criterion (a key) to comment on one value.')
         anchor = optionAnchor(item, a.option, a.criterion)

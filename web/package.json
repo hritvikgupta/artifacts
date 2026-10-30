@@ -71,6 +71,7 @@
     "cmdk": "^1.1.1",
     "cn": "^0.5.0",
     "codemirror": "^6.0.2",
+    "d3-contour": "^4.0.2",
     "diff": "^9.0.0",
     "echarts": "^6.1.0",
     "gsap": "^3.15.0",
@@ -109,6 +110,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@types/d3-contour": "^3.0.6",
     "@types/lodash.throttle": "^4.1.9",
     "@types/mustache": "^4.2.6",
     "@types/node": "^24.19.2",
