@@ -29,14 +29,22 @@ export async function closeBrowser() {
   if (b) await (await b.catch(() => null))?.close()
 }
 
-/** Runs `fn` with a fresh page of this size; one render at a time, the context always closed after. */
+/**
+ * Runs `fn` with a fresh page of this size; one render at a time, the context always closed after. A render
+ * that fails also closes the browser, so whatever state it left (a stuck page, a lost GPU process) is not the
+ * next render's: that one starts a new browser.
+ */
 export function withPage<T>(viewport: { width: number; height: number; scale?: number }, fn: (page: Page, context: BrowserContext) => Promise<T>): Promise<T> {
   const job = async () => {
     const context = await (await getBrowser()).newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.scale ?? 1 })
     try {
       return await fn(await context.newPage(), context)
+    } catch (err) {
+      await context.close().catch(() => {})
+      await closeBrowser().catch(() => {})
+      throw err
     } finally {
-      await context.close()
+      await context.close().catch(() => {})
     }
   }
   const next = queue.then(job, job)

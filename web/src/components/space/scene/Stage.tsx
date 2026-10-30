@@ -58,6 +58,8 @@ export function Stage(props: {
   initialView?: string
   onReady?: (checks: string[]) => void
   onHover: (h: { name: string; x: number; y: number } | null) => void
+  /** The browser took the 3D drawing away (its WebGL context was lost). */
+  onLost: () => void
 }) {
   const { scene } = props
   // A click on the gizmo hits nothing of the scene's: it must not read as a click on empty space.
@@ -71,7 +73,10 @@ export function Stage(props: {
       onPointerMissed={(e) => e.button === 0 && performance.now() - gizmoAt.current > 400 && props.onPick(null)}
       className="touch-none"
       // A hidden object (or one in a hidden group) is not there for the pointer: hits on it are dropped.
-      onCreated={(s) => s.setEvents({ filter: (hits) => hits.filter((h) => shown(h.object)) })}
+      onCreated={(s) => {
+        s.setEvents({ filter: (hits) => hits.filter((h) => shown(h.object)) })
+        s.gl.domElement.addEventListener('webglcontextlost', props.onLost)
+      }}
     >
       <color attach="background" args={[scene.background]} />
       <Lighting preset={scene.lighting} />

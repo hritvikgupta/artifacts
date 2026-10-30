@@ -6,7 +6,7 @@
  * else in the object's panel; the scene's background, ground and light are in its settings. Its objects are
  * its own (scene_objects on the server). The 3D drawing is in scene/Stage.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CameraControls } from '@react-three/drei'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Box3, type PerspectiveCamera, Vector3 } from 'three'
@@ -210,6 +210,13 @@ export function SceneView({ item, role, threads, activeThreadId, onFocusThread, 
   }
 
   const onReadyStage = useCallback(() => onReady?.(), [onReady])
+  // The 3D view could not be drawn (no WebGL, or the browser took it away): said at once, never waited out.
+  const [broken, setBroken] = useState<string | null>(null)
+  useEffect(() => {
+    if (!broken || !render) return
+    ;(window as unknown as { __folioRender: unknown }).__folioRender = { checks: [`The 3D view could not be drawn: ${broken}`] }
+    onReady?.()
+  }, [broken, render, onReady])
   if (!scene) return <div className={cn('bg-background', render ? 'h-svh' : 'h-full')} />
   const members = (id: string) => objects.filter((o) => o.parent === id).length
   const threadsOn = (id: string) => threads.filter((t) => t.anchor.kind === 'part' && t.anchor.id === id && !t.resolved)
@@ -230,6 +237,12 @@ export function SceneView({ item, role, threads, activeThreadId, onFocusThread, 
 
   return (
     <div className={cn('relative min-h-0 overflow-hidden', render ? 'h-svh' : 'h-full')} style={{ background: scene.background }}>
+      {broken ? (
+        <div className="absolute inset-0 grid place-items-center p-6 text-center text-[13px] text-muted-foreground">
+          <p className="max-w-sm">This 3D scene can't be drawn in this browser ({broken}). Reload the page, or open it in another browser.</p>
+        </div>
+      ) : (
+      <DrawGuard onError={setBroken}>
       <Stage
         scene={scene}
         render={!!render}
@@ -245,7 +258,10 @@ export function SceneView({ item, role, threads, activeThreadId, onFocusThread, 
         initialView={initialView}
         onReady={onReadyStage}
         onHover={setHover}
+        onLost={() => setBroken('the browser lost its WebGL drawing')}
       />
+      </DrawGuard>
+      )}
 
       <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
         {objects
@@ -423,6 +439,20 @@ export function SceneView({ item, role, threads, activeThreadId, onFocusThread, 
       {naming && <NameView onClose={() => setNaming(false)} onSave={(name) => saveScene({ views: [...scene.views, { name, ...here() }] }).then(() => setNaming(false))} />}
     </div>
   )
+}
+
+/** The 3D view failed to start (no WebGL in this browser): it says why instead of leaving the page blank. */
+class DrawGuard extends Component<{ onError: (why: string) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(err: Error) {
+    this.props.onError(err.message || 'WebGL could not start')
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
 }
 
 const dark = (hex: string) => {

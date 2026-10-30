@@ -55,7 +55,12 @@ export async function renderView(
       const url = new URL(`${PUBLIC_URL}/render/${item.space_id}/${item.id}`)
       for (const [k, v] of Object.entries(opts.params ?? {})) url.searchParams.set(k, v)
       await page.goto(url.toString(), { waitUntil: 'load', timeout: 30000 })
-      await page.waitForSelector('[data-render-ready]', { timeout: opts.readyTimeout ?? 20000 })
+      const limit = opts.readyTimeout ?? 20000
+      await page.waitForSelector('[data-render-ready]', { timeout: limit }).catch(async () => {
+        // Say what the page was stuck on: its errors, and whether it could draw 3D at all.
+        const webgl = await page.evaluate(() => (document.createElement('canvas').getContext('webgl2') ? 'available' : 'not available')).catch(() => 'unknown')
+        throw new Error(`The page was not drawn within ${limit / 1000} s (WebGL ${webgl}). ${errors.length ? `It reported: ${[...new Set(errors)].slice(0, 5).join(' | ')}` : 'It reported no errors.'}`)
+      })
       // Pictures come from the agent's sources; wait for each to load or fail (at most 8 s).
       await page.evaluate(`Promise.race([
         Promise.all([...document.images].map((img) => img.complete ? null : new Promise((r) => { img.onload = img.onerror = r }))),
