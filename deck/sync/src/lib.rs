@@ -9,12 +9,17 @@
 //! too. Shape and slide ids come from a counter inside the presentation, so copies that replay the
 //! same steps give new shapes the same ids.
 //!
+//! DeckCraft moves, resizes and turns shapes under the pointer without a command. Those changes
+//! travel as a `folio.shapes` step instead: the changed shapes as they now are, which every copy
+//! puts in place of its own (`shape_steps`).
+//!
 //! After a batch, every copy can hash its presentation. A copy whose hash differs from the
 //! server's reloads the server's presentation.
 
 use std::hash::{DefaultHasher, Hasher};
+use std::sync::Arc;
 
-use deckcraft_engine::model::Presentation;
+use deckcraft_engine::model::{Presentation, Shape, Slide, SlideId};
 use deckcraft_engine::{Selection, Session};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
@@ -93,7 +98,8 @@ pub fn replay(session: &mut Session, steps: &[Step], author: Option<&str>) -> Re
         if let Some(sel) = &step.selection {
             session.doc_mut().map_err(|e| e.to_string())?.selection = sel.clone();
         }
-        session.execute(&step.id, &step.params).map(|_| ()).map_err(|e| format!("step {} ({}): {e}", i + 1, step.id))
+        let done = if step.id == SHAPES { put_shapes(session, &step.params) } else { session.execute(&step.id, &step.params).map(|_| ()).map_err(|e| e.to_string()) };
+        done.map_err(|e| format!("step {} ({}): {e}", i + 1, step.id))
     });
     // Dialogs, messages and panes a replayed command asks for belong to the person who ran it.
     session.ui_requests.clear();
@@ -101,6 +107,64 @@ pub fn replay(session: &mut Session, steps: &[Step], author: Option<&str>) -> Re
         session.prefs.author = name;
     }
     result
+}
+
+/// The step that carries shapes changed without a command (`shape_steps`).
+const SHAPES: &str = "folio.shapes";
+
+/// The steps for a change DeckCraft made without a command, when all it changed is shapes already on
+/// slides (dragging a shape, its size or rotation handles, its yellow handles): one step per slide,
+/// with those shapes as they are in `after`. `None` when anything else changed (a slide or shape
+/// added, removed or reordered, a slide's own settings, a master, anything outside the slides).
+pub fn shape_steps(before: &Presentation, after: &Presentation) -> Option<Vec<Step>> {
+    let rest = |d: &Presentation| Presentation { slides: Vec::new(), ..d.clone() };
+    if before.slides.len() != after.slides.len() || rest(before) != rest(after) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (b, a) in before.slides.iter().zip(&after.slides) {
+        if Arc::ptr_eq(b, a) {
+            continue;
+        }
+        let own = |s: &Slide| Slide { shapes: Vec::new(), ..s.clone() };
+        if b.shapes.len() != a.shapes.len() || own(b) != own(a) {
+            return None;
+        }
+        let mut shapes = Vec::new();
+        for (bs, s) in b.shapes.iter().zip(&a.shapes) {
+            if bs.id != s.id {
+                return None;
+            }
+            if bs != s {
+                shapes.push(s);
+            }
+        }
+        if !shapes.is_empty() {
+            out.push(Step { selection: None, id: SHAPES.into(), params: json!({ "slide": a.id, "shapes": shapes }) });
+        }
+    }
+    Some(out)
+}
+
+/// Puts a `folio.shapes` step's shapes in place of the ones with the same ids on its slide.
+fn put_shapes(session: &mut Session, params: &Json) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Params {
+        slide: SlideId,
+        shapes: Vec<Shape>,
+    }
+    let p: Params = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
+    let st = session.doc_mut().map_err(|e| e.to_string())?;
+    let mut doc = (*st.doc).clone();
+    let slide = doc.slides.iter_mut().find(|s| s.id == p.slide).ok_or_else(|| format!("no slide {}", p.slide))?;
+    let slide = Arc::make_mut(slide);
+    for shape in p.shapes {
+        let at = slide.shapes.iter().position(|s| s.id == shape.id).ok_or_else(|| format!("no shape {} on slide {}", shape.id, p.slide))?;
+        slide.shapes[at] = shape;
+    }
+    st.doc = Arc::new(doc);
+    st.revision += 1;
+    Ok(())
 }
 
 /// What changed the presentation since `mark`: the commands DeckCraft journaled after it, the first
@@ -253,4 +317,46 @@ pub fn content_hash(doc: &Presentation) -> String {
 
 pub fn session_hash(session: &Session) -> String {
     session.doc().map(|d| content_hash(&d.doc)).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use deckcraft_engine::{Mods, PointerEvent, PointerKind};
+
+    use super::*;
+
+    fn pointer(s: &mut Session, kind: PointerKind, x: f64, y: f64) {
+        s.pointer(PointerEvent { kind, x, y, mods: Mods::default(), tol: 4.0, pressure: None }).unwrap();
+    }
+
+    #[test]
+    fn a_dragged_shape_reaches_another_copy() {
+        let mut here = blank("Deck");
+        here.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 100, 200, 100]})).unwrap();
+        let mut there = open(&save(&here, "deckcraft").unwrap(), "deck.deckcraft", "Deck").unwrap();
+        assert_eq!(session_hash(&here), session_hash(&there));
+
+        let before = here.doc().unwrap().doc.clone();
+        let m = mark(&here);
+        pointer(&mut here, PointerKind::Down, 200.0, 150.0);
+        pointer(&mut here, PointerKind::Drag, 300.0, 250.0);
+        pointer(&mut here, PointerKind::Up, 300.0, 250.0);
+        // DeckCraft journals no command for the move.
+        assert!(steps_since(&here, m).is_empty());
+        let after = here.doc().unwrap().doc.clone();
+        assert!(!Arc::ptr_eq(&before, &after));
+
+        let steps = shape_steps(&before, &after).expect("only a shape changed");
+        assert_eq!(steps.len(), 1);
+        replay(&mut there, &serde_json::from_str::<Vec<Step>>(&serde_json::to_string(&steps).unwrap()).unwrap(), None).unwrap();
+        assert_eq!(session_hash(&here), session_hash(&there));
+    }
+
+    #[test]
+    fn a_new_shape_is_not_a_shapes_step() {
+        let mut s = blank("Deck");
+        let before = s.doc().unwrap().doc.clone();
+        s.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 100, 200, 100]})).unwrap();
+        assert!(shape_steps(&before, &s.doc().unwrap().doc).is_none());
+    }
 }

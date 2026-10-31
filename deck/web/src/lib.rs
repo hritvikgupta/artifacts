@@ -472,10 +472,20 @@ impl Shell {
             self.blocked = true;
         } else {
             self.blocked = false;
+            // Dragging a shape, or its size, rotation or yellow handles, changes it without a command:
+            // it goes as the shapes it changed.
+            let mut steps = steps;
+            let mut unsent = false;
             if changed && steps.is_empty() {
-                // A change DeckCraft didn't journal can't reach anyone else: start again from the server's copy.
+                match before.as_deref().zip(self.app.session.active()).and_then(|(b, d)| sync::shape_steps(b, &d.doc)) {
+                    Some(shapes) => steps = shapes,
+                    None => unsent = true,
+                }
+            }
+            if unsent {
+                // Any other change DeckCraft didn't journal can't reach anyone else: start again from the server's copy.
                 self.mismatch("a change that was not a command");
-            } else if changed {
+            } else if changed && !steps.is_empty() {
                 self.outdate_queued_hashes();
                 let hash = sync::session_hash(&self.app.session);
                 let f = self.shared.borrow().on_steps.clone();
