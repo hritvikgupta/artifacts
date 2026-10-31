@@ -39,8 +39,10 @@ if (fs.existsSync(WEB_DIST)) {
   // The landing page as the build rendered it (web/scripts/prerender.mjs), so crawlers that don't run
   // JavaScript read it too, and the blog's not-found page (web/scripts/blog.mjs).
   const landingHtml = built('landing.html')
+  const pricingHtml = built('pricing.html')
   const blogMissing = built('blog/404.html')
   if (landingHtml) app.get('/', (c) => c.html(landingHtml))
+  if (pricingHtml) app.get('/pricing', (c) => c.html(pricingHtml))
   // Built scripts and styles carry a hash of their content in their name, so browsers keep them.
   const assets = path.join(WEB_DIST, 'assets') + path.sep
   app.use('/*', serveStatic({ root: WEB_DIST, onFound: (file, c) => { if (file.startsWith(assets)) c.header('Cache-Control', 'public, max-age=31536000, immutable') } }))

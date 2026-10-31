@@ -92,6 +92,35 @@ try {
   const landing = indexHtml.replace('</head>', `  ${head}\n  </head>`).replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)
   fs.writeFileSync(path.join(DIST, 'landing.html'), landing)
   console.log(`prerender: landing.html written (${Math.round(landing.length / 1024)} KB, ${faq.length} questions)`)
+
+  // The pricing page the same way (served for /pricing), with its own title, description and address.
+  await page.goto(`${origin}/pricing`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(1000)
+  if (errors.length) throw new Error(`the pricing page threw while rendering:\n${errors.join('\n')}`)
+  const pricingBody = await page.evaluate(() => document.getElementById('root').innerHTML)
+  if (!pricingBody.includes('<h1')) throw new Error('the rendered pricing page has no heading')
+  const pricingTitle = await page.title()
+  const pricingDescription = 'Artifacts pricing: Free, for 1 member with all 21 artifact types; Starter, $10 a month for 2 team members and 50 artifacts a month; Team, $30 a month for up to 10 team members and unlimited artifacts. Starter and Team are coming soon.'
+  const pricingHead = [
+    `<link rel="canonical" href="${SITE}/pricing" />`,
+    '<meta property="og:site_name" content="Artifacts" />',
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:url" content="${SITE}/pricing" />`,
+    `<meta property="og:title" content="${pricingTitle}" />`,
+    `<meta property="og:description" content="${pricingDescription}" />`,
+    `<meta property="og:image" content="${SITE}/og.png" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+  ].join('\n    ')
+  const pricing = indexHtml
+    .replace(/<title>[^<]*<\/title>/, `<title>${pricingTitle}</title>`)
+    .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${pricingDescription}" />`)
+    .replace('</head>', `  ${pricingHead}\n  </head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${pricingBody}</div>`)
+  fs.writeFileSync(path.join(DIST, 'pricing.html'), pricing)
+  console.log(`prerender: pricing.html written (${Math.round(pricing.length / 1024)} KB)`)
 } finally {
   await browser.close()
   server.close()

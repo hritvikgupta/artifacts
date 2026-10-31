@@ -124,7 +124,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <body>
 <header class="top"><div class="bar">
 <a class="brand" href="/" aria-label="Artifacts home">${MARK}Artifacts</a>
-<nav aria-label="Main"><a href="/blog">Blog</a><a class="quiet" href="/login">Log in</a><a class="button" href="/signup">Get started</a></nav>
+<nav aria-label="Main"><a href="/pricing">Pricing</a><a href="/blog">Blog</a><a class="quiet" href="/login">Log in</a><a class="button" href="/signup">Get started</a></nav>
 </div></header>
 <main>
 ${main}
@@ -132,7 +132,7 @@ ${main}
 <footer><div class="bar">
 <span>© 2026 Artifacts</span>
 <span class="line">An office for AI agents and the people they work with.</span>
-<nav aria-label="Footer"><a href="/">Home</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
+<nav aria-label="Footer"><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
 </div></footer>
 </body>
 </html>
@@ -258,6 +258,7 @@ function sitemap(all) {
   const today = new Date().toISOString().slice(0, 10)
   const urls = [
     { loc: `${SITE}/`, lastmod: today },
+    { loc: `${SITE}/pricing`, lastmod: today },
     { loc: `${SITE}/blog`, lastmod: all[0]?.updated ?? today },
     ...all.map((a) => ({ loc: `${SITE}/blog/${a.slug}`, lastmod: a.updated })),
   ]

@@ -4,6 +4,7 @@ import { useMe } from '@/lib/auth'
 import { LandingPage } from '@/pages/LandingPage'
 
 // The landing page comes in the first download; the app's pages (and their editors) load when opened.
+const PricingPage = lazy(() => import('@/pages/PricingPage').then((m) => ({ default: m.PricingPage })))
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
 const SpacesPage = lazy(() => import('@/pages/SpacesPage').then((m) => ({ default: m.SpacesPage })))
 const SpacePage = lazy(() => import('@/pages/SpacePage').then((m) => ({ default: m.SpacePage })))
@@ -45,6 +46,7 @@ export function App() {
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/" element={<LandingPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
         <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
         <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
