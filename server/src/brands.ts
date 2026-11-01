@@ -80,7 +80,7 @@ const rowToBrand = (row: BrandRow): Brand => {
     is_default: !!row.is_default,
   }
 }
-const MAX_IMAGE = 4 * 1024 * 1024
+export const MAX_BRAND_IMAGE = 4 * 1024 * 1024
 export const MAX_BRANDS = 20
 
 const bad = (message: string) => new HTTPException(400, { message })
@@ -246,14 +246,20 @@ export function deleteBrand(brand: Brand) {
   }
 }
 
+/** A picture's type, or an error when it cannot be a brand picture. */
+export function brandImageType(file: { mime: string; bytes: Buffer }) {
+  const type = file.mime.split(';')[0].trim().toLowerCase()
+  if (!IMAGE_TYPES.includes(type)) throw bad(`That is ${type || 'not an image'}; use PNG, JPEG, GIF, WebP, AVIF or SVG.`)
+  if (file.bytes.length > MAX_BRAND_IMAGE) throw new HTTPException(413, { message: 'Brand pictures up to 4 MB.' })
+  return type
+}
+
 /** Sets one of a brand's pictures (replacing the one before), or clears it with null. */
 export function setBrandImage(brand: Brand, which: BrandImage, file: { mime: string; bytes: Buffer } | null): Brand {
   const old = brand[which]
   let id: string | null = null
   if (file) {
-    const type = file.mime.split(';')[0].trim().toLowerCase()
-    if (!IMAGE_TYPES.includes(type)) throw bad(`That is ${type || 'not an image'}; use PNG, JPEG, GIF, WebP, AVIF or SVG.`)
-    if (file.bytes.length > MAX_IMAGE) throw new HTTPException(413, { message: 'Brand pictures up to 4 MB.' })
+    const type = brandImageType(file)
     id = `bf_${nanoid(12)}`
     fs.writeFileSync(uploadPath(id), file.bytes)
     db.prepare('INSERT INTO brand_files (id, brand_id, mime, size, created_at) VALUES (?, ?, ?, ?, ?)').run(id, brand.id, type, file.bytes.length, now())

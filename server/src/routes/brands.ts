@@ -12,10 +12,10 @@ import { body } from './util.ts'
 
 export const brands = new Hono()
 
-/** Brands are made by people in the browser, never by an agent. */
+/** These routes are the browser's; an agent manages its owner's brands with the brand tools over MCP (mcp/tools/brands.ts). */
 const person = (c: Parameters<typeof requireActor>[0]) => {
   const actor = requireActor(c)
-  if (actor.agentId) throw new HTTPException(403, { message: 'Brands are managed by people, in Artifacts settings.' })
+  if (actor.agentId) throw new HTTPException(403, { message: 'Agents manage brands with the MCP tools list_brands, create_brand, update_brand and set_space_brand.' })
   return actor
 }
 

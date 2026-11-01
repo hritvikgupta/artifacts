@@ -35,7 +35,7 @@ export function registerSpaceTools({ server, actor }: ToolContext) {
     'get_space',
     {
       description:
-        'Show a space: its items (with ids and links), its people and agents, open comment counts, and its brand (the company look its public pages wear: name, logo, colour, fonts). Match the brand in what you make for the space: its colour, fonts and logo in decks, designs and pages.',
+        'Show a space: its items (with ids and links), its people and agents, open comment counts, and its brand (the company look its public pages wear: name, logo, colour, fonts). Match the brand in what you make for the space: its colour, fonts and logo in decks, designs and pages. Make or change a brand with create_brand and update_brand, and put it on the space with set_space_brand.',
       inputSchema: { space_id: z.string() },
     },
     run(({ space_id }: { space_id: string }) => {

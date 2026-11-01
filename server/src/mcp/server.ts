@@ -8,6 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { type Actor, actorFromApiKey } from '../auth.ts'
 import { registerAssetTools } from './tools/assets.ts'
+import { registerBrandTools } from './tools/brands.ts'
 import { registerChatTools } from './tools/chat.ts'
 import { registerCodeTools } from './tools/code.ts'
 import { registerCommentTools } from './tools/comments.ts'
@@ -61,7 +62,7 @@ For team work (sharing, comments, versions) read guide topic "collaboration". Al
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
-  guide: registerGuideTools, spaces: registerSpaceTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, pdfs: registerPdfTools,
+  guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, pdfs: registerPdfTools,
   code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools,
 }
 
