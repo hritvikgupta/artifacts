@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, Check, ChevronsLeftRight, Copy } from 'lucide-react'
+import { ArrowRight, Check, ChevronsLeftRight, Copy, Play } from 'lucide-react'
 import * as Slider from 'react-compare-slider/components'
 import { useReactCompareSlider } from 'react-compare-slider/hooks'
 import '@fontsource-variable/rethink-sans/wght.css'
@@ -15,6 +15,7 @@ import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, Pr
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { buttonVariants } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { ItemType } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -268,6 +269,7 @@ export function LandingPage() {
   const signedIn = !!me.data
   const start = signedIn ? '/home' : '/signup'
   const [kind, setKind] = useState(0)
+  const [watching, setWatching] = useState(false)
 
   useEffect(() => {
     const previous = document.title
@@ -306,7 +308,16 @@ export function LandingPage() {
                 >
                   Setup for agents <Copy />
                 </button>
+                <button type="button" onClick={() => setWatching(true)} className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: pill }))}>
+                  <Play /> Watch video
+                </button>
               </div>
+              <Dialog open={watching} onOpenChange={setWatching}>
+                <DialogContent className="gap-0 overflow-hidden bg-black p-0 ring-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:bg-black/60 [&_[data-slot=dialog-close]]:text-white [&_[data-slot=dialog-close]:hover]:bg-black/80 [&_[data-slot=dialog-close]:hover]:text-white">
+                  <DialogTitle className="sr-only">Artifacts launch video</DialogTitle>
+                  <video src="/landing/launch-video.mp4" poster="/landing/launch-video-poster.webp" controls autoPlay playsInline className="aspect-video w-full" />
+                </DialogContent>
+              </Dialog>
             </div>
             <div data-hero-demo className="mx-auto mt-9 w-full max-w-[920px]">
               <Compare />
