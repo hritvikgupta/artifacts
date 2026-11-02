@@ -18,6 +18,7 @@ import { findEntry, timelineData } from './timelines/timeline.ts'
 import { findRecord } from './databases/database.ts'
 import { findPlace, mapData } from './maps/maps.ts'
 import { findWeatherPlace, weatherData } from './weather/weather.ts'
+import { findTicker, stockData } from './stocks/stocks.ts'
 import { findProduct, productsData } from './products/products.ts'
 import { findEvent } from './calendars/calendar.ts'
 import { findObject } from './scenes/scene.ts'
@@ -51,6 +52,8 @@ export type Anchor =
   | { kind: 'element'; board: string; path: string; label: string }
   /** A place on a map, by its id; `label` is its title. */
   | { kind: 'place'; id: string; label: string }
+  /** A ticker on a stock chart, by its id; `label` is its symbol and name. */
+  | { kind: 'ticker'; id: string; label: string }
   /** An option in a comparison, by its id, or its value on one criterion (by key); `label` names it. */
   | { kind: 'option'; id: string; criterion?: string; label: string }
   /** A tile on a dashboard, by its id; `label` is its title. */
@@ -148,6 +151,11 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     if (anchor.kind !== 'place') throw new HTTPException(400, { message: 'A comment on a weather map is on one of its places.' })
     const place = findWeatherPlace(weatherData(item), anchor.id)
     anchor = { kind: 'place', id: place.id, label: place.name }
+  }
+  if (item.type === 'stock') {
+    if (anchor.kind !== 'ticker') throw new HTTPException(400, { message: 'A comment on a stock chart is on one of its tickers.' })
+    const t = findTicker(stockData(item), anchor.id)
+    anchor = { kind: 'ticker', id: t.id, label: `${t.symbol} · ${t.name}` }
   }
   if (item.type === 'compare') {
     if (anchor.kind !== 'option') throw new HTTPException(400, { message: 'A comment on a comparison is on one of its options, or on one value.' })

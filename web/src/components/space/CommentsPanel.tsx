@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, Box, CalendarDays, Check, ChevronRight, ClipboardList, Clock, Crosshair, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow } from 'lucide-react'
+import { Bot, Box, CalendarDays, Check, ChartCandlestick, ChevronRight, ClipboardList, Clock, Crosshair, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentBadge } from '@/components/AgentBadge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -142,6 +142,14 @@ function AnchorLabel({ anchor, itemType }: { anchor: Anchor; itemType?: ItemType
     return (
       <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-800 ring-1 ring-indigo-200 ring-inset">
         <Columns3 className="size-3 shrink-0" />
+        <span className="truncate">{anchor.label}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'ticker') {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-green-50 px-1.5 py-0.5 text-[11px] font-medium text-green-800 ring-1 ring-green-200 ring-inset">
+        <ChartCandlestick className="size-3 shrink-0" />
         <span className="truncate">{anchor.label}</span>
       </span>
     )

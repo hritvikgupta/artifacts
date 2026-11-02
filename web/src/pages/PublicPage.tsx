@@ -19,6 +19,7 @@ import { DiagramView } from '@/components/space/DiagramView'
 import { FormView } from '@/components/space/FormView'
 import { MapView } from '@/components/space/MapView'
 import { WeatherView } from '@/components/space/WeatherView'
+import { StockView } from '@/components/space/StockView'
 import { TimelineView } from '@/components/space/TimelineView'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { SpaceMark } from '@/components/shell/SpaceTree'
@@ -180,6 +181,8 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
       return <MapView {...view} />
     case 'weather':
       return <WeatherView {...view} role="view" />
+    case 'stock':
+      return <StockView {...view} role="view" />
     case 'design':
       return <PublicDesign source={source} base={base} />
     case 'code':

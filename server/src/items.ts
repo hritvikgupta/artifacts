@@ -23,6 +23,7 @@ import { addEvents, type CalendarView, type EventInput } from './calendars/calen
 import { addObjects, cleanSettings, type ObjectInput, type SettingsInput } from './scenes/scene.ts'
 import { cleanChapters, cleanTranscript, type MediaData } from './media/media.ts'
 import { newWeatherData } from './weather/weather.ts'
+import { newStockData } from './stocks/stocks.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
@@ -198,6 +199,11 @@ export function createMediaItem(spaceId: string, actor: Actor, title: string, in
 /** A weather map: its places (found by name, by id or by coordinates), the area it frames and the heat map it opens on; with none, the world, for people to add places to. */
 export function createWeatherItem(spaceId: string, actor: Actor, title: string, input: Parameters<typeof newWeatherData>[0] = {}) {
   return createItem(spaceId, 'weather', title, actor, newWeatherData(input) as unknown as Record<string, unknown>)
+}
+
+/** A stock chart: its tickers (checked against the market), the range and chart it opens on; with none, for people to add tickers to. */
+export async function createStockItem(spaceId: string, actor: Actor, title: string, input: Parameters<typeof newStockData>[0] = {}) {
+  return createItem(spaceId, 'stock', title, actor, (await newStockData(input)) as unknown as Record<string, unknown>)
 }
 
 /** A poll: its question (the title), options and settings, checked, and where its votes go (polls/target.ts). */

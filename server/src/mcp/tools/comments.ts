@@ -9,6 +9,7 @@ import { findEntry, timelineData } from '../../timelines/timeline.ts'
 import { findRecord } from '../../databases/database.ts'
 import { findPlace, mapData } from '../../maps/maps.ts'
 import { findWeatherPlace, weatherData } from '../../weather/weather.ts'
+import { findTicker, stockData } from '../../stocks/stocks.ts'
 import { findProduct, productsData } from '../../products/products.ts'
 import { findEvent } from '../../calendars/calendar.ts'
 import { findObject } from '../../scenes/scene.ts'
@@ -82,6 +83,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         board: z.string().optional(),
         element: z.string().optional(),
         place: z.union([z.string(), z.number().int().min(1)]).optional().describe('Map or weather map: a place, by its id from read_map or read_weather_map, or its number (1 = first).'),
+        ticker: z.union([z.string(), z.number().int().min(1)]).optional().describe('Stock chart: a ticker, by its id or symbol from read_stock_chart, or its number (1 = first).'),
         option: z.union([z.string(), z.number().int().min(1)]).optional().describe('Comparison or poll: an option, by its id from read_compare or read_poll, or its number (1 = first).'),
         criterion: z.string().optional().describe('Comparison: with option, one value — the criterion key.'),
         tile: z.union([z.string(), z.number().int().min(1)]).optional().describe('Dashboard: a tile, by its id from read_dashboard or its number (1 = first).'),
@@ -100,7 +102,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         lines: z.object({ from: z.number().int().min(1), to: z.number().int().min(1).optional() }).strict().optional().describe('Code or page: with file, the lines (from 1; to defaults to from).'),
       },
     },
-    run(async (a: { item_id: string; text: string; cell?: string; object_id?: number; tab?: string; quote?: string; figure?: number; page?: number; slide?: number; shape?: number; table_cell?: { row: number; column: number }; board?: string; element?: string; place?: string | number; option?: string | number; criterion?: string; tile?: string | number; record?: string; product?: string | number; card?: string; event?: string; at?: number | string; spot?: { x: number; y: number }; scene_object?: string; point?: [number, number, number]; question?: string | number; node?: string | number; entry?: string | number; file?: string; lines?: { from: number; to?: number } }) => {
+    run(async (a: { item_id: string; text: string; cell?: string; object_id?: number; tab?: string; quote?: string; figure?: number; page?: number; slide?: number; shape?: number; table_cell?: { row: number; column: number }; board?: string; element?: string; place?: string | number; ticker?: string | number; option?: string | number; criterion?: string; tile?: string | number; record?: string; product?: string | number; card?: string; event?: string; at?: number | string; spot?: { x: number; y: number }; scene_object?: string; point?: [number, number, number]; question?: string | number; node?: string | number; entry?: string | number; file?: string; lines?: { from: number; to?: number } }) => {
       const { item } = requireItem(a.item_id, actor, 'comment')
       let anchor: Parameters<typeof createThread>[2]
       if (item.type === 'sheet') {
@@ -167,6 +169,10 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         if (a.place === undefined) throw new Error('Give place: its id from read_weather_map, or its number on the map.')
         const place = findWeatherPlace(weatherData(item), a.place)
         anchor = { kind: 'place', id: place.id, label: place.name }
+      } else if (item.type === 'stock') {
+        if (a.ticker === undefined) throw new Error('Give ticker: its id or symbol from read_stock_chart, or its number.')
+        const t = findTicker(stockData(item), a.ticker)
+        anchor = { kind: 'ticker', id: t.id, label: `${t.symbol} · ${t.name}` }
       } else if (item.type === 'compare') {
         if (a.option === undefined) throw new Error('Give option: its id from read_compare, or its number; add criterion (a key) to comment on one value.')
         anchor = optionAnchor(item, a.option, a.criterion)

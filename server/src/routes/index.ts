@@ -14,6 +14,7 @@ import { spaces } from './spaces.ts'
 import { threads } from './threads.ts'
 import { uploads } from './uploads.ts'
 import { weatherRoutes } from './weather.ts'
+import { stockRoutes } from './stocks.ts'
 
 export const api = new Hono()
-for (const routes of [auth, spaces, items, uploads, docs, sheetRoutes, slideRoutes, designs, codeRoutes, threads, chat, brands, weatherRoutes, publicRoutes]) api.route('/', routes)
+for (const routes of [auth, spaces, items, uploads, docs, sheetRoutes, slideRoutes, designs, codeRoutes, threads, chat, brands, weatherRoutes, stockRoutes, publicRoutes]) api.route('/', routes)

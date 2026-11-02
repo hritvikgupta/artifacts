@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock'
 
 export type User = { id: string; email: string; name: string; color: string }
 /** The person signed in, with the notices (lib/notices.ts) they have closed. */
@@ -451,6 +451,8 @@ export type Anchor =
   | { kind: 'element'; board: string; path: string; label: string }
   /** A place on a map, by its id; `label` is its title. */
   | { kind: 'place'; id: string; label: string }
+  /** A ticker on a stock chart, by its id; `label` is its symbol and name. */
+  | { kind: 'ticker'; id: string; label: string }
   /** An option in a comparison, or its value on one criterion (by key); `label` names it. */
   | { kind: 'option'; id: string; criterion?: string; label: string }
   /** A tile on a dashboard, by its id; `label` is its title. */

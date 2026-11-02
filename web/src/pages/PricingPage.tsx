@@ -21,7 +21,7 @@ const plans = [
     name: 'Free',
     price: 0,
     members: '1 member',
-    artifacts: 'All 21 artifact types',
+    artifacts: `All ${Object.keys(TYPE_LABEL).length} artifact types`,
     live: true,
     intro: 'Includes',
     features: [

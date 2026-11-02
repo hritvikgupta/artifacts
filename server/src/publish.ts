@@ -237,6 +237,7 @@ function partNames(item: Item): string[] {
     scene: ['scene'],
     media: [],
     weather: [],
+    stock: [],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -431,6 +432,7 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'catalog':
     case 'media':
     case 'weather':
+    case 'stock':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
     case 'kanban': {
       // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.

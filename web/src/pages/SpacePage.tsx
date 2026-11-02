@@ -23,6 +23,8 @@ import { type MediaSelection, MediaView, timeLabel } from '@/components/space/Me
 import { type SceneSelection, SceneView } from '@/components/space/SceneView'
 import { WeatherView } from '@/components/space/WeatherView'
 import type { WeatherPlace } from '@/components/space/weather/weather'
+import { StockView } from '@/components/space/StockView'
+import type { StockTicker } from '@/components/space/stock/stock'
 import { type PollSelection, PollView } from '@/components/space/PollView'
 import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
@@ -106,6 +108,7 @@ export function SpacePage() {
   const [mediaSpot, setMediaSpot] = useState<MediaSelection | null>(null)
   const [scenePoint, setScenePoint] = useState<SceneSelection | null>(null)
   const [weatherPlace, setWeatherPlace] = useState<WeatherPlace | null>(null)
+  const [stockTicker, setStockTicker] = useState<StockTicker | null>(null)
   const [pollOption, setPollOption] = useState<PollSelection | null>(null)
   const [codeSelection, setCodeSelection] = useState<CodeSelection | null>(null)
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null)
@@ -124,6 +127,7 @@ export function SpacePage() {
     setCodeSelection(null)
     setScenePoint(null)
     setWeatherPlace(null)
+    setStockTicker(null)
   }, [itemId])
 
   // The open item's publishing, for the top bar: Publish, Published, or Publish changes.
@@ -405,6 +409,7 @@ export function SpacePage() {
               )}
               {item.type === 'media' && <MediaView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setMediaSpot} />}
               {item.type === 'weather' && <WeatherView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setWeatherPlace} />}
+              {item.type === 'stock' && <StockView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setStockTicker} />}
               {item.type === 'scene' && <SceneView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setScenePoint} />}
               {item.type === 'calendar' && (
                 <CalendarView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
@@ -543,6 +548,8 @@ export function SpacePage() {
                                         : { label: 'Comment on this spot', start: () => startComment({ anchor: { kind: 'spot', x: mediaSpot.x, y: mediaSpot.y, label: 'On the picture' } }) }
                                     : item.type === 'weather' && weatherPlace
                                       ? { label: `Comment on ${weatherPlace.name}`, start: () => startComment({ anchor: { kind: 'place', id: weatherPlace.id, label: weatherPlace.name } }) }
+                                    : item.type === 'stock' && stockTicker
+                                      ? { label: `Comment on ${stockTicker.symbol}`, start: () => startComment({ anchor: { kind: 'ticker', id: stockTicker.id, label: `${stockTicker.symbol} · ${stockTicker.name}` } }) }
                                     : item.type === 'scene' && scenePoint
                                       ? { label: `Comment on ${scenePoint.name}`, start: () => startComment({ anchor: { kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name } }) }
                                     : item.type === 'calendar' && calendarEvent

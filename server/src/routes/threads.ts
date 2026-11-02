@@ -40,6 +40,7 @@ const anchorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('slide'), slide: z.number().int().min(1), slideId: z.number().int().min(0).optional(), shape: z.number().int().min(0).optional(), label: z.string().max(200).optional(), quote: z.string().max(500).optional(), from: z.tuple([z.number().int().min(0), z.number().int().min(0)]).optional(), to: z.tuple([z.number().int().min(0), z.number().int().min(0)]).optional(), cells: z.object({ from: z.tuple([z.number().int().min(0), z.number().int().min(0)]), to: z.tuple([z.number().int().min(0), z.number().int().min(0)]) }).optional() }),
   z.object({ kind: z.literal('element'), board: z.string().max(100), path: z.string().max(200), label: z.string().max(200) }),
   z.object({ kind: z.literal('place'), id: z.string().max(40), label: z.string().max(200) }),
+  z.object({ kind: z.literal('ticker'), id: z.string().max(40), label: z.string().max(200) }),
   z.object({ kind: z.literal('entry'), id: z.string().max(40), label: z.string().max(200) }),
   z.object({ kind: z.literal('lines'), path: z.string().max(200), from: z.number().int().min(1), to: z.number().int().min(1), quote: z.string().max(2000).default('') }),
   z.object({ kind: z.literal('node'), id: z.string().max(40), label: z.string().max(200) }),
