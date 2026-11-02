@@ -1,0 +1,57 @@
+name: deploy
+
+# A push to main is checked, then deployed to the DigitalOcean droplet that serves tryartifacts.com
+# with ./deploy.sh, the same script a deploy by hand runs. Pull requests are only checked.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One deploy at a time: two at once would send different trees and swap the container under each other.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: server
+        run: npm run typecheck -w server
+      - name: web
+        working-directory: web
+        run: npx tsc --noEmit -p .
+
+  deploy:
+    name: deploy to the droplet
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The deploy key (its public half is in the droplet's root authorized_keys) and the droplet's
+      # host key, so the runner talks only to that machine.
+      - name: ssh
+        env:
+          DO_SSH_KEY: ${{ secrets.DO_SSH_KEY }}
+          DO_KNOWN_HOSTS: ${{ secrets.DO_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DO_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DO_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      # Builds the image on the droplet while the running site keeps serving; a failed build stops
+      # here and leaves the site as it was.
+      - name: deploy
+        run: ./deploy.sh
+      - name: forget the key
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
