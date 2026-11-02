@@ -264,6 +264,19 @@ if (!(db.prepare('PRAGMA table_info(spaces)').all() as Array<{ name: string }>).
   add('share_image', 'TEXT')
 }
 
+// The notices each person has closed (web/src/lib/notices.ts): the getting-started guide, shown to
+// new people, and the updates. Everyone who signed up before the guide existed is not new: their
+// guide counts as closed.
+if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'notices_closed'").get()) {
+  db.exec(`CREATE TABLE notices_closed (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notice_id TEXT NOT NULL,
+    closed_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, notice_id)
+  )`)
+  db.prepare("INSERT INTO notices_closed (user_id, notice_id, closed_at) SELECT id, 'guide', ? FROM users").run(Date.now())
+}
+
 // An item published to the web: its public address (/p/<slug>) and what the page offers.
 {
   const columns = (db.prepare('PRAGMA table_info(items)').all() as Array<{ name: string }>).map((c) => c.name)

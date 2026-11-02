@@ -2,6 +2,8 @@ export type Role = 'view' | 'comment' | 'edit' | 'owner'
 export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather'
 
 export type User = { id: string; email: string; name: string; color: string }
+/** The person signed in, with the notices (lib/notices.ts) they have closed. */
+export type Me = User & { closed_notices: string[] }
 export type Member = User & { role: Role; joined_at: number }
 export type Space = {
   id: string

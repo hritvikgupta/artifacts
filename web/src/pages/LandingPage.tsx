@@ -15,6 +15,7 @@ import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, Pr
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { buttonVariants } from '@/components/ui/button'
+import { LandingNotice } from '@/components/NoticeCard'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { ItemType } from '@/lib/api'
 import { useMe } from '@/lib/auth'
@@ -542,6 +543,7 @@ export function LandingPage() {
       </main>
 
       <SiteFooter />
+      <LandingNotice />
     </div>
   )
 }

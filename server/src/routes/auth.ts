@@ -8,6 +8,7 @@ import {
   AGENT_KINDS, createApiKey, createSession, createUser, deleteApiKey, deleteSession, issueWsToken, listApiKeys, requireActor,
   SESSION_COOKIE, signed, userFromGoogle, verifyPassword,
 } from '../auth.ts'
+import { db, now } from '../db.ts'
 import { googleFinish, googleReady, googleStart } from '../google.ts'
 import { body } from './util.ts'
 
@@ -77,7 +78,12 @@ auth.get('/auth/google/callback', async (c) => {
   }
 })
 
-auth.get('/me', (c) => c.json(requireActor(c).user))
+/** Who is signed in, and the notices (the getting-started guide, updates) they have closed. */
+auth.get('/me', (c) => {
+  const { user } = requireActor(c)
+  const closed = db.prepare('SELECT notice_id FROM notices_closed WHERE user_id = ?').all(user.id) as Array<{ notice_id: string }>
+  return c.json({ ...user, closed_notices: closed.map((r) => r.notice_id) })
+})
 auth.get('/ws-token', (c) => c.json({ token: issueWsToken(requireActor(c).user.id) }))
 
 /** Agents (their keys) are made and revoked by their owner in the browser, never by an agent. */
@@ -86,6 +92,14 @@ const person = (c: Parameters<typeof requireActor>[0]) => {
   if (actor.agentId) throw new HTTPException(403, { message: 'Agents and their keys are managed by their owner, in Artifacts settings.' })
   return actor
 }
+
+/** A notice closed for good, on every device. */
+auth.post('/me/notices/:id/close', (c) => {
+  const id = c.req.param('id')
+  if (!/^[a-z0-9-]{1,80}$/.test(id)) throw new HTTPException(400, { message: 'No such notice.' })
+  db.prepare('INSERT OR IGNORE INTO notices_closed (user_id, notice_id, closed_at) VALUES (?, ?, ?)').run(person(c).user.id, id, now())
+  return c.json({ ok: true })
+})
 
 auth.get('/keys', (c) => c.json(listApiKeys(person(c).user.id).map((k) => ({ ...(k as { id: string }), online: agentIsListening((k as { id: string }).id) }))))
 auth.post('/keys', async (c) => {
