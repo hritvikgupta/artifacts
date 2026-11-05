@@ -338,24 +338,40 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 CREATE INDEX IF NOT EXISTS calendar_events_item ON calendar_events(item_id, start);
 `)
 
-// A proposal's acceptance, from its published page: who accepted (no account needed), what they accepted
-// (the published version, with its total) and what became of the deal it is linked to. One per proposal.
+// An invoice marked paid: the day the money arrived, the amount (its total then), a note and who marked it. One per
+// invoice; removing it (a mistake) makes the invoice unpaid again. invoice_numbers: each space's last number.
+// invoice_lists: where a space lists its invoices, one row each — a sheet's tab or a database's table.
 db.exec(`
-CREATE TABLE IF NOT EXISTS proposal_acceptances (
+CREATE TABLE IF NOT EXISTS invoice_payments (
   id TEXT PRIMARY KEY,
   item_id TEXT NOT NULL UNIQUE REFERENCES items(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  title TEXT,
-  email TEXT NOT NULL,
-  total REAL NOT NULL,
+  paid_on TEXT NOT NULL,
+  amount REAL NOT NULL,
   currency TEXT NOT NULL,
-  accepted TEXT NOT NULL,
-  deal_note TEXT,
-  visitor TEXT,
-  address TEXT,
+  note TEXT,
+  marked_by TEXT,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS invoice_numbers (
+  space_id TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+  last INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS invoice_lists (
+  space_id TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+  sheet TEXT,
+  tab TEXT,
+  database TEXT,
+  tbl TEXT
+);
 `)
+
+// Proposals were taken out (2026-11-05): their items (and, with them, their comments and versions) and their
+// acceptances go. Runs once; afterwards there is nothing left to delete.
+db.exec(`
+DELETE FROM items WHERE type = 'proposal';
+DROP TABLE IF EXISTS proposal_acceptances;
+`)
+
 
 // A 3D scene's objects, a row each: its shape, the group it is in (another object of the scene), its place
 // in the list, its name, and the rest of it (where it sits, its size, its look, its motion) as JSON.

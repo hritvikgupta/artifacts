@@ -22,7 +22,8 @@ import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
 import { type FormData, formData, surveyJson } from './forms/form.ts'
 import { type Calendar, copyEvents, resolveCalendar } from './calendars/calendar.ts'
-import { copyData as copyProposal, publicProposal } from './proposals/proposal.ts'
+import { copyInvoice, invoiceData } from './invoices/invoice.ts'
+import { syncRow } from './invoices/list.ts'
 import { copyObjects, resolveScene, type Scene } from './scenes/scene.ts'
 import { type KanbanSource, kanbanData, publicBoard, resolveKanban } from './kanbans/kanban.ts'
 import { pollData, publicResults } from './polls/polls.ts'
@@ -53,8 +54,9 @@ function formContent(item: Item): FormData {
 }
 
 /** The item's own data as published: a form's content; everything else's data as it is. */
-/** What a published page holds: a proposal's terms without its deal (the page never names the CRM). */
-const contentData = (item: Item): Record<string, unknown> => (item.type === 'form' ? formContent(item) : item.type === 'proposal' ? publicProposal(item.data) : item.data)
+/** What a published page holds: a form's questions, an invoice's own parts (nothing else kept in its data), or the data. */
+const contentData = (item: Item): Record<string, unknown> =>
+  item.type === 'form' ? formContent(item) : item.type === 'invoice' ? (invoiceData(item) as unknown as Record<string, unknown>) : item.data
 
 const sortedFiles = (files: Files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))
 
@@ -240,7 +242,7 @@ function partNames(item: Item): string[] {
     media: [],
     weather: [],
     stock: [],
-    proposal: [],
+    invoice: [],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -356,11 +358,14 @@ export async function publish(item: Item) {
   const r = row(item.id)!
   if (!r.publish_slug) db.prepare('UPDATE items SET publish_slug = ? WHERE id = ?').run(newSlug(item.title), item.id)
   await storeVersion(item)
+  // An invoice's row in its space's list now says Sent.
+  if (item.type === 'invoice') syncRow(item)
 }
 
 export function unpublish(item: Item) {
   db.prepare('UPDATE items SET published_at = NULL WHERE id = ?').run(item.id)
   db.prepare('DELETE FROM published_parts WHERE item_id = ?').run(item.id)
+  if (item.type === 'invoice') syncRow(item)
 }
 
 /** The published item at an address, or null when there is none or it was unpublished. */
@@ -443,8 +448,8 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'weather':
     case 'stock':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
-    case 'proposal':
-      return createItem(spaceId, 'proposal', title, actor, copyProposal(data(meta.data)))
+    case 'invoice':
+      return createItem(spaceId, 'invoice', title, actor, copyInvoice(data(meta.data), spaceId))
     case 'kanban': {
       // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.
       const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }

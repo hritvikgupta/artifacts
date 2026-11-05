@@ -1,6 +1,6 @@
 /** Comment threads on any item: what people asked, and the agent's replies. */
 import { z } from 'zod'
-import { type Anchor, createThread, listThreads, optionAnchor, proposalAnchor, replyToThread, setThreadResolved, threadItem } from '../../comments.ts'
+import { type Anchor, createThread, invoiceAnchor, listThreads, optionAnchor, replyToThread, setThreadResolved, threadItem } from '../../comments.ts'
 import { elementIn, listFiles, readIndex } from '../../design/design.ts'
 import { dashboardData, findTile } from '../../dashboards/dashboard.ts'
 import { diagramData, findNode } from '../../diagrams/diagram.ts'
@@ -67,7 +67,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
   server.registerTool(
     'comment',
     {
-      description: 'Start a comment thread. On a spreadsheet give cell — a cell "B4" or a range "B4:D9" — or object_id (a chart, picture or shape: the id sheet_inspect_workbook lists), and tab (default: the first); on a document give quote — exact text from one paragraph to attach it to — or figure (a picture, chart, diagram, shape or text box: its index in the figures read_doc lists); on a slide deck give slide (number) and, for one shape on it, shape (its id from read_slides), or for words on it quote (exact words from read_slides; shape optional), or for a table cell shape and table_cell ({row, column}); on a design give board (its file) and element (a CSS selector in that artboard); on a map give place (its id from read_map, or its number); on a weather map give place (its id from read_weather_map, or its number); on a comparison give option (its id from read_compare, or its number) and, for one value, criterion (its key); on a dashboard give tile (its id from read_dashboard, or its number); on a form give question (its name, or its number); on a diagram give node (its id, or its number); on a timeline give entry (its id, or its number); on a database give record (its id from list_records); on a product catalog give product (its id from read_catalog, or its number); on a Kanban board give card (its key from read_kanban); on a calendar give event (its id from read_calendar); on a proposal give clause (a section or a price line, by its id from read_proposal); on media give at (a moment of a video or a sound: seconds or "1:23") or, on a picture, spot ({x, y} from 0 to 1); on a 3D scene give scene_object (its id from read_scene) and, for a spot on it, point ([x, y, z] in its own coordinates); on a poll give option (its id from read_poll, or its number); on code or a page give file (its path) and lines ({from, to}, from 1: the numbers read_code / read_page show with numbered: true), or on a page element (a CSS selector) for a part of the page; on a PDF give quote — exact words from read_pdf, highlighted on the page (page is found when left out) — or page alone for the whole page.',
+      description: 'Start a comment thread. On a spreadsheet give cell — a cell "B4" or a range "B4:D9" — or object_id (a chart, picture or shape: the id sheet_inspect_workbook lists), and tab (default: the first); on a document give quote — exact text from one paragraph to attach it to — or figure (a picture, chart, diagram, shape or text box: its index in the figures read_doc lists); on a slide deck give slide (number) and, for one shape on it, shape (its id from read_slides), or for words on it quote (exact words from read_slides; shape optional), or for a table cell shape and table_cell ({row, column}); on a design give board (its file) and element (a CSS selector in that artboard); on a map give place (its id from read_map, or its number); on a weather map give place (its id from read_weather_map, or its number); on a comparison give option (its id from read_compare, or its number) and, for one value, criterion (its key); on a dashboard give tile (its id from read_dashboard, or its number); on a form give question (its name, or its number); on a diagram give node (its id, or its number); on a timeline give entry (its id, or its number); on a database give record (its id from list_records); on a product catalog give product (its id from read_catalog, or its number); on a Kanban board give card (its key from read_kanban); on a calendar give event (its id from read_calendar); on an invoice give clause (a price line, by its id from read_invoice); on media give at (a moment of a video or a sound: seconds or "1:23") or, on a picture, spot ({x, y} from 0 to 1); on a 3D scene give scene_object (its id from read_scene) and, for a spot on it, point ([x, y, z] in its own coordinates); on a poll give option (its id from read_poll, or its number); on code or a page give file (its path) and lines ({from, to}, from 1: the numbers read_code / read_page show with numbered: true), or on a page element (a CSS selector) for a part of the page; on a PDF give quote — exact words from read_pdf, highlighted on the page (page is found when left out) — or page alone for the whole page.',
       inputSchema: {
         item_id: z.string(),
         text: z.string(),
@@ -91,7 +91,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         product: z.union([z.string(), z.number().int().min(1)]).optional().describe('Product catalog: a product, by its id from read_catalog or its number (1 = first).'),
         card: z.string().optional().describe('Kanban board: a card, by its key from read_kanban.'),
         event: z.string().optional().describe('Calendar: an event, by its id from read_calendar.'),
-        clause: z.string().optional().describe('Proposal: a section or a price line, by its id from read_proposal.'),
+        clause: z.string().optional().describe('Invoice: a price line, by its id from read_invoice.'),
         at: z.union([z.number().min(0), z.string()]).optional().describe('Media (a video or a sound): the moment, in seconds (83) or "1:23".'),
         spot: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional().describe('Media (a picture): where on it, from its top left, 0 to 1 across and down.'),
         scene_object: z.string().optional().describe('3D scene: an object, by its id from read_scene.'),
@@ -209,9 +209,9 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         if (!a.card) throw new Error('Give card: its key from read_kanban.')
         const { card } = findCard(resolveKanban(item), a.card)
         anchor = { kind: 'card', id: card.key, label: card.title || 'Untitled card' }
-      } else if (item.type === 'proposal') {
-        if (!a.clause) throw new Error('Give clause: a section or a price line, by its id from read_proposal.')
-        anchor = proposalAnchor(item, { kind: 'clause', id: a.clause, label: '' })
+      } else if (item.type === 'invoice') {
+        if (!a.clause) throw new Error('Give clause: a price line, by its id from read_invoice.')
+        anchor = invoiceAnchor(item, { kind: 'clause', id: a.clause, label: '' })
       } else if (item.type === 'calendar') {
         if (!a.event) throw new Error('Give event: its id from read_calendar.')
         const ev = findEvent(item, a.event)

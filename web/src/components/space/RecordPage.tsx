@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 
 const SAVE_AFTER = 700
 
-/** `className` sets its size and type (a record's page by default); a proposal's sections use it too. */
+/** `className` sets its size and type (a record's page by default); an invoice's payment details and note use it too. */
 export function RecordPage({ value, editable, onSave, className, placeholder, label = 'Page' }: { value: string; editable: boolean; onSave: (markdown: string) => void; className?: string; placeholder?: string; label?: string }) {
   const saved = useRef(value)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)

@@ -9,7 +9,7 @@ import { PublicPages, PublicSlides } from '@/components/public/PublicPdf'
 import { CompareView } from '@/components/space/CompareView'
 import { ProductsView } from '@/components/space/ProductsView'
 import { CalendarView } from '@/components/space/CalendarView'
-import { ProposalView } from '@/components/space/ProposalView'
+import { InvoiceView } from '@/components/space/InvoiceView'
 import { SceneView } from '@/components/space/SceneView'
 import { MediaView } from '@/components/space/MediaView'
 import { KanbanView } from '@/components/space/KanbanView'
@@ -174,8 +174,8 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
       return <KanbanView {...view} role="view" source={source} />
     case 'calendar':
       return <CalendarView {...view} role="view" source={source} />
-    case 'proposal':
-      return <ProposalView {...view} role="view" source={source} />
+    case 'invoice':
+      return <InvoiceView {...view} role="view" source={source} />
     case 'media':
       return <MediaView {...view} role="view" source={source} />
     case 'scene':

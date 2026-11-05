@@ -274,3 +274,12 @@
 .folio-gantt .wx-bar .wx-content {
   overflow: visible;
 }
+
+/* Printing an invoice (Print, or Print or save as PDF): only its sheet, on a plain page. */
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .print-sheet, .print-sheet * { visibility: visible !important; }
+  *:has(.print-sheet) { overflow: visible !important; height: auto !important; max-height: none !important; position: static !important; background: none !important; }
+  .print-sheet { position: absolute !important; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+}

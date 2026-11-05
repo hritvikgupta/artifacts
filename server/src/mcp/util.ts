@@ -56,7 +56,7 @@ const KINDS: Record<string, { name: string; tools: string }> = {
   scene: { name: 'a 3D scene', tools: 'read_scene and update_scene' },
   weather: { name: 'a weather map', tools: 'read_weather_map and update_weather_map' },
   stock: { name: 'a stock chart', tools: 'read_stock_chart and update_stock_chart' },
-  proposal: { name: 'a proposal', tools: 'read_proposal and update_proposal' },
+  invoice: { name: 'an invoice', tools: 'read_invoice and update_invoice' },
   media: { name: 'media (a video, a sound or a picture)', tools: 'read_media and update_media' },
   pdf: { name: 'a PDF', tools: 'read_pdf' },
   code: { name: 'a code item', tools: 'read_code, edit_code, code_history and code_diff' },

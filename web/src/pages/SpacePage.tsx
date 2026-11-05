@@ -18,7 +18,7 @@ import { type DashboardSelection, DashboardView } from '@/components/space/Dashb
 import { type DatabaseSelection, DatabaseView } from '@/components/space/DatabaseView'
 import { type ProductSelection, ProductsView } from '@/components/space/ProductsView'
 import { type CalendarSelection, CalendarView } from '@/components/space/CalendarView'
-import { type ProposalSelection, ProposalView } from '@/components/space/ProposalView'
+import { type InvoiceSelection, InvoiceView } from '@/components/space/InvoiceView'
 import { type KanbanSelection, KanbanView } from '@/components/space/KanbanView'
 import { type MediaSelection, MediaView, timeLabel } from '@/components/space/MediaView'
 import { type SceneSelection, SceneView } from '@/components/space/SceneView'
@@ -106,7 +106,7 @@ export function SpacePage() {
   const [product, setProduct] = useState<ProductSelection | null>(null)
   const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
   const [calendarEvent, setCalendarEvent] = useState<CalendarSelection | null>(null)
-  const [proposalClause, setProposalClause] = useState<ProposalSelection | null>(null)
+  const [invoiceLine, setInvoiceLine] = useState<InvoiceSelection | null>(null)
   const [mediaSpot, setMediaSpot] = useState<MediaSelection | null>(null)
   const [scenePoint, setScenePoint] = useState<SceneSelection | null>(null)
   const [weatherPlace, setWeatherPlace] = useState<WeatherPlace | null>(null)
@@ -130,7 +130,7 @@ export function SpacePage() {
     setScenePoint(null)
     setWeatherPlace(null)
     setStockTicker(null)
-    setProposalClause(null)
+    setInvoiceLine(null)
   }, [itemId])
 
   // The open item's publishing, for the top bar: Publish, Published, or Publish changes.
@@ -414,7 +414,7 @@ export function SpacePage() {
               {item.type === 'weather' && <WeatherView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setWeatherPlace} />}
               {item.type === 'stock' && <StockView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setStockTicker} />}
               {item.type === 'scene' && <SceneView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setScenePoint} />}
-              {item.type === 'proposal' && <ProposalView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setProposalClause} />}
+              {item.type === 'invoice' && <InvoiceView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setInvoiceLine} />}
               {item.type === 'calendar' && (
                 <CalendarView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
               )}
@@ -556,8 +556,8 @@ export function SpacePage() {
                                       ? { label: `Comment on ${stockTicker.symbol}`, start: () => startComment({ anchor: { kind: 'ticker', id: stockTicker.id, label: `${stockTicker.symbol} · ${stockTicker.name}` } }) }
                                     : item.type === 'scene' && scenePoint
                                       ? { label: `Comment on ${scenePoint.name}`, start: () => startComment({ anchor: { kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name } }) }
-                                    : item.type === 'proposal' && proposalClause
-                                      ? { label: `Comment on ${proposalClause.label}`, start: () => startComment({ anchor: { kind: 'clause', id: proposalClause.id, label: proposalClause.label } }) }
+                                    : item.type === 'invoice' && invoiceLine
+                                      ? { label: `Comment on ${invoiceLine.label}`, start: () => startComment({ anchor: { kind: 'clause', id: invoiceLine.id, label: invoiceLine.label } }) }
                                     : item.type === 'calendar' && calendarEvent
                                       ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection

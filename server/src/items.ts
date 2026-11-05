@@ -24,7 +24,8 @@ import { addObjects, cleanSettings, type ObjectInput, type SettingsInput } from 
 import { cleanChapters, cleanTranscript, type MediaData } from './media/media.ts'
 import { newWeatherData } from './weather/weather.ts'
 import { newStockData } from './stocks/stocks.ts'
-import { copyFrom, newProposal, type ProposalChanges, type LineInput, type SectionInput } from './proposals/proposal.ts'
+import { type InvoiceChanges, type LineInput, newInvoice } from './invoices/invoice.ts'
+import { syncRow } from './invoices/list.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
@@ -207,20 +208,22 @@ export async function createStockItem(spaceId: string, actor: Actor, title: stri
   return createItem(spaceId, 'stock', title, actor, (await newStockData(input)) as unknown as Record<string, unknown>)
 }
 
-/** A proposal: who it is for, its note, sections and price lines (all checked), and the deal it moves when accepted. */
-/** A proposal, from nothing or as a new version of `from` (its terms, copyFrom), with `input` over them. */
-export function createProposalItem(spaceId: string, actor: Actor, title: string, input: Parameters<typeof newProposal>[2] = {}, from?: Item) {
-  const item = createItem(spaceId, 'proposal', title, actor, {})
+
+/** An invoice: numbered in its space, with the sender and payment details of its last one, and `input` over it. */
+export function createInvoiceItem(spaceId: string, actor: Actor, title: string, input: InvoiceChanges & { lines?: LineInput[] } = {}) {
+  const item = createItem(spaceId, 'invoice', title, actor, {})
   try {
-    const data = newProposal(item, actor, input, from ? copyFrom(from, spaceId) : undefined)
-    setItemData(item.id, data as unknown as Record<string, unknown>)
-    return getItem(item.id)!
+    setItemData(item.id, newInvoice(item, input) as unknown as Record<string, unknown>)
+    const made = getItem(item.id)!
+    // Its row in the space's invoice list, if the space keeps one.
+    syncRow(made)
+    return made
   } catch (err) {
     deleteItem(item.id)
     throw err
   }
 }
-export type { ProposalChanges, LineInput, SectionInput }
+export type { InvoiceChanges, LineInput }
 
 /** A poll: its question (the title), options and settings, checked, and where its votes go (polls/target.ts). */
 export function createPollItem(spaceId: string, actor: Actor, title: string, data: PollData) {

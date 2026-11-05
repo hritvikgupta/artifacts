@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'proposal'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice'
 
 export type User = { id: string; email: string; name: string; color: string }
 /** The person signed in, with the notices (lib/notices.ts) they have closed. */
@@ -380,13 +380,14 @@ export type MediaData = {
   transcript?: Array<{ at: number; end?: number; text: string; speaker?: string }>
 }
 
-/** A proposal: who it is for, its note, sections, price lines, and the day it stands until (proposals/proposal.ts). */
-export type ProposalSection = { id: string; title: string; body: string }
-export type ProposalLine = { id: string; item: string; description?: string; quantity: number; unit_price: number; unit?: string }
-export type ProposalData = { client: { company?: string; contact?: string; email?: string }; intro?: string; sections: ProposalSection[]; lines: ProposalLine[]; currency: string; discount_percent?: number; tax_percent?: number; valid_until?: string }
-export type ProposalAcceptance = { name: string; title: string | null; email?: string; total: number; currency: string; accepted_at: number; deal_note?: string | null }
-export type ProposalDeal = { database: string; table: string; record: string; field: string; value: string; database_title?: string; table_name?: string; field_name?: string; record_label?: string; current?: string | null; problem?: string }
-export type ProposalInfo = { data: ProposalData; totals: { subtotal: number; discount: number; tax: number; total: number }; expired: boolean; acceptance: ProposalAcceptance | null; deal: ProposalDeal | null; published: { published: boolean; slug: string | null; changed: boolean } }
+/** An invoice: its number, who it is from and to, the days issued and due, price lines, and how to pay (invoices/invoice.ts). */
+export type InvoiceLine = { id: string; item: string; description?: string; quantity: number; unit_price: number; unit?: string }
+export type InvoiceParty = { company?: string; contact?: string; email?: string; address?: string }
+export type InvoiceData = { number: string; from: InvoiceParty; client: InvoiceParty; issued: string; due: string; lines: InvoiceLine[]; currency: string; discount_percent?: number; tax_percent?: number; payment?: string; notes?: string }
+export type InvoicePayment = { paid_on: string; amount: number; currency: string; note?: string | null; marked_by?: string | null }
+/** Where a space lists its invoices (a sheet's tab or a database's table), or what is wrong with it. */
+export type InvoiceListPlace = { kind: 'sheet' | 'database'; item_id: string; item_title: string; where: string; problem?: string }
+export type InvoiceInfo = { data: InvoiceData; totals: { subtotal: number; discount: number; tax: number; total: number }; status: 'draft' | 'sent' | 'overdue' | 'paid'; overdue: boolean; payment: InvoicePayment | null; list: InvoiceListPlace | null; published: { published: boolean; slug: string | null; changed: boolean } }
 
 export type CalendarColor = 'blue' | 'orange' | 'teal' | 'yellow' | 'pink' | 'green' | 'purple' | 'red'
 /** A calendar's event, on its day ("2026-11-04") or at its time ("2026-11-04T14:30"); `end` is its last day, or its end time. */
@@ -473,7 +474,7 @@ export type Anchor =
   | { kind: 'card'; id: string; label: string }
   /** An event on a calendar, by its id; `label` is its title. */
   | { kind: 'event'; id: string; label: string }
-  /** A section or a price line of a proposal, by its id; `label` is its title or item. */
+  /** A price line of an invoice, by its id; `label` is its item. */
   | { kind: 'clause'; id: string; label: string }
   /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
   | { kind: 'moment'; at: number; label: string }
