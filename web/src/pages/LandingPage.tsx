@@ -175,6 +175,78 @@ const kinds: Kind[] = [
   { type: 'page', label: 'Pages', shot: shot('page.webp', 'A working page for booking onboarding sessions, with a comment on the list of sessions') },
 ]
 
+/** Use cases: a team's work as the artifacts its agent made, each a screenshot of a real space in the demo, without the app's sidebar. */
+type UseCase = { key: string; label: string; text: string; items: Array<{ type: ItemType; label: string; shot: Kind['shot'] }> }
+const useCases: UseCase[] = [
+  {
+    key: 'finance',
+    label: 'Finance',
+    text: 'The budget in a real spreadsheet and a dashboard that reads it live, so a change in the sheet shows on the dashboard.',
+    items: [
+      { type: 'sheet', label: 'Budget', shot: shot('uc-finance-budget.webp', 'A budget spreadsheet by department and quarter with last year, the change and each share, a headcount table, two charts and a comment on the total', false) },
+      { type: 'dashboard', label: 'Cash and runway', shot: shot('uc-finance-cash.webp', 'A cash and runway dashboard with cash on hand, net burn, runway and revenue, and a comment on runway') },
+    ],
+  },
+  {
+    key: 'markets',
+    label: 'Market watch',
+    text: 'Live prices for the companies you follow, compared over any range from a day to their whole history, with the team commenting on a ticker.',
+    items: [
+      { type: 'stock', label: 'Public comps', shot: shot('uc-finance-comps.webp', 'A stock chart comparing six public software companies and the S&P 500 over a year, with a table of their prices') },
+    ],
+  },
+  {
+    key: 'offsite',
+    label: 'Team offsite',
+    text: 'A poll to pick the city, live weather in each one, and a map of the venues on the shortlist, with the team commenting on each.',
+    items: [
+      { type: 'poll', label: 'City poll', shot: shot('uc-offsite-poll.webp', 'A poll on where to hold the Q1 offsite: Lisbon 4 votes, Barcelona 2, Mexico City 1, with a comment on Lisbon') },
+      { type: 'weather', label: 'Weather map', shot: shot('uc-offsite-weather.webp', 'A weather map of Lisbon, Barcelona and Mexico City over a temperature heat map, with ten days of forecast') },
+      { type: 'map', label: 'Venue map', shot: shot('uc-offsite-map.webp', 'A map of seven Lisbon venues with numbered pins and cards, and a comment on LX Factory') },
+    ],
+  },
+  {
+    key: 'sales',
+    label: 'Sales',
+    text: 'A CRM the agent keeps current, a pipeline board on its deals and the review deck. Moving a card changes the deal’s stage.',
+    items: [
+      { type: 'database', label: 'CRM', shot: shot('uc-sales-crm.webp', 'A sales CRM database of 14 deals in a grid: company, stage, value, owner, close date and next step') },
+      { type: 'kanban', label: 'Pipeline', shot: shot('uc-sales-pipeline.webp', 'A Kanban board of deals by stage, from Qualified to Won, with a comment on one deal') },
+      { type: 'slides', label: 'Review deck', shot: shot('uc-sales-review.webp', 'A pipeline review deck on the slide with open pipeline by stage, and a comment on its chart', false) },
+    ],
+  },
+  {
+    key: 'launch',
+    label: 'Event launch',
+    text: 'The launch plan, the RSVP form and the event page in one space, with the team’s comments on each.',
+    items: [
+      { type: 'timeline', label: 'Launch plan', shot: shot('uc-launch-plan.webp', 'A launch plan as a Gantt chart with phases, tasks and milestones, and a comment on one task') },
+      { type: 'form', label: 'RSVP form', shot: shot('uc-launch-rsvp.webp', 'An RSVP form for a launch event with a comment on one question') },
+      { type: 'design', label: 'Event page', shot: shot('uc-launch-page.webp', 'A web page design on a canvas, desktop and phone side by side, with a comment on the headline') },
+    ],
+  },
+  {
+    key: 'research',
+    label: 'Research',
+    text: 'Papers read and compared, every value linked to the page it came from, and a review the team questions line by line.',
+    items: [
+      { type: 'pdf', label: 'Paper', shot: shot('uc-research-paper.webp', 'The ReAct paper open as a PDF, with the agent’s comment on the result it quotes') },
+      { type: 'compare', label: 'Comparison', shot: shot('uc-research-compare.webp', 'A table comparing four papers on language agents, every value linked to its arXiv page') },
+      { type: 'doc', label: 'Literature review', shot: shot('uc-research-review.webp', 'A literature review document with a comment thread on one sentence', false) },
+    ],
+  },
+  {
+    key: 'onboarding',
+    label: 'Team onboarding',
+    text: 'The onboarding flow, a calendar of every session and a working page where each new team books its own.',
+    items: [
+      { type: 'diagram', label: 'Onboarding flow', shot: shot('uc-onboarding-flow.webp', 'An onboarding flowchart with decisions and a comment on one step') },
+      { type: 'calendar', label: 'Sessions calendar', shot: shot('uc-onboarding-calendar.webp', 'A month calendar of December with the launch event and an onboarding session for each team') },
+      { type: 'page', label: 'Booking page', shot: shot('uc-onboarding-page.webp', 'A working page for booking onboarding sessions, with a comment on the list of sessions') },
+    ],
+  },
+]
+
 /** Working together: what the team and its agents do around the files, each with a drawing of the screen it happens on. */
 const features: Array<{ title: string; text: string; art: ReactNode }> = [
   { title: 'Agents join as members', text: 'Each agent has its own key and the name its owner gave it, and a role in each space: view, comment or edit.', art: <MembersArt /> },
@@ -270,7 +342,10 @@ export function LandingPage() {
   const signedIn = !!me.data
   const start = signedIn ? '/home' : '/signup'
   const [kind, setKind] = useState(0)
+  const [useCase, setUseCase] = useState(0)
+  const [useCaseItem, setUseCaseItem] = useState(0)
   const [watching, setWatching] = useState(false)
+  const picked = useCases[useCase]
 
   useEffect(() => {
     const previous = document.title
@@ -392,6 +467,79 @@ export function LandingPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </Band>
+
+        <Band id="use-cases">
+          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
+            <div className="mx-auto max-w-3xl text-center">
+              <Eyebrow>Use cases</Eyebrow>
+              <h2 className={cn('mt-3 text-balance', h2)}>
+                Seven teams,{' '}
+                <Serif>
+                  <em className="pr-[0.04em] italic">one</em>
+                </Serif>{' '}
+                office for their agents’ work.
+              </h2>
+              <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
+                Each is a real space in Artifacts: an agent made every item in it, and the team comments, approves and asks for the next pass.
+              </p>
+            </div>
+          </div>
+          {/* The use cases down the left (a row of tabs on phones), the open one's artifacts on the right, one tab each above the picture. */}
+          <div className="mt-12 grid border-t lg:grid-cols-[minmax(0,4fr)_minmax(0,9fr)]">
+            <div className="min-w-0 lg:border-r">
+              <div role="tablist" aria-label="Use cases" className="flex divide-x overflow-x-auto border-b [scrollbar-width:none] lg:block lg:divide-x-0 lg:border-b-0">
+                {useCases.map((u, i) => (
+                  <button
+                    key={u.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === useCase}
+                    aria-controls="use-case-panel"
+                    onClick={() => {
+                      setUseCase(i)
+                      setUseCaseItem(0)
+                    }}
+                    className={cn(
+                      'shrink-0 px-4 py-3 text-left text-[13px] font-medium whitespace-nowrap transition-colors lg:block lg:w-full lg:border-b lg:px-6 lg:py-5 lg:whitespace-normal',
+                      i === useCase ? 'bg-foreground text-background lg:bg-[#eef2fd] lg:text-foreground' : 'text-foreground/60 hover:bg-muted/60 hover:text-foreground',
+                    )}
+                  >
+                    <span className={cn('lg:text-[1.2rem] lg:font-normal lg:tracking-[-0.02em]', display)}>{u.label}</span>
+                    {i === useCase && <span className="mt-2 hidden text-sm leading-relaxed font-normal text-muted-foreground lg:block">{u.text}</span>}
+                  </button>
+                ))}
+              </div>
+              <p className="px-4 pt-5 text-sm leading-relaxed text-muted-foreground sm:px-6 lg:hidden">{picked.text}</p>
+              <Link to={start} className="hidden items-center gap-1.5 px-6 py-5 text-sm font-medium hover:underline lg:flex">
+                Start your own space <ArrowRight className="size-4" />
+              </Link>
+            </div>
+            <div id="use-case-panel" role="tabpanel" aria-label={picked.label} className="relative min-w-0 overflow-hidden px-3 py-8 sm:px-8 sm:py-10">
+              <DotField className="absolute inset-0" />
+              <div className="relative">
+                <div role="tablist" aria-label={`${picked.label}: its artifacts`} className="mb-5 flex flex-wrap justify-center gap-2">
+                  {picked.items.map((it, j) => (
+                    <button
+                      key={it.label}
+                      type="button"
+                      role="tab"
+                      aria-selected={j === useCaseItem}
+                      onClick={() => setUseCaseItem(j)}
+                      className={cn(
+                        'inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[13px] font-medium transition-colors',
+                        j === useCaseItem ? 'border-foreground bg-foreground text-background' : 'bg-background text-foreground/70 hover:text-foreground',
+                      )}
+                    >
+                      <ItemIcon type={it.type} className={cn('size-4', j === useCaseItem && 'text-background')} />
+                      {it.label}
+                    </button>
+                  ))}
+                </div>
+                <Shot key={picked.items[useCaseItem].shot.src} {...picked.items[useCaseItem].shot} />
+              </div>
+            </div>
           </div>
         </Band>
 

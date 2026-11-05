@@ -32,6 +32,7 @@ export function Serif({ children }: { children: ReactNode }) {
 const NAV: Array<[string, string]> = [
   ['/#connect', 'How it works'],
   ['/#product', 'Product'],
+  ['/#use-cases', 'Use cases'],
   ['/#publish', 'Publishing'],
   ['/#agents', 'Agents'],
   ['/pricing', 'Pricing'],
@@ -50,7 +51,7 @@ export function SiteHeader() {
         </Link>
         <nav className="hidden items-center gap-1 text-[13.5px] font-medium text-zinc-700 lg:flex" aria-label="Main">
           {NAV.map(([href, label]) => (
-            <a key={href} href={href} className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-zinc-100 hover:text-zinc-950">
+            <a key={href} href={href} className="rounded-full px-3 py-1.5 transition-colors hover:bg-zinc-100 hover:text-zinc-950 xl:px-3.5">
               {label}
             </a>
           ))}
