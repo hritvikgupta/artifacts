@@ -33,6 +33,7 @@ import { registerKanbanTools } from './tools/kanbans.ts'
 import { registerMediaTools } from './tools/media.ts'
 import { registerWeatherTools } from './tools/weather.ts'
 import { registerStockTools } from './tools/stocks.ts'
+import { registerProposalTools } from './tools/proposals.ts'
 import { registerPollTools } from './tools/polls.ts'
 import { PUBLIC_URL } from './util.ts'
 
@@ -52,20 +53,21 @@ at a moment of it or on a spot), 3D scenes (objects, 3D models, lights and motio
 zoom into, click and comment on), weather maps (cities, states and countries with their real
 forecasts over heat maps of temperature, rain, wind, clouds and pressure for the next ten days), stock charts
 (stocks, ETFs, indexes and crypto with their live prices: a chart over a day to their whole history and a table
-under it), code
+under it), proposals (a quote for a client: sections, a price table with its totals and the day it stands until,
+which the client accepts on its published page; accepting sets the linked CRM deal to Won), code
 (files people read, edit together and review as diffs), working pages (HTML, CSS and JavaScript that run: calculators,
 quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
-Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, code, pages, pdfs) and follow it:
+Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, proposals, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
-render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
+render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_proposal, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
 For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
-  guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, stocks: registerStockTools, pdfs: registerPdfTools,
+  guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, stocks: registerStockTools, proposals: registerProposalTools, pdfs: registerPdfTools,
   code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools,
 }
 

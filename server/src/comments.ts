@@ -5,6 +5,7 @@
  * and an agent's inbox see the same list.
  */
 import { HTTPException } from 'hono/http-exception'
+import { proposalData } from './proposals/proposal.ts'
 import { nanoid } from 'nanoid'
 import type { Actor } from './auth.ts'
 import { db, now } from './db.ts'
@@ -72,6 +73,8 @@ export type Anchor =
   | { kind: 'card'; id: string; label: string }
   /** An event on a calendar, by its id; `label` is its title. */
   | { kind: 'event'; id: string; label: string }
+  /** A section or a price line of a proposal, by its id; `label` is its title or item. */
+  | { kind: 'clause'; id: string; label: string }
   /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
   | { kind: 'moment'; at: number; label: string }
   /** A spot on a picture, from its top left (0–1 across and down); `label` says so. */
@@ -201,6 +204,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     const { card } = findCard(resolveKanban(item), anchor.id)
     anchor = { kind: 'card', id: card.key, label: card.title || 'Untitled card' }
   }
+  if (item.type === 'proposal') anchor = proposalAnchor(item, anchor)
   if (item.type === 'calendar') {
     if (anchor.kind !== 'event') throw new HTTPException(400, { message: 'A comment on a calendar is on one of its events.' })
     const ev = findEvent(item, anchor.id)
@@ -217,7 +221,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
       :
     anchor.kind === 'text' || anchor.kind === 'pdf'
       ? anchor.quote
-      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record' || anchor.kind === 'product' || anchor.kind === 'card' || anchor.kind === 'event' || anchor.kind === 'moment' || anchor.kind === 'spot' || anchor.kind === 'part'
+      : anchor.kind === 'figure' || anchor.kind === 'element' || anchor.kind === 'place' || anchor.kind === 'option' || anchor.kind === 'tile' || anchor.kind === 'question' || anchor.kind === 'node' || anchor.kind === 'entry' || anchor.kind === 'record' || anchor.kind === 'product' || anchor.kind === 'card' || anchor.kind === 'event' || anchor.kind === 'clause' || anchor.kind === 'moment' || anchor.kind === 'spot' || anchor.kind === 'part'
         ? anchor.label
         : anchor.kind === 'cell'
           ? `${anchor.tab}!${anchor.cell}`
@@ -232,6 +236,17 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
   )
   emitSpace(item.space_id, { type: 'comments', itemId: item.id })
   return listThreads({ spaceId: item.space_id, itemId: item.id }).find((v) => v.id === id)!
+}
+
+/** A comment on a proposal: on one of its sections or price lines, by id. */
+export function proposalAnchor(item: Item, anchor: Anchor): Anchor {
+  if (anchor.kind !== 'clause') throw new HTTPException(400, { message: 'A comment on a proposal is on one of its sections or price lines.' })
+  const d = proposalData(item)
+  const s = d.sections.find((x) => x.id === anchor.id)
+  if (s) return { kind: 'clause', id: s.id, label: s.title }
+  const l = d.lines.find((x) => x.id === anchor.id)
+  if (l) return { kind: 'clause', id: l.id, label: l.item }
+  throw new HTTPException(400, { message: `This proposal has no section or price line ${anchor.id}; read_proposal lists their ids.` })
 }
 
 /** A comment on a 3D scene: on one of its objects, at a point on it (in its own coordinates) or on it as a whole. */

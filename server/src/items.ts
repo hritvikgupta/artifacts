@@ -24,11 +24,12 @@ import { addObjects, cleanSettings, type ObjectInput, type SettingsInput } from 
 import { cleanChapters, cleanTranscript, type MediaData } from './media/media.ts'
 import { newWeatherData } from './weather/weather.ts'
 import { newStockData } from './stocks/stocks.ts'
+import { copyFrom, newProposal, type ProposalChanges, type LineInput, type SectionInput } from './proposals/proposal.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
-import { createItem, deleteItem, getItem, type Item } from './spaces.ts'
+import { createItem, deleteItem, getItem, type Item, setItemData } from './spaces.ts'
 
 export const MAX_PDF_BYTES = 50 * 1024 * 1024
 
@@ -205,6 +206,21 @@ export function createWeatherItem(spaceId: string, actor: Actor, title: string, 
 export async function createStockItem(spaceId: string, actor: Actor, title: string, input: Parameters<typeof newStockData>[0] = {}) {
   return createItem(spaceId, 'stock', title, actor, (await newStockData(input)) as unknown as Record<string, unknown>)
 }
+
+/** A proposal: who it is for, its note, sections and price lines (all checked), and the deal it moves when accepted. */
+/** A proposal, from nothing or as a new version of `from` (its terms, copyFrom), with `input` over them. */
+export function createProposalItem(spaceId: string, actor: Actor, title: string, input: Parameters<typeof newProposal>[2] = {}, from?: Item) {
+  const item = createItem(spaceId, 'proposal', title, actor, {})
+  try {
+    const data = newProposal(item, actor, input, from ? copyFrom(from, spaceId) : undefined)
+    setItemData(item.id, data as unknown as Record<string, unknown>)
+    return getItem(item.id)!
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+}
+export type { ProposalChanges, LineInput, SectionInput }
 
 /** A poll: its question (the title), options and settings, checked, and where its votes go (polls/target.ts). */
 export function createPollItem(spaceId: string, actor: Actor, title: string, data: PollData) {

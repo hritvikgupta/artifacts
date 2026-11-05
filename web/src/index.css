@@ -202,6 +202,13 @@
 .record-page pre code { background: none; padding: 0; }
 .record-page a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .record-page hr { border-color: var(--border); margin: 1em 0; }
+.record-page table { width: 100%; border-collapse: collapse; margin: 0.5em 0; font-size: 0.93em; line-height: 1.45; }
+.record-page th, .record-page td { border: 1px solid var(--border); padding: 0.3em 0.55em; text-align: left; vertical-align: top; }
+.record-page th { background: var(--muted); font-weight: 600; }
+.record-page th > p, .record-page td > p { margin: 0; }
+.record-page strong { font-weight: 600; }
+/* The empty line Tiptap keeps at the end (to type after a table or list) takes no room until it is typed in. */
+.record-page:not(:focus) > p:last-child:not(:first-child):has(> br.ProseMirror-trailingBreak:only-child) { display: none; }
 
 /* The landing hero: the blinking cursor at the end of the agent's output. */
 @keyframes landing-blink {

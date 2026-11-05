@@ -7,13 +7,16 @@
 import { useEffect, useRef } from 'react'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
+import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import { cn } from '@/lib/utils'
 
 const SAVE_AFTER = 700
 
-export function RecordPage({ value, editable, onSave }: { value: string; editable: boolean; onSave: (markdown: string) => void }) {
+/** `className` sets its size and type (a record's page by default); a proposal's sections use it too. */
+export function RecordPage({ value, editable, onSave, className, placeholder, label = 'Page' }: { value: string; editable: boolean; onSave: (markdown: string) => void; className?: string; placeholder?: string; label?: string }) {
   const saved = useRef(value)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onSaveRef = useRef(onSave)
@@ -24,15 +27,19 @@ export function RecordPage({ value, editable, onSave }: { value: string; editabl
     editable,
     content: value,
     contentType: 'markdown',
-    editorProps: { attributes: { class: 'record-page min-h-40 pb-16 text-[13.5px] leading-relaxed outline-none', 'aria-label': 'Page' } },
+    editorProps: { attributes: { class: cn('record-page outline-none', className ?? 'min-h-40 pb-16 text-[13.5px] leading-relaxed'), 'aria-label': label } },
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: !editable, autolink: true } }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: editable ? 'Write notes… # heading, - list, [] to-do' : '' }),
+      TableKit.configure({ table: { resizable: false } }),
+      Placeholder.configure({ placeholder: editable ? (placeholder ?? 'Write notes… # heading, - list, [] to-do') : '' }),
       Markdown,
     ],
     onUpdate: ({ editor: e }) => {
+      // Only what a person types is saved: the editor's own changes on load (the empty line Tiptap keeps at the
+      // end, a table set out again) are not edits, and a page that only shows it saves nothing.
+      if (!e.isEditable || !e.isFocused) return
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => {
         timer.current = null

@@ -338,6 +338,25 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 CREATE INDEX IF NOT EXISTS calendar_events_item ON calendar_events(item_id, start);
 `)
 
+// A proposal's acceptance, from its published page: who accepted (no account needed), what they accepted
+// (the published version, with its total) and what became of the deal it is linked to. One per proposal.
+db.exec(`
+CREATE TABLE IF NOT EXISTS proposal_acceptances (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL UNIQUE REFERENCES items(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  title TEXT,
+  email TEXT NOT NULL,
+  total REAL NOT NULL,
+  currency TEXT NOT NULL,
+  accepted TEXT NOT NULL,
+  deal_note TEXT,
+  visitor TEXT,
+  address TEXT,
+  created_at INTEGER NOT NULL
+);
+`)
+
 // A 3D scene's objects, a row each: its shape, the group it is in (another object of the scene), its place
 // in the list, its name, and the rest of it (where it sits, its size, its look, its motion) as JSON.
 db.exec(`

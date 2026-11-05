@@ -22,6 +22,7 @@ import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
 import { type FormData, formData, surveyJson } from './forms/form.ts'
 import { type Calendar, copyEvents, resolveCalendar } from './calendars/calendar.ts'
+import { copyData as copyProposal, publicProposal } from './proposals/proposal.ts'
 import { copyObjects, resolveScene, type Scene } from './scenes/scene.ts'
 import { type KanbanSource, kanbanData, publicBoard, resolveKanban } from './kanbans/kanban.ts'
 import { pollData, publicResults } from './polls/polls.ts'
@@ -52,7 +53,8 @@ function formContent(item: Item): FormData {
 }
 
 /** The item's own data as published: a form's content; everything else's data as it is. */
-const contentData = (item: Item): Record<string, unknown> => (item.type === 'form' ? formContent(item) : item.data)
+/** What a published page holds: a proposal's terms without its deal (the page never names the CRM). */
+const contentData = (item: Item): Record<string, unknown> => (item.type === 'form' ? formContent(item) : item.type === 'proposal' ? publicProposal(item.data) : item.data)
 
 const sortedFiles = (files: Files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))
 
@@ -238,6 +240,7 @@ function partNames(item: Item): string[] {
     media: [],
     weather: [],
     stock: [],
+    proposal: [],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -255,6 +258,12 @@ async function storeVersion(item: Item) {
     for (const [name, body] of parts) db.prepare('INSERT INTO published_parts (item_id, name, body) VALUES (?, ?, ?)').run(item.id, name, body)
     db.prepare('UPDATE items SET publish_hash = ?, publish_seen_at = ?, published_at = ? WHERE id = ?').run(hash, item.updated_at, now(), item.id)
   })()
+}
+
+/** Whether the item is published now, and at which address (/p/<slug>). */
+export function isPublished(itemId: string): { published: boolean; slug: string | null } {
+  const r = db.prepare('SELECT publish_slug, published_at FROM items WHERE id = ?').get(itemId) as { publish_slug: string | null; published_at: number | null } | undefined
+  return { published: !!r?.published_at, slug: r?.published_at ? r.publish_slug : null }
 }
 
 /** A part of the published version, or null. */
@@ -434,6 +443,8 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'weather':
     case 'stock':
       return createItem(spaceId, item.type, title, actor, data(meta.data))
+    case 'proposal':
+      return createItem(spaceId, 'proposal', title, actor, copyProposal(data(meta.data)))
     case 'kanban': {
       // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.
       const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }

@@ -22,6 +22,7 @@ import { KIND_LABEL, shareCard } from '../brandCard.ts'
 import { brandView, listBrands, spaceBrand } from '../brands.ts'
 import { db } from '../db.ts'
 import { type FormData, formData, lookOf, submitVisitorResponse, visitorResponse } from '../forms/form.ts'
+import { acceptanceOf, acceptProposal, expired, publicProposal } from '../proposals/proposal.ts'
 import { filePath } from '../items.ts'
 import {
   chosenFrames, copyPublished, designFrames, type DesignFrame, ensureVersion, linkedItem, makePart, publish, publishedItem, publishedPart, publishState, setPublishOptions, unpublish,
@@ -141,7 +142,9 @@ function publicData(o: Opened, data: Record<string, unknown>): Record<string, un
     data = { ...rest, options: (options ?? []).map(({ added_by: _a, ...x }) => x) }
   }
   if (o.item.type === 'dashboard') data = publicDashboardData(data)
-  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll', 'media', 'weather', 'stock'].includes(o.item.type)) return {}
+  // A proposal's terms, never which database its deal is in.
+  if (o.item.type === 'proposal') data = publicProposal(data)
+  if (!['map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'catalog', 'poll', 'media', 'weather', 'stock', 'proposal'].includes(o.item.type)) return {}
   return JSON.parse(JSON.stringify(data).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`))
 }
 
@@ -309,6 +312,35 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     kind(o, 'dashboard')
     // Versions published before sources were left out still have them: they are taken out here too.
     return c.json(publicDashboard(await partJson<Parameters<typeof publicDashboard>[0]>(o, 'dashboard')))
+  })
+
+  /**
+   * A proposal's state on its page: accepted (by whom, when, for what total) or not, whether it is
+   * still good, and whether this page takes an acceptance (only a published proposal does).
+   */
+  app.get('/proposal', async (c) => {
+    const o = await open(c)
+    kind(o, 'proposal')
+    const { data } = await shown(o)
+    const a = acceptanceOf(o.item.id)
+    return c.json({
+      acceptance: a ? { name: a.name, title: a.title, total: a.total, currency: a.currency, accepted_at: a.accepted_at } : null,
+      expired: expired(data as { valid_until?: string }),
+      can_accept: o.via === 'publish',
+    })
+  })
+
+  /** The client accepts the published version: name, title and email; no account. */
+  app.post('/proposal/accept', async (c) => {
+    const o = await open(c)
+    kind(o, 'proposal')
+    if (o.via !== 'publish') throw new HTTPException(403, { message: 'Only the published proposal takes an acceptance.' })
+    const b = await body(c, z.object({ name: z.string().max(120), title: z.string().max(120).optional(), email: z.string().max(200), agree: z.literal(true) }))
+    limitAnswers(c, o.item.id)
+    const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming
+    const address = c.req.header('x-forwarded-for')?.split(',')[0].trim() || incoming?.socket?.remoteAddress || null
+    const a = acceptProposal(o.item, await shown(o), b, { visitor: visitorId(c, true), address })
+    return c.json({ acceptance: { name: a.name, title: a.title, total: a.total, currency: a.currency, accepted_at: a.accepted_at } })
   })
 
   /** A form as the browser draws it, and this browser's own answers. Only a published form takes answers. */

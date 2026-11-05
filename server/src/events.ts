@@ -17,6 +17,8 @@ export type SpaceEvent =
   | { type: 'poll'; itemId: string }
   /** A calendar's events changed. */
   | { type: 'calendar'; itemId: string }
+  /** A proposal was accepted on its published page, or changed. */
+  | { type: 'proposal'; itemId: string }
   /** A 3D scene's objects changed. */
   | { type: 'scene'; itemId: string }
   /** A database's tables, fields or records changed. */
