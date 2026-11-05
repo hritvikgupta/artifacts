@@ -214,9 +214,9 @@ export function registerCodeTools({ server, actor }: ToolContext) {
     'create_page',
     {
       description:
-        'Make a working web page in a space: HTML, CSS and JavaScript that run when people open it — a calculator, a quiz, a tracker, an interactive chart, a small game or tool. People use it live, see its code, comment on a part of it or a line, and see each version as a diff. ' +
+        'Make a working web page in a space: HTML, CSS and JavaScript that run when people open it — a calculator, a quiz, a tracker, an interactive chart, a game, a simulation, custom 3D, generative art. People use it live, see its code, comment on a part of it or a line, and see each version as a diff. ' +
         'Give index.html (where it starts); put CSS and JavaScript in it or in files beside it (style.css, app.js) that it links. It runs in a sandbox: no localStorage or cookies, and nothing from Artifacts; libraries load from a CDN by full URL. ' +
-        'Read guide topic "pages" first; run it with render_page before you hand it over.',
+        'Read guide topic "pages" first, and the one for what you are making: page-design, page-games, page-3d, page-simulations or page-art. Run it with render_page before you hand it over.',
       inputSchema: {
         space_id: z.string(),
         title: z.string(),

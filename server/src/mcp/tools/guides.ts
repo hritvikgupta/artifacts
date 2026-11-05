@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { z } from 'zod'
 import { run, type ToolContext } from '../util.ts'
 
-export const GUIDE_TOPICS = ['design', 'sheets', 'docs', 'slides', 'maps', 'compare', 'dashboards', 'forms', 'diagrams', 'timelines', 'databases', 'catalog', 'kanban', 'polls', 'calendar', 'media', 'scenes', 'weather', 'stocks', 'invoices', 'code', 'pages', 'pdfs', 'collaboration'] as const
+export const GUIDE_TOPICS = ['page-design', 'page-games', 'page-3d', 'page-simulations', 'page-art', 'design', 'sheets', 'docs', 'slides', 'maps', 'compare', 'dashboards', 'forms', 'diagrams', 'timelines', 'databases', 'catalog', 'kanban', 'polls', 'calendar', 'media', 'scenes', 'weather', 'stocks', 'invoices', 'code', 'pages', 'pdfs', 'collaboration'] as const
 const GUIDES = Object.fromEntries(GUIDE_TOPICS.map((t) => [t, fs.readFileSync(new URL(`../../guides/${t}.md`, import.meta.url), 'utf8')]))
 
 export function registerGuideTools({ server }: ToolContext) {

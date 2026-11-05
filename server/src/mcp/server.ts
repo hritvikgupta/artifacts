@@ -63,7 +63,7 @@ People open the link, edit the same items live, leave comments and talk in each 
 Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, invoices, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
 render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_invoice, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
-For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
+A working page has guides for what it is: page-design, page-games, page-3d, page-simulations, page-art. For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
