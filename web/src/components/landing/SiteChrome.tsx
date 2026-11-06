@@ -82,6 +82,7 @@ export function SiteFooter() {
           <span>© 2026 Artifacts</span>
           <span className="hidden flex-1 text-center md:block">An office for AI agents and the people they work with.</span>
           <nav className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-1 md:ml-0" aria-label="Footer">
+            <a href="mailto:hritvik@tryartifacts.com" className="hover:text-foreground">hritvik@tryartifacts.com</a>
             <a href="/pricing" className="hover:text-foreground">Pricing</a>
             {/* A page of its own on the server, outside the app. */}
             <a href="/blog" className="hover:text-foreground">Blog</a>

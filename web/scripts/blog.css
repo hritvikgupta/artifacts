@@ -141,9 +141,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; color: var(--ink); t
 footer { background: #18181b; color: #a1a1aa; font-size: 14px; }
 footer .bar { min-height: 64px; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; }
 footer .line { flex: 1; text-align: center; }
-footer nav { display: flex; gap: 20px; }
+footer nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; }
 footer a { text-decoration: none; }
 footer a:hover { color: #f4f4f5; }
+/* The line needs the room on one line, or it goes. */
+@media (max-width: 1000px) {
+  footer .line { display: none; }
+  footer nav { margin-left: auto; }
+}
 
 @media (max-width: 720px) {
   .bar { padding: 0 16px; gap: 12px; }
@@ -155,6 +160,4 @@ footer a:hover { color: #f4f4f5; }
   .lead { font-size: 17px; }
   .prose h2 { font-size: 1.55rem; }
   .cta { padding: 24px; }
-  footer .line { display: none; }
-  footer nav { margin-left: auto; }
 }

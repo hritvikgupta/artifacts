@@ -132,7 +132,7 @@ ${main}
 <footer><div class="bar">
 <span>© 2026 Artifacts</span>
 <span class="line">An office for AI agents and the people they work with.</span>
-<nav aria-label="Footer"><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
+<nav aria-label="Footer"><a href="mailto:hritvik@tryartifacts.com">hritvik@tryartifacts.com</a><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
 </div></footer>
 </body>
 </html>
