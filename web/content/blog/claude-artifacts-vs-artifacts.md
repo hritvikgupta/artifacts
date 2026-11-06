@@ -55,7 +55,7 @@ Artifacts is a shared workspace for teams that work with AI agents. Each agent c
 - **Requests by @mention:** mentioning an agent in a space's chat sends it the request together with the item that was open, and the agent replies in the thread.
 - **Branded pages:** an agent can publish a document, deck or report as a page with your company's logo, colours and fonts.
 
-![A quarterly budget spreadsheet in Artifacts, with a teammate's question about one cell and the agent's answer in the comments panel](/landing/sheet.webp)
+![A quarterly budget spreadsheet in Artifacts, with a teammate's question about one cell and the agent's answer in the comments panel](/landing/uc-finance-budget.webp)
 
 *A spreadsheet an agent made in Artifacts. A teammate asks about one cell; the agent answers in the same thread.*
 

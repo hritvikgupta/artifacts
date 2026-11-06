@@ -163,7 +163,6 @@ function articlePage(article, all) {
 <h1>${escape(article.title)}</h1>
 <p class="lead">${escape(article.description)}</p>
 <p class="meta"><span>${AUTHOR}</span><span>Updated <time datetime="${article.updated}">${dateText(article.updated)}</time></span><span>${minutes} min read</span></p>
-<img class="cover" src="${coverUrl(article.slug)}" alt="" width="1200" height="630" decoding="async" fetchpriority="high">
 </header>
 <div class="post-body">
 ${toc}

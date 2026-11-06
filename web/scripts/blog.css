@@ -50,7 +50,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; color: var(--ink); t
 
 /* Post header */
 .post { max-width: 1112px; margin: 0 auto; }
-.post-head { max-width: 800px; margin: 0 auto; padding: 48px 0 0; }
+.post-head { max-width: 720px; margin: 0 auto; padding: 48px 0 0; }
 .crumbs { display: flex; gap: 8px; font-size: 14px; color: var(--faint); }
 .crumbs a { text-decoration: none; color: var(--blue); }
 .crumbs a:hover { text-decoration: underline; }
@@ -59,7 +59,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; color: var(--ink); t
 .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 20px 0 0; font-size: 14px; color: var(--faint); }
 .meta span + span::before { content: '·'; margin-right: 18px; color: #d4d4d8; }
 .meta span:first-child { color: var(--text); font-weight: 500; }
-.cover { display: block; width: 100%; margin: 32px 0 0; border-radius: 16px; border: 1px solid var(--line); }
 
 /* Post body: contents on the left on wide screens, the article beside it */
 .post-body { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 720px; margin: 0 auto; padding: 8px 0 24px; }
@@ -152,8 +151,6 @@ footer a:hover { color: #f4f4f5; }
   .top nav a.quiet { display: none; }
   .top nav a { padding: 6px 10px; }
   .post-head { padding-top: 28px; }
-  /* On a phone the cover only repeats the title above it. */
-  .cover { display: none; }
   .meta span + span::before { display: none; }
   .lead { font-size: 17px; }
   .prose h2 { font-size: 1.55rem; }
