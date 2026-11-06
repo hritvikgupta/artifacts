@@ -101,7 +101,7 @@ try {
   const pricingBody = await page.evaluate(() => document.getElementById('root').innerHTML)
   if (!pricingBody.includes('<h1')) throw new Error('the rendered pricing page has no heading')
   const pricingTitle = await page.title()
-  const pricingDescription = 'Artifacts pricing: Free, for 1 member with all 23 artifact types; Starter, $10 a month for 2 team members and 50 artifacts a month; Team, $30 a month for up to 10 team members and unlimited artifacts. Starter and Team are coming soon.'
+  const pricingDescription = 'Artifacts pricing: Free, for 1 member with all 24 artifact types; Starter, $10 a month for 2 team members and 50 artifacts a month; Team, $30 a month for up to 10 team members and unlimited artifacts. Starter and Team are coming soon.'
   const pricingHead = [
     `<link rel="canonical" href="${SITE}/pricing" />`,
     '<meta property="og:site_name" content="Artifacts" />',

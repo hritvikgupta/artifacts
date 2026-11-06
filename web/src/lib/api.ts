@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice' | 'wiki'
 
 export type User = { id: string; email: string; name: string; color: string }
 /** The person signed in, with the notices (lib/notices.ts) they have closed. */
@@ -28,6 +28,8 @@ export type Item = {
   position: number
   /** A PDF's file; a map's subtitle and places; a comparison's criteria and options; a product catalog's products. */
   data: {
+    /** A wiki page: the page it sits under. */
+    parent?: string
     fileId?: string
     fileName?: string
     size?: number
@@ -476,6 +478,8 @@ export type Anchor =
   | { kind: 'event'; id: string; label: string }
   /** A price line of an invoice, by its id; `label` is its item. */
   | { kind: 'clause'; id: string; label: string }
+  /** A block of a wiki page, by its id; `label` is its text. */
+  | { kind: 'block'; id: string; label: string }
   /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
   | { kind: 'moment'; at: number; label: string }
   /** A spot on a picture, 0–1 across and down from its top left. */

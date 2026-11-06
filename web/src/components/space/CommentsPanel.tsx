@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, Box, CalendarDays, Check, ChartCandlestick, ChevronRight, ClipboardList, Clock, Crosshair, ReceiptText, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow } from 'lucide-react'
+import { Bot, Box, CalendarDays, Check, ChartCandlestick, ChevronRight, ClipboardList, Clock, Crosshair, ReceiptText, Columns3, FileCode2, GanttChart, Image, LayoutDashboard, MapPin, MessageSquarePlus, RotateCcw, ShoppingBag, SquareKanban, Table2, Trash2, Vote, Workflow, BookOpenText } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentBadge } from '@/components/AgentBadge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -118,6 +118,14 @@ function AnchorLabel({ anchor, itemType }: { anchor: Anchor; itemType?: ItemType
     return (
       <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 ring-1 ring-sky-200 ring-inset">
         <Box className="size-3 shrink-0" />
+        <span className="truncate">{anchor.label}</span>
+      </span>
+    )
+  }
+  if (anchor.kind === 'block') {
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium text-stone-800 ring-1 ring-stone-200">
+        <BookOpenText className="size-3 shrink-0" />
         <span className="truncate">{anchor.label}</span>
       </span>
     )
@@ -413,6 +421,8 @@ export function CommentsPanel(props: Props) {
                           ? 'Open an event, then comment on it.'
                         : item.type === 'invoice'
                           ? 'Click a price line, then comment on it.'
+                        : item.type === 'wiki'
+                          ? 'Click in a block, then comment on it.'
                         : item.type === 'scene'
                           ? 'Click a point on an object, then comment on it.'
                         : item.type === 'media'

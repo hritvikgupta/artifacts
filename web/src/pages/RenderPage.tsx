@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { CompareView } from '@/components/space/CompareView'
@@ -19,6 +19,8 @@ import { TimelineView } from '@/components/space/TimelineView'
 import { api, type SpaceDetail, type Thread } from '@/lib/api'
 
 const noop = () => {}
+// The block editor is large, so only a wiki page loads it.
+const WikiView = lazy(() => import('@/components/space/WikiView').then((m) => ({ default: m.WikiView })))
 /** A moment from the address: seconds ("83") or minutes and seconds ("1:23"). */
 const parseAt = (v: string) => v.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 
@@ -36,7 +38,7 @@ export function RenderPage() {
   const [ready, setReady] = useState(false)
   // Views that load their own data (a dashboard's numbers) say when they have it.
   const [viewReady, setViewReady] = useState(false)
-  const ownData = item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather' || item?.type === 'stock' || item?.type === 'invoice'
+  const ownData = item?.type === 'wiki' || item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather' || item?.type === 'stock' || item?.type === 'invoice'
   const onReady = useCallback(() => setViewReady(true), [])
 
   useEffect(() => {
@@ -80,6 +82,10 @@ export function RenderPage() {
         <InvoiceView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
       ) : item.type === 'calendar' ? (
         <CalendarView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} initialDate={params.get('date') ?? undefined} />
+      ) : item.type === 'wiki' ? (
+        <Suspense fallback={null}>
+          <WikiView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
+        </Suspense>
       ) : item.type === 'catalog' ? (
         <ProductsView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialProduct={params.get('product') ?? undefined} />
       ) : (

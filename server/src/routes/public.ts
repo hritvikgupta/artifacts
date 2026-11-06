@@ -23,6 +23,7 @@ import { brandView, listBrands, spaceBrand } from '../brands.ts'
 import { db } from '../db.ts'
 import { type FormData, formData, lookOf, submitVisitorResponse, visitorResponse } from '../forms/form.ts'
 import { paymentOf } from '../invoices/invoice.ts'
+import { publicLinks, type WikiBlock } from '../wiki/wiki.ts'
 import { filePath } from '../items.ts'
 import {
   chosenFrames, copyPublished, designFrames, type DesignFrame, ensureVersion, linkedItem, makePart, publish, publishedItem, publishedPart, publishState, setPublishOptions, unpublish,
@@ -379,6 +380,14 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.body(new Uint8Array(await part(o, `board:${path}`)), 200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': 'sandbox', 'cache-control': 'no-store' })
   })
 
+  /** A wiki page as published: its blocks, and what it may say about the items they link to. */
+  app.get('/wiki', async (c) => {
+    const o = await open(c)
+    kind(o, 'wiki')
+    const { blocks } = await partJson<{ blocks: WikiBlock[] }>(o, 'wiki')
+    return c.json({ blocks: JSON.parse(JSON.stringify(blocks).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)), links: publicLinks(blocks) })
+  })
+
   /** A code item's files, to read. */
   app.get('/code', async (c) => {
     const o = await open(c)
@@ -404,7 +413,7 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     const file = storedFile(id)
     const { data } = await shown(o)
     // A scene's models and pictures are in its objects, published beside its settings.
-    const named = JSON.stringify(data) + (o.item.type === 'scene' ? JSON.stringify(await partJson(o, 'scene')) : '')
+    const named = JSON.stringify(data) + (o.item.type === 'scene' ? JSON.stringify(await partJson(o, 'scene')) : o.item.type === 'wiki' ? JSON.stringify(await partJson(o, 'wiki')) : '')
     if (!file || file.space_id !== o.item.space_id || !named.includes(`/api/uploads/${id}`) || !fs.existsSync(uploadPath(id))) {
       throw new HTTPException(404, { message: 'No file.' })
     }

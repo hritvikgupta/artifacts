@@ -25,6 +25,7 @@ import { cleanChapters, cleanTranscript, type MediaData } from './media/media.ts
 import { newWeatherData } from './weather/weather.ts'
 import { newStockData } from './stocks/stocks.ts'
 import { type InvoiceChanges, type LineInput, newInvoice } from './invoices/invoice.ts'
+import { type BlockInput, createWikiState, wikiChannel } from './wiki/wiki.ts'
 import { syncRow } from './invoices/list.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
@@ -272,6 +273,20 @@ export function filePath(fileId: string) {
   return path.join(FILES_DIR, `${fileId}.pdf`)
 }
 
+/** A wiki page: its first blocks, and the page it sits under, if any. */
+export function createWikiItem(spaceId: string, actor: Actor, title: string, input: { blocks?: BlockInput[]; parent?: string } = {}) {
+  const parent = input.parent ? getItem(input.parent) : null
+  if (input.parent && (parent?.space_id !== spaceId || parent.type !== 'wiki')) throw new HTTPException(400, { message: `${input.parent} is not a wiki page of this space.` })
+  const item = createItem(spaceId, 'wiki', title, actor, input.parent ? { parent: input.parent } : {})
+  try {
+    createWikiState(item, input.blocks ?? [], actor)
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+  return item
+}
+
 /** A code item: its files (a README for one made empty), as version 1. */
 export function createCodeItem(spaceId: string, actor: Actor, title: string, files?: Files, message = 'Created') {
   const item = createItem(spaceId, 'code', title, actor)
@@ -347,6 +362,7 @@ export async function removeItem(item: Item) {
   }
   if (item.type === 'sheet') hocuspocus.closeConnections(`sheet.${item.id}`)
   if (item.type === 'code' || item.type === 'page') hocuspocus.closeConnections(codeChannel(item.id))
+  if (item.type === 'wiki') hocuspocus.closeConnections(wikiChannel(item.id))
   if (item.type === 'slides') {
     decks.drop(item.id)
     hocuspocus.closeConnections(`deck.${item.id}`)

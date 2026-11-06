@@ -12,7 +12,7 @@ import { typingIn, useShell } from '@/lib/shell'
  * Every word typed has to appear in the entry (its name first): "q4 budget" finds "Q4 budget", not
  * any entry whose letters happen to come in that order. Name matches rank above other matches.
  */
-function matchWords(value: string, search: string, keywords?: string[]) {
+export function matchWords(value: string, search: string, keywords?: string[]) {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return 1
   const name = (keywords?.[0] ?? '').toLowerCase()

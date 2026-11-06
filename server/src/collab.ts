@@ -8,6 +8,7 @@
  *   deck.<id>   slide deck edits as ordered DeckCraft steps (stateless messages, slides/engine.ts)
  *   word.<id>   document edits as ordered WordCraft steps (stateless messages, words/engine.ts)
  *   code.<id>   a code item's or a working page's files (Yjs, persisted in doc_state, versions in code/versions.ts)
+ *   wiki.<id>   a wiki page's blocks (Yjs, persisted in doc_state, wiki/wiki.ts)
  */
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
@@ -27,11 +28,11 @@ import type { Step as WordStep } from './words/craft.ts'
 import { words } from './words/engine.ts'
 import { atLeast, getItem, markItemEdited, type Role, roleIn, roleOfItem } from './spaces.ts'
 
-export type CollabContext = { user: User; role: Role; kind: 'space' | 'doc' | 'sheet' | 'deck' | 'word' | 'code'; id: string }
+export type CollabContext = { user: User; role: Role; kind: 'space' | 'doc' | 'sheet' | 'deck' | 'word' | 'code' | 'wiki'; id: string }
 
 /** Channel kind → the item types it carries. */
-const ITEM_KIND: Record<string, string[]> = { doc: ['doc'], sheet: ['sheet'], deck: ['slides'], word: ['doc'], code: ['code', 'page'] }
-const STORED_KINDS = new Set(['doc', 'code'])
+const ITEM_KIND: Record<string, string[]> = { doc: ['doc'], sheet: ['sheet'], deck: ['slides'], word: ['doc'], code: ['code', 'page'], wiki: ['wiki'] }
+const STORED_KINDS = new Set(['doc', 'code', 'wiki'])
 /** Who typed in each code document since it was last stored, for the version their edits go into. */
 const lastEditor = new Map<string, string>()
 
@@ -79,10 +80,10 @@ export const hocuspocus = new Hocuspocus<CollabContext>({
     } else if (kind === 'space') role = roleIn(id, user.id)
     else throw new Error('Unknown document.')
     if (!role) throw new Error('No access.')
-    // Docs hold Yjs content (comment highlights live in the doc, so commenters write there); code is
-    // typed by editors only (its comments are threads beside it); the other channels are presence +
-    // messages only.
-    connectionConfig.readOnly = kind === 'doc' ? !atLeast(role, 'comment') : kind === 'code' ? !atLeast(role, 'edit') : true
+    // Docs hold Yjs content (comment highlights live in the doc, so commenters write there); code and
+    // wiki pages are typed by editors only (their comments are threads beside them); the other channels
+    // are presence + messages only.
+    connectionConfig.readOnly = kind === 'doc' ? !atLeast(role, 'comment') : kind === 'code' || kind === 'wiki' ? !atLeast(role, 'edit') : true
     return { user, role, kind, id } as CollabContext
   },
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Download, Globe, MessageSquare, MessagesSquare, MoreHorizontal, Plus, Share2, Trash2 } from 'lucide-react'
@@ -20,6 +20,7 @@ import { type ProductSelection, ProductsView } from '@/components/space/Products
 import { type CalendarSelection, CalendarView } from '@/components/space/CalendarView'
 import { type InvoiceSelection, InvoiceView } from '@/components/space/InvoiceView'
 import { type KanbanSelection, KanbanView } from '@/components/space/KanbanView'
+import type { WikiSelection } from '@/components/space/WikiView'
 import { type MediaSelection, MediaView, timeLabel } from '@/components/space/MediaView'
 import { type SceneSelection, SceneView } from '@/components/space/SceneView'
 import { WeatherView } from '@/components/space/WeatherView'
@@ -52,6 +53,9 @@ import { useMe } from '@/lib/auth'
 import { timeAgo } from '@/lib/format'
 import { selectionAnchor, type SheetSelection } from '@/lib/sheet'
 import { cn } from '@/lib/utils'
+
+// The block editor is large, so only a wiki page loads it.
+const WikiView = lazy(() => import('@/components/space/WikiView').then((m) => ({ default: m.WikiView })))
 
 export function SpacePage() {
   const { spaceId = '', itemId } = useParams()
@@ -105,6 +109,7 @@ export function SpacePage() {
   const [databaseRecord, setDatabaseRecord] = useState<DatabaseSelection | null>(null)
   const [product, setProduct] = useState<ProductSelection | null>(null)
   const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
+  const [wikiBlock, setWikiBlock] = useState<WikiSelection | null>(null)
   const [calendarEvent, setCalendarEvent] = useState<CalendarSelection | null>(null)
   const [invoiceLine, setInvoiceLine] = useState<InvoiceSelection | null>(null)
   const [mediaSpot, setMediaSpot] = useState<MediaSelection | null>(null)
@@ -131,6 +136,7 @@ export function SpacePage() {
     setWeatherPlace(null)
     setStockTicker(null)
     setInvoiceLine(null)
+    setWikiBlock(null)
   }, [itemId])
 
   // The open item's publishing, for the top bar: Publish, Published, or Publish changes.
@@ -415,6 +421,11 @@ export function SpacePage() {
               {item.type === 'stock' && <StockView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setStockTicker} />}
               {item.type === 'scene' && <SceneView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setScenePoint} />}
               {item.type === 'invoice' && <InvoiceView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setInvoiceLine} />}
+              {item.type === 'wiki' && (
+                <Suspense fallback={<div className="h-full bg-background" />}>
+                  <WikiView key={item.id} item={item} role={role} me={me} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setWikiBlock} />
+                </Suspense>
+              )}
               {item.type === 'calendar' && (
                 <CalendarView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
               )}
@@ -558,6 +569,8 @@ export function SpacePage() {
                                       ? { label: `Comment on ${scenePoint.name}`, start: () => startComment({ anchor: { kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name } }) }
                                     : item.type === 'invoice' && invoiceLine
                                       ? { label: `Comment on ${invoiceLine.label}`, start: () => startComment({ anchor: { kind: 'clause', id: invoiceLine.id, label: invoiceLine.label } }) }
+                                    : item.type === 'wiki' && wikiBlock
+                                      ? { label: `Comment on ${wikiBlock.label}`, start: () => startComment({ anchor: { kind: 'block', id: wikiBlock.id, label: wikiBlock.label } }) }
                                     : item.type === 'calendar' && calendarEvent
                                       ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection

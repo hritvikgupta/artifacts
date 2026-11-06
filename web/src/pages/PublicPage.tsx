@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Copy, Download, ExternalLink, MessageSquare, Pencil, Plus } from 'lucide-react'
@@ -31,6 +31,9 @@ import { cn } from '@/lib/utils'
 import { api, ApiError, atLeast, type Item, type PublicMeta, ROLE_LABEL, type SpaceSummary } from '@/lib/api'
 
 const noop = () => {}
+
+// The block editor is large, so only a wiki page loads it.
+const WikiPublic = lazy(() => import('@/components/space/WikiView').then((m) => ({ default: m.WikiPublic })))
 
 /** /p/<slug>: a published item, for anyone. */
 export function PublishedPage() {
@@ -144,7 +147,7 @@ function PublicItemPage({ source }: { source: string }) {
 }
 
 /** The item itself, by kind: what its own page shows, read-only. */
-function PublicBody({ item, source, base }: { item: Item; source: string; base: string }) {
+export function PublicBody({ item, source, base }: { item: Item; source?: string; base: string }) {
   const view = { item, threads: [], activeThreadId: null, onFocusThread: noop, onSelection: noop }
   switch (item.type) {
     case 'doc':
@@ -153,7 +156,7 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
     case 'slides':
       return <PublicSlides file={`${base}/pdf`} />
     case 'sheet':
-      return <PublicSheet source={source} />
+      return <PublicSheet source={source!} />
     case 'compare':
       return <CompareView {...view} role="view" />
     case 'dashboard':
@@ -187,11 +190,17 @@ function PublicBody({ item, source, base }: { item: Item; source: string; base: 
     case 'stock':
       return <StockView {...view} role="view" />
     case 'design':
-      return <PublicDesign source={source} base={base} />
+      return <PublicDesign source={source!} base={base} />
     case 'code':
-      return <PublicCode source={source} />
+      return <PublicCode source={source!} />
     case 'page':
       return <PublicWorkingPage base={base} title={item.title} />
+    case 'wiki':
+      return (
+        <Suspense fallback={<div className="h-full bg-background" />}>
+          <WikiPublic source={source!} title={item.title} />
+        </Suspense>
+      )
   }
 }
 

@@ -24,11 +24,12 @@ import { type FormData, formData, surveyJson } from './forms/form.ts'
 import { type Calendar, copyEvents, resolveCalendar } from './calendars/calendar.ts'
 import { copyInvoice, invoiceData } from './invoices/invoice.ts'
 import { syncRow } from './invoices/list.ts'
+import { copyableBlocks, readBlocks, type WikiBlock } from './wiki/wiki.ts'
 import { copyObjects, resolveScene, type Scene } from './scenes/scene.ts'
 import { type KanbanSource, kanbanData, publicBoard, resolveKanban } from './kanbans/kanban.ts'
 import { pollData, publicResults } from './polls/polls.ts'
 import { connectVotes } from './polls/target.ts'
-import { createCodeItem, createDocItem, createPageItem, createPdfItem, createSheetFromFile, createSlidesItem, filePath } from './items.ts'
+import { createCodeItem, createDocItem, createPageItem, createPdfItem, createSheetFromFile, createSlidesItem, filePath, createWikiItem } from './items.ts'
 import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
 import { createItem, getItem, type Item, requireItem, requireSpace, roleIn } from './spaces.ts'
@@ -98,6 +99,9 @@ export async function contentHash(item: Item): Promise<string> {
     case 'code':
     case 'page':
       h.update(JSON.stringify(sortedFiles(await readFiles(item.id))))
+      break
+    case 'wiki':
+      h.update(JSON.stringify(readBlocks(item.id)))
       break
     default:
       h.update(JSON.stringify(contentData(item)))
@@ -188,6 +192,8 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
       return json(snapshot(item))
     case 'poll.results':
       return json(publicResults(item))
+    case 'wiki.wiki':
+      return json({ blocks: readBlocks(item.id) })
     case 'kanban.kanban':
       return json(publicBoard(resolveKanban(item)))
     case 'kanban.data-sources': {
@@ -243,6 +249,7 @@ function partNames(item: Item): string[] {
     weather: [],
     stock: [],
     invoice: [],
+    wiki: ['wiki'],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -450,6 +457,8 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
       return createItem(spaceId, item.type, title, actor, data(meta.data))
     case 'invoice':
       return createItem(spaceId, 'invoice', title, actor, copyInvoice(data(meta.data), spaceId))
+    case 'wiki':
+      return createWikiItem(spaceId, actor, title, { blocks: copyableBlocks(data(publishedJson<{ blocks: WikiBlock[] }>(item.id, 'wiki')!.blocks)) })
     case 'kanban': {
       // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.
       const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }

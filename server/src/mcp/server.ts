@@ -35,6 +35,7 @@ import { registerWeatherTools } from './tools/weather.ts'
 import { registerStockTools } from './tools/stocks.ts'
 import { registerInvoiceTools } from './tools/invoices.ts'
 import { registerPollTools } from './tools/polls.ts'
+import { registerWikiTools } from './tools/wikis.ts'
 import { PUBLIC_URL } from './util.ts'
 
 export const INSTRUCTIONS = `Artifacts is a shared workspace where you publish work for a team as real files, not chat text.
@@ -54,21 +55,23 @@ zoom into, click and comment on), weather maps (cities, states and countries wit
 forecasts over heat maps of temperature, rain, wind, clouds and pressure for the next ten days), stock charts
 (stocks, ETFs, indexes and crypto with their live prices: a chart over a day to their whole history and a table
 under it), invoices (the bill a client pays: numbered, due on a day, with how to pay; marked paid when the money
-arrives; listed one row each in a sheet or database of the space), code
+arrives; listed one row each in a sheet or database of the space), wiki pages (Notion-style pages of blocks: headings,
+lists, to-dos, toggles, callouts, tables and pictures, with pages inside pages and the space's databases, boards and
+calendars shown in the page), code
 (files people read, edit together and review as diffs), working pages (HTML, CSS and JavaScript that run: calculators,
 quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
-Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, invoices, code, pages, pdfs) and follow it:
+Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, wikis, invoices, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
-render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_invoice, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
+render_compare, render_dashboard, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_wiki, render_invoice, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
 A working page has guides for what it is: page-design, page-games, page-3d, page-simulations, page-art. For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
   guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, stocks: registerStockTools, invoices: registerInvoiceTools, pdfs: registerPdfTools,
-  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools,
+  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools,
 }
 
 /** Folio's MCP server for one caller, with all its tools. */

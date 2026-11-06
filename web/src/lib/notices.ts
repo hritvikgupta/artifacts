@@ -41,7 +41,7 @@ export const GUIDE: Notice = {
   imageAlt: 'A dashboard in Artifacts with a teammate’s comment on its revenue chart',
   steps: [
     'Connect Claude Code, Codex or any MCP agent on the Agents page.',
-    'Ask your agent for the work: a spreadsheet, document, deck or any of the 23 artifact types, in a space.',
+    'Ask your agent for the work: a spreadsheet, document, deck or any of the 24 artifact types, in a space.',
     'Share the space. Your team edits, comments and @mentions the agent in the same work.',
   ],
   action: { label: 'Connect your agent', href: '/settings#agents' },

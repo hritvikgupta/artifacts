@@ -6,6 +6,9 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
+/* BlockNote's editor (wiki pages) is drawn with Tailwind classes kept in its package. */
+@source "../../node_modules/@blocknote/shadcn";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -283,3 +286,26 @@
   *:has(.print-sheet) { overflow: visible !important; height: auto !important; max-height: none !important; position: static !important; background: none !important; }
   .print-sheet { position: absolute !important; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 }
+
+/* Wiki pages: the text in the app's ink, and headings under the page's title, in Notion's sizes. */
+[data-wiki-page] .bn-root { --bn-colors-editor-text: var(--foreground); --bn-colors-editor-background: transparent; }
+[data-wiki-page] [data-content-type="heading"] { --level: 1.875em; font-weight: 650; letter-spacing: -0.01em; }
+[data-wiki-page] [data-content-type="heading"][data-level="2"] { --level: 1.5em; }
+[data-wiki-page] [data-content-type="heading"][data-level="3"] { --level: 1.25em; }
+@media (max-width: 639px) { [data-wiki-page] .bn-editor { padding-inline: 20px; } }
+[data-wiki-page] .bn-root .bn-editor a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); text-underline-offset: 3px; }
+[data-wiki-page] .bn-root .bn-editor a[data-wiki-link] { text-decoration: none; }
+/* BlockNote sets its icons' size above everything else; the / menu's are small. */
+.bn-shadcn [data-wiki-slash] svg { width: 16px; height: 16px; }
+/* A file is a link, its name underlined and not its icon. On a page people only read, a click selects nothing to mark. */
+[data-wiki-page] .bn-root .bn-editor a[data-wiki-file] { display: block; text-decoration: none; }
+[data-wiki-page] .bn-root .bn-editor a[data-wiki-file] .bn-file-name { text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); text-underline-offset: 3px; }
+[data-wiki-page] .bn-editor[contenteditable="false"] :is(.ProseMirror-selectednode > .bn-block-content, .bn-block-content.ProseMirror-selectednode) > *::after { content: none; }
+[data-wiki-page] .bn-editor[contenteditable="false"] .ProseMirror-selectednode .bn-file-name-with-icon:not(:hover) { background-color: transparent; }
+
+/* An item shown in a page looks as it does on its own: what BlockNote sets for its text is taken off it. */
+[data-wiki-frame] { white-space: normal; }
+.bn-shadcn [data-wiki-frame] svg:not([class*="size-"]) { width: revert-layer; height: revert-layer; }
+[data-wiki-page] .bn-root .bn-editor [data-wiki-frame] a { color: revert-layer; text-decoration: none; }
+.bn-default-styles [data-wiki-frame] :is(p, h1, h2, h3, h4, h5, h6) { font-size: revert-layer; margin: revert-layer; padding: revert-layer; }
+.ProseMirror [data-wiki-frame] table { border-collapse: revert-layer; table-layout: revert-layer; width: revert-layer; overflow: revert-layer; }

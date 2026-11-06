@@ -6,6 +6,7 @@
  */
 import { HTTPException } from 'hono/http-exception'
 import { invoiceData } from './invoices/invoice.ts'
+import { blockLabel, findBlock, readBlocks } from './wiki/wiki.ts'
 import { nanoid } from 'nanoid'
 import type { Actor } from './auth.ts'
 import { db, now } from './db.ts'
@@ -75,6 +76,8 @@ export type Anchor =
   | { kind: 'event'; id: string; label: string }
   /** A price line of an invoice, by its id; `label` is its item. */
   | { kind: 'clause'; id: string; label: string }
+  /** A block of a wiki page, by its id; `label` is its text. */
+  | { kind: 'block'; id: string; label: string }
   /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
   | { kind: 'moment'; at: number; label: string }
   /** A spot on a picture, from its top left (0–1 across and down); `label` says so. */
@@ -205,6 +208,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     anchor = { kind: 'card', id: card.key, label: card.title || 'Untitled card' }
   }
   if (item.type === 'invoice') anchor = invoiceAnchor(item, anchor)
+  if (item.type === 'wiki') anchor = wikiAnchor(item, anchor)
   if (item.type === 'calendar') {
     if (anchor.kind !== 'event') throw new HTTPException(400, { message: 'A comment on a calendar is on one of its events.' })
     const ev = findEvent(item, anchor.id)
@@ -236,6 +240,14 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
   )
   emitSpace(item.space_id, { type: 'comments', itemId: item.id })
   return listThreads({ spaceId: item.space_id, itemId: item.id }).find((v) => v.id === id)!
+}
+
+/** A comment on a wiki page: on one of its blocks, by id. */
+export function wikiAnchor(item: Item, anchor: Anchor): Anchor {
+  if (anchor.kind !== 'block') throw new HTTPException(400, { message: 'A comment on a wiki page is on one of its blocks.' })
+  const block = findBlock(readBlocks(item.id), anchor.id)
+  if (!block) throw new HTTPException(400, { message: `This page has no block ${anchor.id}; read_wiki lists their ids.` })
+  return { kind: 'block', id: block.id, label: blockLabel(block, item) }
 }
 
 /** A comment on an invoice: on one of its price lines, by id. */

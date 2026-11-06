@@ -32,7 +32,7 @@ export function registerAssetTools({ server, actor }: ToolContext) {
   server.registerTool(
     'add_asset',
     {
-      description: 'Store an image (PNG, JPEG, GIF, WebP, AVIF, SVG; up to 10 MB) in a space from a URL (a public address) or base64. Returns the url to use in a design (src, background-image), a document or a slide (![alt](url)).',
+      description: 'Store an image (PNG, JPEG, GIF, WebP, AVIF, SVG; up to 10 MB) in a space from a URL (a public address) or base64. Returns the url to use in a design (src, background-image), a document or a slide (![alt](url)), or a wiki page (an image block\'s props.url).',
       inputSchema: {
         space_id: z.string(),
         url: z.string().url().optional(),

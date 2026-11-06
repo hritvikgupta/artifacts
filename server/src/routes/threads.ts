@@ -51,6 +51,7 @@ const anchorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('card'), id: z.string().max(300), label: z.string().max(300) }),
   z.object({ kind: z.literal('event'), id: z.string().max(40), label: z.string().max(300) }),
   z.object({ kind: z.literal('clause'), id: z.string().max(40), label: z.string().max(300) }),
+  z.object({ kind: z.literal('block'), id: z.string().max(40), label: z.string().max(300) }),
   z.object({ kind: z.literal('moment'), at: z.number().min(0), label: z.string().max(40).default('') }),
   z.object({ kind: z.literal('spot'), x: z.number().min(0).max(1), y: z.number().min(0).max(1), label: z.string().max(80).default('') }),
   z.object({ kind: z.literal('part'), id: z.string().max(40), at: z.tuple([z.number(), z.number(), z.number()]).optional(), label: z.string().max(300).default('') }),
