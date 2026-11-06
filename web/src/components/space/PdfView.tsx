@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { atLeast, type Item, type PdfRect, type Role, type Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import '@/lib/readable-stream-iterator'
 import type { CommentDraft } from './CommentsPanel'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
