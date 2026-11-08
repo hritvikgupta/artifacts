@@ -1,10 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { createContext, type CSSProperties, type ReactNode } from 'react'
 import { Mail } from 'lucide-react'
 import { FolioMark } from '@/components/FolioMark'
 import { buttonVariants } from '@/components/ui/button'
 import type { BrandHeader, BrandView } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BrandLogo, brandStyle, inkOn, SOCIAL, useBrandDark, useBrandFonts } from './brand'
+
+/** True inside a page published with no branding: a view leaves out its own bar of counts and controls. */
+export const PlainPage = createContext(false)
 
 const PLAIN: BrandHeader = { style: 'plain', logo_size: 'md', show_title: true, nav: [], cta: null }
 
@@ -54,9 +57,11 @@ function Cover({ brand, title }: { brand: BrandView; title: string }) {
  * title, the brand's links, the page's actions and its call to action), a cover band when the brand
  * has one, the item in the middle on the brand's page colour, and the footer (its line, links,
  * contact address, social links). Without a brand, the space's name stands in for the logo.
- * `dark` forces the light or dark set (the brand editor's preview).
+ * `dark` forces the light or dark set (the brand editor's preview). `plain` (published with no
+ * branding): only the item, filling the window, without the brand, its header, its footer or the
+ * page's buttons, with space above and below it.
  */
-export function PublicFrame({ brand, fallbackName, title, actions, children, className, dark: force }: {
+export function PublicFrame({ brand, fallbackName, title, actions, children, className, dark: force, plain }: {
   brand: BrandView | null
   fallbackName: string
   /** The item's title. */
@@ -65,9 +70,19 @@ export function PublicFrame({ brand, fallbackName, title, actions, children, cla
   children: ReactNode
   className?: string
   dark?: boolean
+  plain?: boolean
 }) {
   useBrandFonts(brand?.font_href)
   const dark = useBrandDark(brand?.theme, force)
+  if (plain) {
+    return (
+      <PlainPage.Provider value>
+        <div className={cn('flex flex-col bg-background py-6 text-foreground sm:py-8', className)}>
+          <main className="min-h-0 flex-1">{children}</main>
+        </div>
+      </PlainPage.Provider>
+    )
+  }
   const header = brand?.header ?? PLAIN
   const headerBg = brand && header.style === 'brand' ? brand.color : brand && header.style === 'dark' ? brand.palette.dark.surface || '#111113' : null
   const logo = brand ? (

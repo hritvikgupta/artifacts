@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Model } from 'survey-core'
 import { Survey } from 'survey-react-ui'
@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api, type FormAnswer, type FormInfo, type FormResponses, type Item, type QuestionSummary, type Thread } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { PlainPage } from '@/components/brand/PublicFrame'
 import { FormCustomize, SidePanel, useLookStyle } from './FormLook'
 
 /** What a new comment would be on: a question. */
@@ -175,6 +176,8 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
   const [sent, setSent] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const mine = info.data?.mine ?? null
+  // Published with no branding: only the form, without the bar of its question count.
+  const plain = useContext(PlainPage) && !!source
 
   useEffect(() => {
     if (!info.data) return
@@ -234,12 +237,13 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
     model.onAfterRenderQuestion.add((_, options) => {
       const el = options.htmlElement
       el.dataset.question = options.question.name
-      // Choosing a question to comment on is a click on its title or around it; answering it (typing,
-      // picking a choice, a rating, a date) is not, so filling in the form leaves no outline.
+      // Choosing a question to comment on is a click on its title. Answering it (a click anywhere in
+      // its answers, beside a choice too) is not, so filling in the form leaves no outline; a public
+      // page has no comments, so nothing there is chosen.
+      if (source) return
       el.addEventListener('click', (e) => {
-        const control = (e.target as HTMLElement).closest('input, textarea, select, button, label, a, video, iframe, [role="radio"], [role="checkbox"], [role="combobox"], [role="option"], [role="listbox"], [role="slider"], [contenteditable="true"]')
-        if (control && control !== el && el.contains(control)) return
-        setSelected(options.question.name)
+        const header = (e.target as HTMLElement).closest('.sd-question__header')
+        if (header && el.contains(header)) setSelected(options.question.name)
       })
     })
     model.onComplete.add((sender, options) => {
@@ -298,7 +302,7 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
 
   return (
     <div className={cn('flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
+      <div className={cn('flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3', plain && 'hidden')}>
         <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {data.closed ? (
             <span className="inline-flex items-center gap-1.5">

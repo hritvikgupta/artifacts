@@ -97,13 +97,14 @@ export function registerSpaceTools({ server, actor }: ToolContext) {
         item_id: z.string(),
         allow_download: z.boolean().optional().describe('Visitors can download it: a sheet as .xlsx, a document, deck or PDF as PDF. Left out: unchanged (off on a first publish).'),
         allow_copy: z.boolean().optional().describe('Signed-in visitors can make a copy in their own space. Left out: unchanged (off on a first publish).'),
+        plain: z.boolean().optional().describe("true: only the item on a padded page, without the brand's header and footer; false: with them. Left out: unchanged (with them on a first publish)."),
       },
     },
-    run(async ({ item_id, allow_download, allow_copy }: { item_id: string; allow_download?: boolean; allow_copy?: boolean }) => {
+    run(async ({ item_id, allow_download, allow_copy, plain }: { item_id: string; allow_download?: boolean; allow_copy?: boolean; plain?: boolean }) => {
       const item = publishableItem(item_id, actor)
       const published = (await publishState(item)).published
       const changed = published && (await differsFromPublished(item))
-      setPublishOptions(item, { download: allow_download, copy: allow_copy })
+      setPublishOptions(item, { download: allow_download, copy: allow_copy, plain })
       if (!published || changed) await publish(item)
       const now = await publishState(getItem(item.id)!)
       const brand = spaceBrand(item.space_id)
@@ -114,6 +115,7 @@ export function registerSpaceTools({ server, actor }: ToolContext) {
         done: !published ? 'published' : changed ? 'published its changes' : 'already published with no changes since',
         allow_download: now.download,
         allow_copy: now.copy,
+        page: now.plain ? 'plain: only the item, without header and footer' : 'with the brand’s header and footer',
         brand: brand ? brand.name : 'none: the page shows the space’s name instead of a logo',
       }
     }),

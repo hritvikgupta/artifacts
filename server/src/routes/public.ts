@@ -66,7 +66,7 @@ publicRoutes.get('/items/:id/publish', async (c) => {
 
 /** Publishes the item when it is not on the web yet, and sets the page's options (which publish nothing new). */
 publicRoutes.put('/items/:id/publish', async (c) => {
-  const b = await body(c, z.object({ download: z.boolean().optional(), copy: z.boolean().optional(), frames: z.array(z.string().max(300)).max(200).optional() }))
+  const b = await body(c, z.object({ download: z.boolean().optional(), copy: z.boolean().optional(), plain: z.boolean().optional(), frames: z.array(z.string().max(300)).max(200).optional() }))
   const { item, actor } = ownerItem(c)
   setPublishOptions(item, b)
   if (!(await publishState(item)).published) await publish(item)
@@ -98,6 +98,8 @@ type Opened = {
   linkRole: Role | null
   download: boolean
   copy: boolean
+  /** Only the item on a padded page, without the brand's header and footer. */
+  plain: boolean
 }
 
 const notFound = () => new HTTPException(404, { message: 'This page is not available. It may have been unpublished, or its link reset.' })
@@ -107,8 +109,8 @@ async function bySlug(c: Context): Promise<Opened> {
   const item = publishedItem(slug)
   if (!item) throw notFound()
   await ensureVersion(item)
-  const r = db.prepare('SELECT publish_download, publish_copy FROM items WHERE id = ?').get(item.id) as { publish_download: number; publish_copy: number }
-  return { item, via: 'publish', base: `/api/public/p/${slug}`, linkRole: null, download: !!r.publish_download, copy: !!r.publish_copy }
+  const r = db.prepare('SELECT publish_download, publish_copy, publish_plain FROM items WHERE id = ?').get(item.id) as { publish_download: number; publish_copy: number; publish_plain: number }
+  return { item, via: 'publish', base: `/api/public/p/${slug}`, linkRole: null, download: !!r.publish_download, copy: !!r.publish_copy, plain: !!r.publish_plain }
 }
 
 async function byLink(c: Context): Promise<Opened> {
@@ -117,7 +119,7 @@ async function byLink(c: Context): Promise<Opened> {
   const item = linkedItem(itemId, token)
   if (!item) throw notFound()
   const r = db.prepare('SELECT share_role FROM items WHERE id = ?').get(item.id) as { share_role: Role }
-  return { item, via: 'link', base: `/api/public/l/${itemId}/${token}`, linkRole: r.share_role, download: false, copy: false }
+  return { item, via: 'link', base: `/api/public/l/${itemId}/${token}`, linkRole: r.share_role, download: false, copy: false, plain: false }
 }
 
 /** One part of what the page shows: the published version's, or (through a link) made from the item now. */
@@ -204,6 +206,7 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
       brand: brand ? brandView(brand) : null,
       download: o.download,
       copy: o.copy,
+      plain: o.plain,
       viewer: actor && !actor.agentId ? { signed_in: true, name: actor.user.name, open: role ? `/s/${space.id}/${item.id}` : null } : { signed_in: false, name: null, open: null },
     })
   })

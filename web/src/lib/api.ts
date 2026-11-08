@@ -562,6 +562,8 @@ export type PublishInfo = {
   published_at: number | null
   download: boolean
   copy: boolean
+  /** Only the item on a padded page, without the brand's header and footer. */
+  plain: boolean
   /** Edited since it was published: the public page still shows the published version. */
   changed: boolean
   /** A design: everything on its canvas, and which of it is chosen to publish. */
@@ -591,6 +593,7 @@ export type PublicMeta = {
   brand: BrandView | null
   download: boolean
   copy: boolean
+  plain: boolean
   viewer: { signed_in: boolean; name: string | null; open: string | null }
 }
 export type GoogleFont = { family: string; category: string; weights: string; italics: boolean }

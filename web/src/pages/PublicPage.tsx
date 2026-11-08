@@ -138,7 +138,7 @@ function PublicItemPage({ source }: { source: string }) {
 
   return (
     <>
-      <PublicFrame brand={m.brand} fallbackName={m.space.title} actions={actions} title={it.title} className="h-svh">
+      <PublicFrame brand={m.brand} fallbackName={m.space.title} actions={actions} title={it.title} plain={m.plain} className="h-svh">
         <PublicBody item={it} source={source} base={base} />
       </PublicFrame>
       {copying && <CopyDialog source={source} title={it.title} onClose={() => setCopying(false)} />}

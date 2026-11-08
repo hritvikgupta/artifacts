@@ -54,10 +54,11 @@ type ItemRow = Omit<Item, 'data' | 'published'> & {
   publish_hash?: string | null
   publish_seen_at?: number | null
   publish_boards?: string | null
+  publish_plain?: number
 }
 
 /** An item as it is handed out: its own invite link and public address are the space owner's to give, never part of it. */
-const rowToItem = ({ share_token: _token, share_role: _role, publish_slug: _slug, published_at, publish_download: _download, publish_copy: _copy, publish_hash: _hash, publish_seen_at: _seen, publish_boards: _boards, ...row }: ItemRow): Item => ({
+const rowToItem = ({ share_token: _token, share_role: _role, publish_slug: _slug, published_at, publish_download: _download, publish_copy: _copy, publish_hash: _hash, publish_seen_at: _seen, publish_boards: _boards, publish_plain: _plain, ...row }: ItemRow): Item => ({
   ...row,
   data: JSON.parse(row.data),
   published: !!published_at,

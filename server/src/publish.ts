@@ -287,11 +287,12 @@ export const publishedJson = <T>(itemId: string, name: string): T | null => {
 
 // ---- Publishing ----
 
-type Row = { publish_slug: string | null; published_at: number | null; publish_download: number; publish_copy: number; publish_hash: string | null; publish_seen_at: number | null }
+type Row = { publish_slug: string | null; published_at: number | null; publish_download: number; publish_copy: number; publish_plain: number; publish_hash: string | null; publish_seen_at: number | null }
 const row = (itemId: string) =>
-  db.prepare('SELECT publish_slug, published_at, publish_download, publish_copy, publish_hash, publish_seen_at FROM items WHERE id = ?').get(itemId) as Row | undefined
+  db.prepare('SELECT publish_slug, published_at, publish_download, publish_copy, publish_plain, publish_hash, publish_seen_at FROM items WHERE id = ?').get(itemId) as Row | undefined
 
-export type PublishState = { published: boolean; slug: string | null; published_at: number | null; download: boolean; copy: boolean; changed: boolean }
+/** `plain`: the page shows only the item on a padded page, without the brand's header and footer. */
+export type PublishState = { published: boolean; slug: string | null; published_at: number | null; download: boolean; copy: boolean; plain: boolean; changed: boolean }
 
 /**
  * Where and how the item is published, and whether it changed since. An item not edited since it
@@ -300,7 +301,7 @@ export type PublishState = { published: boolean; slug: string | null; published_
  */
 export async function publishState(item: Item): Promise<PublishState> {
   const r = row(item.id)
-  if (!r) return { published: false, slug: null, published_at: null, download: false, copy: false, changed: false }
+  if (!r) return { published: false, slug: null, published_at: null, download: false, copy: false, plain: false, changed: false }
   const published = !!r.published_at
   let changed = false
   if (published && (item.type === 'dashboard' || item.type === 'kanban' || item.type === 'poll' || item.updated_at > (r.publish_seen_at ?? 0))) {
@@ -308,7 +309,7 @@ export async function publishState(item: Item): Promise<PublishState> {
     // The same content after an edit: remember this edit time, so the next look is quick.
     if (!changed && item.type !== 'dashboard' && item.type !== 'kanban' && item.type !== 'poll') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
   }
-  return { published, slug: r.publish_slug, published_at: r.published_at, download: !!r.publish_download, copy: !!r.publish_copy, changed }
+  return { published, slug: r.publish_slug, published_at: r.published_at, download: !!r.publish_download, copy: !!r.publish_copy, plain: !!r.publish_plain, changed }
 }
 
 /**
@@ -324,9 +325,10 @@ export async function differsFromPublished(item: Item): Promise<boolean> {
  * The page's options, without publishing anything new. For a design, `frames` is what to publish
  * (keys from designFrames): a published design then shows the choice as a change to publish.
  */
-export function setPublishOptions(item: Item, opts: { download?: boolean; copy?: boolean; frames?: string[] }) {
+export function setPublishOptions(item: Item, opts: { download?: boolean; copy?: boolean; plain?: boolean; frames?: string[] }) {
   const r = row(item.id)!
-  db.prepare('UPDATE items SET publish_download = ?, publish_copy = ? WHERE id = ?').run((opts.download ?? !!r.publish_download) ? 1 : 0, (opts.copy ?? !!r.publish_copy) ? 1 : 0, item.id)
+  const on = (v: boolean | undefined, was: number) => ((v ?? !!was) ? 1 : 0)
+  db.prepare('UPDATE items SET publish_download = ?, publish_copy = ?, publish_plain = ? WHERE id = ?').run(on(opts.download, r.publish_download), on(opts.copy, r.publish_copy), on(opts.plain, r.publish_plain), item.id)
   if (opts.frames) {
     if (item.type !== 'design') throw new HTTPException(400, { message: 'Only a design chooses what to publish.' })
     const known = new Set(designFrames(item.id).map((f) => f.key))

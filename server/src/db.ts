@@ -289,6 +289,8 @@ if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'no
   if (!columns.includes('publish_seen_at')) db.exec('ALTER TABLE items ADD COLUMN publish_seen_at INTEGER')
   // A design's boards (and their extra views) chosen to publish: JSON list of "<path>#<frame>".
   if (!columns.includes('publish_boards')) db.exec('ALTER TABLE items ADD COLUMN publish_boards TEXT')
+  // The page without the brand's header and footer: only the item, on a padded page.
+  if (!columns.includes('publish_plain')) db.exec('ALTER TABLE items ADD COLUMN publish_plain INTEGER NOT NULL DEFAULT 0')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS items_publish_slug ON items(publish_slug)')
 }
 // A database item's tables (with their fields, as JSON) and their records (values by field id, as JSON).

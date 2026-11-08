@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
 import { api, type DesignFrame, type Item, type ItemType, type PublishInfo, type SpaceDetail } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
@@ -63,6 +64,13 @@ export function PublishDialog({ detail, item, open, onOpenChange }: { detail: Sp
       .finally(() => setBusy(false))
   }
   const p = info.data
+  // With branding or without: chosen here before publishing, saved at once once it is published.
+  const [plainPick, setPlainPick] = useState<boolean | null>(null)
+  const plain = plainPick ?? !!p?.plain
+  const choosePlain = (v: boolean) => {
+    setPlainPick(v)
+    if (p?.published) run(() => api.put(`/items/${item.id}/publish`, { plain: v }))
+  }
   const url = p?.path ? `${location.origin}${p.path}` : null
   const brand = p?.brands.find((b) => b.id === p.brand_id) ?? null
   return (
@@ -120,7 +128,7 @@ export function PublishDialog({ detail, item, open, onOpenChange }: { detail: Sp
                     aria-label="Publish to the web"
                     checked={p.published}
                     disabled={busy}
-                    onCheckedChange={(v) => run(() => (v ? api.put(`/items/${item.id}/publish`, {}) : api.del(`/items/${item.id}/publish`)), v ? 'Published' : 'Unpublished')}
+                    onCheckedChange={(v) => run(() => (v ? api.put(`/items/${item.id}/publish`, { plain }) : api.del(`/items/${item.id}/publish`)), v ? 'Published' : 'Unpublished')}
                   />
                 </Row>
                 {p.published && (
@@ -138,6 +146,23 @@ export function PublishDialog({ detail, item, open, onOpenChange }: { detail: Sp
                 )}
               </Section>
 
+              <Section title="How the page looks">
+                <RadioGroup value={plain ? 'plain' : 'brand'} onValueChange={(v) => choosePlain(v === 'plain')} className="grid-cols-2 gap-2" aria-label="How the page looks">
+                  {([
+                    ['brand', 'With branding', 'Your logo, header and footer around the page.'],
+                    ['plain', 'No branding', `Only the ${noun}, on a plain page.`],
+                  ] as const).map(([value, title, detail]) => (
+                    <label key={value} className={cn('flex cursor-pointer gap-2.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50', (value === 'plain') === plain && 'border-foreground/40 bg-muted/40')}>
+                      <RadioGroupItem value={value} disabled={busy} className="mt-0.5" />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-medium">{title}</span>
+                        <span className="block text-xs text-muted-foreground">{detail}</span>
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              </Section>
+
               {p.published && (
                 <Section title="On the page">
                   {DOWNLOAD[item.type] && (
@@ -151,7 +176,7 @@ export function PublishDialog({ detail, item, open, onOpenChange }: { detail: Sp
                 </Section>
               )}
 
-              <section className="space-y-2">
+              {!plain && <section className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-medium text-muted-foreground">Brand</h3>
                   <Link to="/settings#brands" className="text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => onOpenChange(false)}>
@@ -173,7 +198,7 @@ export function PublishDialog({ detail, item, open, onOpenChange }: { detail: Sp
                 <p className="text-xs text-muted-foreground">
                   {brand ? `Every public page and shared link in “${detail.space.title}” shows it.` : 'Without a brand, the page shows the space’s name instead of a logo.'}
                 </p>
-              </section>
+              </section>}
             </>
           )}
         </div>

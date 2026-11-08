@@ -401,9 +401,9 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
     <MotionConfig reducedMotion={render ? 'always' : 'user'}>
       <div className={cn('@container relative flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
         {!render && (
-          // One bar, as in the app's other views: finding, filtering and sorting on the left, adding on the right.
+          // One bar: finding, filtering, sorting and adding, at its right end.
           <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b bg-background px-3 py-1.5">
-            <InputGroup className="h-7 w-full min-w-0 @md:w-56">
+            <InputGroup className="ml-auto h-7 w-full min-w-0 @md:w-56">
               <InputGroupAddon>
                 <Search />
               </InputGroupAddon>
@@ -462,7 +462,7 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
                 ))}
               </SelectContent>
             </Select>
-            {canEdit && <span className="ml-auto">{addButton}</span>}
+            {canEdit && addButton}
           </div>
         )}
 
