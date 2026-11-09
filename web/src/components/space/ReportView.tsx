@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AlertTriangle, ArrowDown, ArrowUp, WandSparkles, ChartArea, ChartColumn, ChartLine, ChartPie, ChartScatter, ChevronsUpDown, Columns3, FileChartColumn, GripVertical, Hash, Heading2, ImagePlus, LayoutGrid, MessageSquare, Minus, Plus, SlidersHorizontal, StickyNote, Table2, Trash2, Type } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, WandSparkles, ChartArea, ChartColumn, ChartLine, ChartPie, ChartScatter, ChevronsUpDown, FileChartColumn, GripVertical, Hash, Heading2, ImagePlus, LayoutGrid, MessageSquare, Minus, Plus, SlidersHorizontal, StickyNote, Table2, Trash2, Type } from 'lucide-react'
 import { Link } from 'react-router'
 import { useBrandFonts } from '@/components/brand/brand'
 import { TileChart } from '@/components/space/DashboardCharts'
@@ -21,21 +21,13 @@ import { Frame, OpenRow, PublicBody, PublishedItem, SHOWN_IN_PAGE } from '@/comp
 import { RecordPage } from '@/components/space/RecordPage'
 import { BlockSettings, KIND_LABEL } from '@/components/space/report/BlockSettings'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { type Placed, ReportGrid } from '@/components/space/report/ReportGrid'
 import { api, atLeast, type Item, type ReportBlock, type ReportBlockKind, type ReportInfo, type ResolvedTile, type Role, type SpaceDetail, type Thread, type TileData } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** What a new comment would be on: a block. */
 export type ReportSelection = { id: string; title: string }
-
-/** Width on the 12-column page (Tailwind needs each class written out). */
-const SPAN: Record<number, string> = {
-  1: 'md:col-span-1', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4', 5: 'md:col-span-5', 6: 'md:col-span-6',
-  7: 'md:col-span-7', 8: 'md:col-span-8', 9: 'md:col-span-9', 10: 'md:col-span-10', 11: 'md:col-span-11', 12: 'md:col-span-12',
-}
-/** A row of the grid is 44 px, as on dashboards: a block h rows tall is h × 44 − 8 px. */
-const rowsPx = (h: number) => h * 44 - 8
 
 const isData = (b: ReportBlock) => !['text', 'callout', 'image', 'artifact', 'divider'].includes(b.kind)
 
@@ -267,7 +259,6 @@ function AddMenu({ trigger, onAdd }: { trigger: ReactElement; onAdd: (kind: Repo
   )
 }
 
-const WIDTHS: Array<[number, string]> = [[3, 'A quarter'], [4, 'A third'], [6, 'Half'], [8, 'Two thirds'], [9, 'Three quarters'], [12, 'Full width']]
 /** What the server keeps of a block (for putting a deleted one back). */
 const stored = (b: ReportBlock) => {
   const { id: _i, data: _d, error: _e, problems: _p, target: _t, data_from: _f, ...rest } = b

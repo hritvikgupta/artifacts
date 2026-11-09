@@ -252,6 +252,10 @@ export type ReportBlock = {
   better?: 'higher' | 'lower'
   stacked?: boolean
   horizontal?: boolean
+  /** Its place on the 12-column grid (x the column, y in 8 px rows), once people or an agent placed it. */
+  x?: number
+  y?: number
+  /** Its height in px (or, from before, in rows of 44 when 30 or less). */
   h?: number
   data?: TileData
   error?: string
