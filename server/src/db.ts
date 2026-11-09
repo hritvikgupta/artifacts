@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 
-export const DATA_DIR = path.resolve(import.meta.dirname, '../data')
+// ARTIFACTS_DATA_DIR points it elsewhere: the docs build lists the MCP tools against an empty folder.
+export const DATA_DIR = path.resolve(process.env.ARTIFACTS_DATA_DIR ?? path.join(import.meta.dirname, '../data'))
 export const FILES_DIR = path.join(DATA_DIR, 'files')
 fs.mkdirSync(FILES_DIR, { recursive: true })
 

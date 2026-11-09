@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { type PublicHead, publicSlug, withPublicHead } from '../shared/public-head.ts'
 import { blogSite } from './scripts/blog.mjs'
+import { docsSite } from './scripts/docs.mjs'
 import { withGoogleTag } from './scripts/google-tag.mjs'
 
 const api = 'http://127.0.0.1:4710'
@@ -50,13 +51,62 @@ function blogPages(): Plugin {
   }
 }
 
+/**
+ * The docs under /docs while developing; the build writes the same files into dist (scripts/docs.mjs).
+ * Making them takes a third of a second, so they are made once and again only after a page, the
+ * stylesheet or the script changes (a change to docs.mjs restarts the dev server, which imports it).
+ */
+function docsPages(): Plugin {
+  const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8', '.woff2': 'font/woff2' }
+  const content = path.resolve(import.meta.dirname, 'content/docs')
+  const scripts = [path.resolve(import.meta.dirname, 'scripts/docs.css'), path.resolve(import.meta.dirname, 'scripts/docs.client.js')]
+  /** When each source last changed: a different stamp means the docs must be made again. */
+  const stamp = () => {
+    const files = [...scripts, ...fs.readdirSync(content, { recursive: true, encoding: 'utf8' }).map((f) => path.join(content, f))]
+    return files.map((f) => `${f}:${fs.statSync(f).mtimeMs}`).join('|')
+  }
+  let made: { stamp: string; site: ReturnType<typeof docsSite> } | null = null
+  const docsSiteNow = () => {
+    const now = stamp()
+    if (made?.stamp !== now) {
+      made = { stamp: now, site: docsSite() }
+      // A failed make is not kept: the next request tries again.
+      const failed = made
+      failed.site.catch(() => { if (made === failed) made = null })
+    }
+    return made.site
+  }
+  return {
+    name: 'docs-pages',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+        if (pathname !== '/docs' && !pathname.startsWith('/docs/')) return next()
+        try {
+          const site = await docsSiteNow()
+          const rest = pathname.replace(/^\/docs\/?/, '').replace(/\/$/, '')
+          const type = TYPES[path.extname(rest)]
+          const text = rest === 'docs.css' ? site.css : rest === 'docs.js' ? site.js : rest === 'search.json' ? site.search : site.markdown.get(rest)
+          if (text !== undefined) return res.writeHead(200, { 'content-type': type ?? 'text/plain' }).end(text)
+          const file = site.files.get(rest)
+          if (file) return res.writeHead(200, { 'content-type': type ?? 'application/octet-stream' }).end(fs.readFileSync(file))
+          const page = site.pages.get(rest ? `${rest}/index.html` : 'index.html')
+          res.writeHead(page ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }).end(page ?? site.pages.get('404.html'))
+        } catch (err) {
+          next(err)
+        }
+      })
+    },
+  }
+}
+
 /** The Google tag right after <head> in the built index.html; the dev server goes without it. */
 function googleTag(): Plugin {
   return { name: 'google-tag', apply: 'build', transformIndexHtml: (html) => withGoogleTag(html) }
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), publicPageHead(), blogPages(), googleTag()],
+  plugins: [react(), tailwindcss(), publicPageHead(), blogPages(), docsPages(), googleTag()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

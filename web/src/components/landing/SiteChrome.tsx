@@ -38,6 +38,7 @@ const NAV: Array<[string, string]> = [
   ['/#agents', 'Agents'],
   ['/pricing', 'Pricing'],
   ['/#faq', 'FAQ'],
+  ['/docs', 'Docs'],
   ['/blog', 'Blog'],
 ]
 
@@ -85,7 +86,8 @@ export function SiteFooter() {
           <nav className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-1 md:ml-0" aria-label="Footer">
             <a href="mailto:hritvik@tryartifacts.com" className="hover:text-foreground">hritvik@tryartifacts.com</a>
             <a href="/pricing" className="hover:text-foreground">Pricing</a>
-            {/* A page of its own on the server, outside the app. */}
+            {/* Pages of their own on the server, outside the app. */}
+            <a href="/docs" className="hover:text-foreground">Docs</a>
             <a href="/blog" className="hover:text-foreground">Blog</a>
             <Link to="/login" className="hover:text-foreground">Log in</Link>
             <Link to="/signup" className="hover:text-foreground">Get started</Link>

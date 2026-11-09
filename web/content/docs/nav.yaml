@@ -1,0 +1,25 @@
+# The docs' navigation, as Mintlify's docs.json lays it out: tabs, each with groups of pages.
+# A page is its Markdown file's path under web/content/docs, without .md. web/scripts/docs.mjs adds
+# the generated pages: in Artifacts, one per kind with the guide agents read (and the team guide);
+# in MCP reference, one per group of tools. Both come from the server itself.
+tabs:
+  - tab: Documentation
+    groups:
+      - group: Get started
+        pages: [index, quickstart]
+      - group: Connect your agent
+        pages: [connect/claude-code, connect/codex, connect/other-clients, agent-keys, answer-mentions]
+      - group: Work in Artifacts
+        pages: [spaces-and-items, sharing, comments-and-chat, built-in-agent]
+      - group: Publish and export
+        pages: [publishing, brands, downloads]
+      - group: Account
+        pages: [plans]
+  - tab: Artifacts
+    groups:
+      - group: Overview
+        pages: [artifact-types]
+  - tab: MCP reference
+    groups:
+      - group: Overview
+        pages: [reference/index]

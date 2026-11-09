@@ -34,7 +34,7 @@ app.get('/health', (c) => c.json({ ok: true }))
 // In production the built web app (web/dist) is served from here: its files, and index.html for
 // every other page, with a published page's link preview in its head as the Vite dev server adds it.
 const WEB_DIST = path.resolve(import.meta.dirname, '../../web/dist')
-/** The web app's own pages (web/src/App.tsx), besides published pages and the blog. */
+/** The web app's own pages (web/src/App.tsx), besides published pages, the blog and the docs. */
 const APP_PAGE = /^\/(login|signup|pricing|examples|home|settings)?\/?$|^\/(s|render)\/[^/]+(\/[^/]+)?\/?$/
 if (fs.existsSync(WEB_DIST)) {
   const indexHtml = fs.readFileSync(path.join(WEB_DIST, 'index.html'), 'utf8')
@@ -45,18 +45,35 @@ if (fs.existsSync(WEB_DIST)) {
   const pricingHtml = built('pricing.html')
   const examplesHtml = built('examples.html')
   const blogMissing = built('blog/404.html')
+  const docsMissing = built('docs/404.html')
+  // Each docs page as Markdown (web/scripts/docs.mjs), for Copy page and AI assistants: read once,
+  // by its address, since a static file would go out as a download.
+  const docsMarkdown = new Map<string, string>()
+  const readDocs = (dir: string) => {
+    for (const entry of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
+      const file = path.join(dir, entry.name)
+      if (entry.isDirectory()) readDocs(file)
+      else if (entry.name.endsWith('.md')) docsMarkdown.set(`/${path.relative(WEB_DIST, file).split(path.sep).join('/')}`, fs.readFileSync(file, 'utf8'))
+    }
+  }
+  readDocs(path.join(WEB_DIST, 'docs'))
   if (landingHtml) app.get('/', (c) => c.html(landingHtml))
   if (pricingHtml) app.get('/pricing', (c) => c.html(pricingHtml))
   if (examplesHtml) app.get('/examples', (c) => c.html(examplesHtml))
   // The plans for AI agents (web/scripts/agent-files.mjs), as Markdown rather than a download.
   const pricingMd = built('pricing.md')
   if (pricingMd) app.get('/pricing.md', (c) => c.body(pricingMd, 200, { 'Content-Type': 'text/markdown; charset=utf-8' }))
+  app.get('/docs/*', async (c, next) => {
+    const md = docsMarkdown.get(c.req.path)
+    return md ? c.body(md, 200, { 'Content-Type': 'text/markdown; charset=utf-8' }) : next()
+  })
   // Built scripts and styles carry a hash of their content in their name, so browsers keep them.
   const assets = path.join(WEB_DIST, 'assets') + path.sep
   app.use('/*', serveStatic({ root: WEB_DIST, onFound: (file, c) => { if (file.startsWith(assets)) c.header('Cache-Control', 'public, max-age=31536000, immutable') } }))
   app.get('*', async (c) => {
     if (/^\/(api|mcp|ws)(\/|$)/.test(c.req.path)) return c.json({ error: 'Not found' }, 404)
     if (blogMissing && /^\/blog(\/|$)/.test(c.req.path)) return c.html(blogMissing, 404)
+    if (docsMissing && /^\/docs(\/|$)/.test(c.req.path)) return c.html(docsMissing, 404)
     const slug = publicSlug(c.req.path)
     if (slug) {
       const head = (await fetch(`http://127.0.0.1:${PORT}/api/public/p/${slug}/head`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as PublicHead | null
