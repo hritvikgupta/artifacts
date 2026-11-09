@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception'
 import { nanoid } from 'nanoid'
 import { DATA_DIR, db, now } from './db.ts'
 import { actorFromTask } from './agents.ts'
+import { trackSignup } from './analytics.ts'
 
 export type User = { id: string; email: string; name: string; color: string }
 /**
@@ -51,6 +52,7 @@ export async function createUser(email: string, name: string, password: string):
   db.prepare('INSERT INTO users (id, email, name, password_hash, color, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
     user.id, user.email, user.name, await bcrypt.hash(password, 10), user.color, now(),
   )
+  trackSignup(user, 'email')
   return user
 }
 
@@ -72,6 +74,7 @@ export async function userFromGoogle(google: { sub: string; email: string; name:
   db.prepare('INSERT INTO users (id, email, name, password_hash, color, created_at, google_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
     user.id, user.email, user.name, await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), user.color, now(), google.sub,
   )
+  trackSignup(user, 'google')
   return user
 }
 

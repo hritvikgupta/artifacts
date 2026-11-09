@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Kbd } from '@/components/shell/Kbd'
 import { SpaceTree } from '@/components/shell/SpaceTree'
+import { forgetAnalyticsPerson } from '@/lib/analytics'
 import { api, type SpaceSummary } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { initials } from '@/lib/format'
@@ -74,6 +75,7 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
                 <DropdownMenuItem
                   onClick={async () => {
                     await api.post('/auth/logout')
+                    forgetAnalyticsPerson()
                     queryClient.clear()
                     navigate('/login')
                   }}

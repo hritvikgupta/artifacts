@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { HTTPException } from 'hono/http-exception'
 import { nanoid } from 'nanoid'
+import { track } from './analytics.ts'
 import type { Actor, User } from './auth.ts'
 import { ARTIFACT_AGENT_ID, db, now } from './db.ts'
 import { emitSpace } from './events.ts'
@@ -88,6 +89,7 @@ export function createSpace(actor: Actor, title: string, description = ''): Spac
   if (actor.agentId) {
     db.prepare('INSERT INTO agent_members (space_id, agent_id, role, added_by, joined_at) VALUES (?, ?, ?, ?, ?)').run(space.id, actor.agentId, 'edit', actor.user.id, t)
   }
+  track(actor.user.id, 'space created', { agent: actor.agent })
   return space
 }
 
@@ -282,6 +284,7 @@ export function createItem(spaceId: string, type: ItemType, title: string, actor
   ).run(item.id, spaceId, type, item.title, item.position, JSON.stringify(data), actor.user.id, actor.agent, t, t)
   touchSpace(spaceId)
   emitSpace(spaceId, { type: 'items' })
+  track(actor.user.id, 'item created', { kind: type, agent: actor.agent })
   return item
 }
 

@@ -1,5 +1,6 @@
 import { lazy, type ReactNode, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router'
+import { useAnalyticsPerson } from '@/lib/analytics'
 import { useMe } from '@/lib/auth'
 import { LandingPage } from '@/pages/LandingPage'
 
@@ -41,6 +42,7 @@ function SpaceRoute() {
 }
 
 export function App() {
+  useAnalyticsPerson(useMe().data)
   return (
     <Suspense fallback={<div className="h-svh" />}>
       <Routes>

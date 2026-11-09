@@ -9,6 +9,7 @@ import { createWsUpgrade, hocuspocus } from './collab.ts'
 import { loadFonts } from './design/fonts.ts'
 import { closeBrowser } from './render/browser.ts'
 import { handleMcp } from './mcp/server.ts'
+import { flushAnalytics } from './analytics.ts'
 import { PUBLIC_URL } from './mcp/util.ts'
 import { api } from './routes/index.ts'
 import { startArtifact } from './artifact/agent.ts'
@@ -82,6 +83,7 @@ async function shutdown() {
   words.flushAll()
   hocuspocus.flushPendingStores()
   await closeBrowser()
+  await flushAnalytics()
   await new Promise((r) => setTimeout(r, 300))
   process.exit(0)
 }

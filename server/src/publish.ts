@@ -10,6 +10,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import { HTTPException } from 'hono/http-exception'
 import { customAlphabet } from 'nanoid'
+import { track } from './analytics.ts'
 import type { Actor } from './auth.ts'
 import { copyStoredFile, storedFile, uploadPath } from './assets/images.ts'
 import { COMPONENTS_DIR } from '../../shared/design-compose.ts'
@@ -388,6 +389,9 @@ export async function publish(item: Item) {
   const r = row(item.id)!
   if (!r.publish_slug) db.prepare('UPDATE items SET publish_slug = ? WHERE id = ?').run(newSlug(item.title), item.id)
   await storeVersion(item)
+  // Only the space's owner (or their agent) publishes, so the event is theirs.
+  const owner = db.prepare('SELECT owner_id FROM spaces WHERE id = ?').get(item.space_id) as { owner_id: string }
+  track(owner.owner_id, r.published_at ? 'item republished' : 'item published', { kind: item.type })
   // An invoice's row in its space's list now says Sent.
   if (item.type === 'invoice') syncRow(item)
 }
