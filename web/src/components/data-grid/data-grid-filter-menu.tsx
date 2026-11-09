@@ -16,6 +16,7 @@ import type { FilterOperator, FilterValue } from "@/lib/data-grid-types";
 
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
+  getColumnValueOptions,
   getDefaultOperator,
   getFilterValueForOperator,
   getOperatorsForVariant,
@@ -521,7 +522,11 @@ function DataGridFilterItem<TData extends RowData>({
           className="w-32 lowercase"
         >
           <div className="truncate">
-            <SelectValue />
+            <SelectValue>
+              {(value: FilterOperator) =>
+                operators.find((op) => op.value === value)?.label ?? value
+              }
+            </SelectValue>
           </div>
         </SelectTrigger>
         <SelectContent id={operatorListboxId}>
@@ -630,6 +635,71 @@ function DataGridFilterInput<TData extends RowData>({
   }, [cellVariant]);
 
   const isBetween = operator === "isBetween";
+  const isSelectVariant = variant === "select" || variant === "multi-select";
+  const isMultiValueOperator =
+    operator === "isAnyOf" || operator === "isNoneOf";
+
+  // Any other column filtered by some of its values lists the values it holds, with their counts.
+  const columnValues = React.useMemo(
+    () =>
+      isMultiValueOperator && !isSelectVariant
+        ? getColumnValueOptions(column)
+        : [],
+    [isMultiValueOperator, isSelectVariant, column],
+  );
+
+  const multiOptions = isSelectVariant ? selectOptions : columnValues;
+  if (isMultiValueOperator && multiOptions.length > 0) {
+    const inputListboxId = `${inputId}-listbox`;
+    const selectedValues = Array.isArray(value) ? value.map(String) : [];
+
+    return (
+      <Faceted
+        open={showValueSelector}
+        onOpenChange={setShowValueSelector}
+        value={selectedValues}
+        onValueChange={(nextValue) => {
+          const values = nextValue ?? [];
+          onValueChange(values.length > 0 ? values : undefined);
+        }}
+        items={multiOptions}
+        multiple
+      >
+        <FacetedTrigger
+          render={
+            <Button
+              id={inputId}
+              aria-controls={inputListboxId}
+              dir={dir}
+              variant="outline"
+              className="w-full"
+            />
+          }
+        >
+          <FacetedValue placeholder="Choose values" />
+        </FacetedTrigger>
+        <FacetedContent id={inputListboxId} dir={dir} className="w-60">
+          <FacetedInput placeholder="Search values..." />
+          <FacetedList>
+            <FacetedEmpty>No values found.</FacetedEmpty>
+            <FacetedGroup>
+              {multiOptions.map((option) => (
+                <FacetedItem
+                  key={option.value}
+                  value={option.value}
+                  keywords={[option.label]}
+                >
+                  {"icon" in option && option.icon && <option.icon />}
+                  <span className="truncate">{option.label}</span>
+                  <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
+                </FacetedItem>
+              ))}
+            </FacetedGroup>
+          </FacetedList>
+        </FacetedContent>
+      </Faceted>
+    );
+  }
 
   if (variant === "number") {
     if (isBetween) {
@@ -812,63 +882,8 @@ function DataGridFilterInput<TData extends RowData>({
     );
   }
 
-  const isSelectVariant = variant === "select" || variant === "multi-select";
-  const isMultiValueOperator =
-    operator === "isAnyOf" || operator === "isNoneOf";
-
   if (isSelectVariant && selectOptions.length > 0) {
     const inputListboxId = `${inputId}-listbox`;
-
-    if (isMultiValueOperator) {
-      const selectedValues = Array.isArray(value) ? value : [];
-
-      return (
-        <Faceted
-          open={showValueSelector}
-          onOpenChange={setShowValueSelector}
-          value={selectedValues}
-          onValueChange={(nextValue) => {
-            const values = nextValue ?? [];
-            onValueChange(values.length > 0 ? values : undefined);
-          }}
-          items={selectOptions}
-          multiple
-        >
-          <FacetedTrigger
-            render={
-              <Button
-                id={inputId}
-                aria-controls={inputListboxId}
-                dir={dir}
-                variant="outline"
-                className="w-full"
-              />
-            }
-          >
-            <FacetedValue placeholder={placeholder} />
-          </FacetedTrigger>
-          <FacetedContent id={inputListboxId} dir={dir} className="w-48">
-            <FacetedInput placeholder="Search options..." />
-            <FacetedList>
-              <FacetedEmpty>No options found.</FacetedEmpty>
-              <FacetedGroup>
-                {selectOptions.map((option) => (
-                  <FacetedItem
-                    key={option.value}
-                    value={option.value}
-                    keywords={[option.label]}
-                  >
-                    {option.icon && <option.icon />}
-                    <span className="truncate">{option.label}</span>
-                    <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
-                  </FacetedItem>
-                ))}
-              </FacetedGroup>
-            </FacetedList>
-          </FacetedContent>
-        </Faceted>
-      );
-    }
 
     return (
       <Faceted

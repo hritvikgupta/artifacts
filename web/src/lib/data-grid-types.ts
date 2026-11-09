@@ -222,6 +222,8 @@ export type TextFilterOperator =
   | "notEquals"
   | "startsWith"
   | "endsWith"
+  | "isAnyOf"
+  | "isNoneOf"
   | "isEmpty"
   | "isNotEmpty";
 
@@ -233,6 +235,8 @@ export type NumberFilterOperator =
   | "greaterThan"
   | "greaterThanOrEqual"
   | "isBetween"
+  | "isAnyOf"
+  | "isNoneOf"
   | "isEmpty"
   | "isNotEmpty";
 
@@ -244,6 +248,8 @@ export type DateFilterOperator =
   | "onOrBefore"
   | "onOrAfter"
   | "isBetween"
+  | "isAnyOf"
+  | "isNoneOf"
   | "isEmpty"
   | "isNotEmpty";
 

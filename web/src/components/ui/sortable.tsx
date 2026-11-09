@@ -465,7 +465,7 @@ function SortableItem(props: SortableItemProps) {
         ref: composedRef,
         style: composedStyle,
         className: cn(
-          "cn-sortable-item",
+          "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden",
           {
             "touch-none select-none": asHandle,
             "cursor-default": context.flatCursor,
@@ -531,7 +531,7 @@ function SortableItemHandle(props: SortableItemHandleProps) {
         ref: composedRef,
         disabled: isDisabled,
         className: cn(
-          "cn-sortable-item-handle",
+          "select-none disabled:pointer-events-none disabled:opacity-50",
           context.flatCursor
             ? "cursor-default"
             : "cursor-grab data-dragging:cursor-grabbing",

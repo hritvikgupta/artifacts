@@ -5,7 +5,7 @@ import { useRender } from "@base-ui/react/use-render";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useMergedRefs } from "@base-ui/utils/useMergedRefs";
 import { Command as CommandPrimitive } from "cmdk";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import * as React from "react";
 
 import {
@@ -21,7 +21,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Check, ChevronDown, SearchIcon } from "lucide-react";
+import { ChevronDown, SearchIcon, Check } from "lucide-react";
 
 type FacetedSelectedValue<Multiple extends boolean> = Multiple extends true
   ? string[]
@@ -48,6 +48,7 @@ interface FacetedController {
 
 interface FacetedStore {
   controller: FacetedController;
+  setController: (controller: FacetedController) => void;
   subscribe: (callback: () => void) => () => void;
   getState: () => FacetedStoreState;
   notify: () => void;
@@ -120,6 +121,9 @@ function createFacetedStore(state: FacetedStoreState): FacetedStore {
     controller: {
       isValueControlled: false,
       setOpen: () => {},
+    },
+    setController: (controller) => {
+      store.controller = controller;
     },
     subscribe: (callback) => {
       listeners.add(callback);
@@ -212,7 +216,7 @@ function Faceted<Multiple extends boolean = false>({
   );
 
   useIsoLayoutEffect(() => {
-    store.controller = {
+    store.setController({
       isValueControlled: value !== undefined,
       onValueChange(nextValue) {
         if (!getIsFacetedSelectedValue(nextValue, multiple)) return;
@@ -222,7 +226,7 @@ function Faceted<Multiple extends boolean = false>({
         onOpenChange?.(nextOpen);
         if (openProp === undefined) setInternalOpen(nextOpen);
       },
-    };
+    });
   });
 
   const wasValueControlledRef = React.useRef(value !== undefined);
@@ -256,7 +260,7 @@ function FacetedTrigger({
   return (
     <PopoverTrigger
       data-slot="faceted-trigger"
-      className={cn("cn-faceted-trigger", className)}
+      className={cn("justify-between text-left has-[>[data-slot=faceted-value]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=faceted-value]>[data-slot=faceted-badge-list]]:pl-1", className)}
       {...props}
     />
   );
@@ -290,7 +294,7 @@ function FacetedValue({
     <span
       data-slot="faceted-value"
       className={cn(
-        "cn-faceted-value",
+        "flex w-full min-w-0 items-center gap-1",
         values.length === 0 && "text-muted-foreground",
       )}
     >
@@ -301,18 +305,17 @@ function FacetedValue({
           ) : (
             selected.map((selectedItem) => (
               <FacetedBadge key={selectedItem.value}>
-                <span className="cn-faceted-value-2">{selectedItem.label}</span>
+                <span className="truncate">{selectedItem.label}</span>
               </FacetedBadge>
             ))
           )}
         </FacetedBadgeList>
       ) : (
-        <span className="cn-faceted-value-3">
+        <span className="truncate">
           {item ? item.label : placeholder}
         </span>
       )}
-      <ChevronDown
-        className="cn-faceted-value-4" />
+      <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
     </span>
   );
 }
@@ -324,7 +327,7 @@ function FacetedBadgeList({
   return (
     <div
       data-slot="faceted-badge-list"
-      className={cn("cn-faceted-badge-list", className)}
+      className={cn("flex w-max max-w-full flex-wrap items-center gap-1", className)}
       {...props}
     />
   );
@@ -343,7 +346,7 @@ function FacetedBadge({
     },
     props: mergeProps<"span">(
       {
-        className: cn("cn-faceted-badge", className),
+        className: cn("flex h-[calc(--spacing(5.25))] w-fit max-w-full min-w-0 items-center justify-center gap-1 rounded-sm bg-input/60 px-1.5 text-xs font-medium whitespace-nowrap text-foreground [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0", className),
       },
       props,
     ),
@@ -370,10 +373,7 @@ function FacetedContent({
     <PopoverContent
       data-slot="faceted-content"
       align="start"
-      className={cn(
-        "cn-faceted-content cn-menu-target cn-menu-translucent",
-        className,
-      )}
+      className={cn("w-50 origin-(--transform-origin) p-0", className, )}
 
       {...props}
     >
@@ -381,7 +381,7 @@ function FacetedContent({
         shouldFilter={shouldFilter}
         filter={filter}
         loop={loop}
-        className="cn-faceted-content-2"
+        className="p-0.5"
       >
         {children}
       </Command>
@@ -436,14 +436,13 @@ function FacetedInput({
       <div
         data-slot="faceted-input-wrapper"
         data-variant="line"
-        className="cn-faceted-input-wrapper"
+        className="-mx-0.5 -mt-0.5 mb-0.5 flex h-9 items-center gap-2 border-b px-3.5"
       >
-        <SearchIcon
-          className="cn-faceted-input" />
+        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
           ref={composedRef}
           data-slot="faceted-input"
-          className={cn("cn-faceted-input-2", className)}
+          className={cn("h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50", className)}
           {...props}
         />
       </div>
@@ -475,7 +474,7 @@ function FacetedLoading({
   return (
     <CommandPrimitive.Loading
       data-slot="faceted-loading"
-      className={cn("cn-faceted-loading", className)}
+      className={cn("py-6 text-center text-sm text-muted-foreground", className)}
       {...props}
     />
   );
@@ -494,7 +493,7 @@ function FacetedCommandItem({
 }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   return (
     <CommandPrimitive.Item
-      className={cn("cn-faceted-command-item group/command-item", className)}
+      className={cn("relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground group/command-item", className)}
       {...mergeProps<"div">(
         {
           onPointerDownCapture(event) {
@@ -556,14 +555,13 @@ function FacetedItemIndicator({
   return (
     <span
       data-slot="faceted-item-indicator"
-      className={cn("cn-faceted-item-indicator", className)}
+      className={cn("ml-auto grid place-items-center *:col-start-1 *:row-start-1", className)}
       {...props}
     >
       {children != null && (
-        <span className="cn-faceted-item-indicator-2">{children}</span>
+        <span className="font-mono text-xs group-data-checked/command-item:invisible">{children}</span>
       )}
-      <Check
-        className="cn-faceted-item-indicator-3" />
+      <Check className="invisible group-data-checked/command-item:visible" />
     </span>
   );
 }
@@ -588,7 +586,7 @@ function FacetedClear({
       <FacetedGroup>
         <FacetedCommandItem
           data-slot="faceted-clear"
-          className={cn("cn-faceted-clear", className)}
+          className={cn("justify-center text-center", className)}
           onSelect={(value) => {
             onSelect?.(value);
             store.clear();
@@ -609,7 +607,7 @@ function FacetedSeparator({
     <CommandSeparator
       data-slot="faceted-separator"
       aria-hidden="true"
-      className="cn-faceted-separator"
+      className="mx-0 my-0.5 w-full"
       {...props}
     />
   );

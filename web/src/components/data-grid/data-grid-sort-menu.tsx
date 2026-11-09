@@ -51,8 +51,8 @@ import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 const SORT_SHORTCUT_KEY = "s";
 const REMOVE_SORT_SHORTCUTS = new Set(["backspace", "delete"]);
 const SORT_ORDERS = [
-  { label: "Asc", value: "asc" },
-  { label: "Desc", value: "desc" },
+  { label: "Ascending", value: "asc" },
+  { label: "Descending", value: "desc" },
 ];
 
 interface DataGridSortMenuProps<
@@ -409,9 +409,13 @@ function DataTableSortItem({
         <SelectTrigger
           aria-controls={directionListboxId}
           aria-label={`${label} sort direction`}
-          className="w-24"
+          className="w-32"
         >
-          <SelectValue />
+          <SelectValue>
+            {(value: string) =>
+              SORT_ORDERS.find((order) => order.value === value)?.label ?? value
+            }
+          </SelectValue>
         </SelectTrigger>
         <SelectContent
           id={directionListboxId}

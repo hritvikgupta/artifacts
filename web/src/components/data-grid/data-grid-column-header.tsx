@@ -39,7 +39,23 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ChevronDownIcon, ChevronUpIcon, EyeOffIcon, PinIcon, PinOffIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, EyeOffIcon, ListFilterIcon, PinIcon, PinOffIcon, XIcon } from "lucide-react";
+
+import { DataGridColumnValueFilter } from "@/components/data-grid/data-grid-column-value-filter";
+
+/** The sort items' words, as a spreadsheet names them for the column's kind of value. */
+function sortWords(variant: string | undefined): [string, string] {
+  switch (variant) {
+    case "number":
+      return ["Sort smallest to largest", "Sort largest to smallest"];
+    case "date":
+      return ["Sort oldest to newest", "Sort newest to oldest"];
+    case "checkbox":
+      return ["Sort unchecked first", "Sort checked first"];
+    default:
+      return ["Sort A to Z", "Sort Z to A"];
+  }
+}
 
 interface DataGridColumnHeaderProps<
   TData extends RowData,
@@ -84,6 +100,11 @@ function DataGridColumnHeaderImpl<TData extends RowData, TValue>({
   const meta = column.columnDef.meta;
   const columnVariant = getColumnVariant(meta?.cell?.variant);
   const ColumnIcon = meta?.icon ?? columnVariant?.icon;
+
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [sortAsc, sortDesc] = sortWords(meta?.cell?.variant);
+  const canFilterByValues = column.getCanFilter() && column.columnDef.id !== "select";
+  const isFiltered = column.getIsFiltered();
 
   const pinnedPosition = column.getIsPinned();
   const isPinnedLeft = pinnedPosition === "start";
@@ -151,7 +172,7 @@ function DataGridColumnHeaderImpl<TData extends RowData, TValue>({
 
   return (
     <>
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           tabIndex={-1}
           className={cn(
@@ -181,11 +202,17 @@ function DataGridColumnHeaderImpl<TData extends RowData, TValue>({
                 <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
               ))}
             <span className="truncate">{label}</span>
+            {isFiltered && (
+              <ListFilterIcon
+                aria-label="Filtered"
+                className="size-3.5! shrink-0 text-primary"
+              />
+            )}
           </div>
           <ChevronDownIcon
             className="shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={0} className="w-60">
+        <DropdownMenuContent align="start" sideOffset={0} className={canFilterByValues ? "w-72" : "w-60"}>
           {column.getCanSort() && (
             <>
               <DropdownMenuCheckboxItem
@@ -194,7 +221,7 @@ function DataGridColumnHeaderImpl<TData extends RowData, TValue>({
                 onClick={() => onSortingChange("asc")}
               >
                 <ChevronUpIcon />
-                Sort asc
+                {sortAsc}
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
@@ -202,7 +229,7 @@ function DataGridColumnHeaderImpl<TData extends RowData, TValue>({
                 onClick={() => onSortingChange("desc")}
               >
                 <ChevronDownIcon />
-                Sort desc
+                {sortDesc}
               </DropdownMenuCheckboxItem>
               {column.getIsSorted() && (
                 <DropdownMenuItem onClick={onSortRemove}>
@@ -212,9 +239,15 @@ function DataGridColumnHeaderImpl<TData extends RowData, TValue>({
               )}
             </>
           )}
-          {column.getCanPin() && (
+          {canFilterByValues && (
             <>
               {column.getCanSort() && <DropdownMenuSeparator />}
+              <DataGridColumnValueFilter column={column} onDone={() => setMenuOpen(false)} />
+            </>
+          )}
+          {column.getCanPin() && (
+            <>
+              {(column.getCanSort() || canFilterByValues) && <DropdownMenuSeparator />}
 
               {isPinnedLeft ? (
                 <DropdownMenuItem

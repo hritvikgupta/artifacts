@@ -1,4 +1,4 @@
-import type { FilterFn, Row, RowData } from "@tanstack/react-table";
+import type { CellData, Column, FilterFn, Row, RowData } from "@tanstack/react-table";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type {
@@ -12,7 +12,11 @@ import type {
   TextFilterOperator,
 } from "@/lib/data-grid-types";
 
-import { getColumnValueReader, stringifyUnknown } from "@/lib/data-grid-utils";
+import {
+  getColumnValueReader,
+  getIsFileCellData,
+  stringifyUnknown,
+} from "@/lib/data-grid-utils";
 
 export const TEXT_FILTER_OPERATORS: ReadonlyArray<{
   label: string;
@@ -24,6 +28,8 @@ export const TEXT_FILTER_OPERATORS: ReadonlyArray<{
   { label: "Is not", value: "notEquals" },
   { label: "Starts with", value: "startsWith" },
   { label: "Ends with", value: "endsWith" },
+  { label: "Is any of", value: "isAnyOf" },
+  { label: "Is none of", value: "isNoneOf" },
   { label: "Is empty", value: "isEmpty" },
   { label: "Is not empty", value: "isNotEmpty" },
 ];
@@ -39,6 +45,8 @@ export const NUMBER_FILTER_OPERATORS: ReadonlyArray<{
   { label: "Is greater than", value: "greaterThan" },
   { label: "Is greater than or equal to", value: "greaterThanOrEqual" },
   { label: "Is between", value: "isBetween" },
+  { label: "Is any of", value: "isAnyOf" },
+  { label: "Is none of", value: "isNoneOf" },
   { label: "Is empty", value: "isEmpty" },
   { label: "Is not empty", value: "isNotEmpty" },
 ];
@@ -54,6 +62,8 @@ export const DATE_FILTER_OPERATORS: ReadonlyArray<{
   { label: "Is on or before", value: "onOrBefore" },
   { label: "Is on or after", value: "onOrAfter" },
   { label: "Is between", value: "isBetween" },
+  { label: "Is any of", value: "isAnyOf" },
+  { label: "Is none of", value: "isNoneOf" },
   { label: "Is empty", value: "isEmpty" },
   { label: "Is not empty", value: "isNotEmpty" },
 ];
@@ -287,12 +297,91 @@ export function getFilterFn<TData extends RowData>(): FilterFn<
 
     if ((operator === "isAnyOf" || operator === "isNoneOf") && filter.anyOf) {
       const { anyOf } = filter;
-      const isMatch = Array.isArray(cellValue)
-        ? cellValue.some((item) => anyOf.has(stringifyUnknown(item)))
-        : anyOf.has(stringifyUnknown(cellValue));
+      // An empty list (no tags, no links) is the empty value "", as getColumnValueOptions lists it.
+      const isMatch =
+        Array.isArray(cellValue) && cellValue.length > 0
+          ? cellValue.some((item) => anyOf.has(stringifyUnknown(item)))
+          : anyOf.has(
+              stringifyUnknown(Array.isArray(cellValue) ? "" : cellValue),
+            );
       return operator === "isAnyOf" ? isMatch : !isMatch;
     }
 
     return true;
   };
+}
+
+export interface ColumnValueOption {
+  /** The value as the filter compares it ("" for an empty cell). */
+  value: string;
+  /** The value as people read it. */
+  label: string;
+  /** How many rows hold it. */
+  count: number;
+}
+
+/**
+ * A column's distinct values, as a spreadsheet's "Filter by values" lists them: each value once with
+ * how many rows hold it, read from the rows the other columns' filters leave (this column's own
+ * filter aside), numbers in order and words alphabetically, the empty value last. A list cell (tags,
+ * links, files) counts each of its items. Selecting some of them is the filter
+ * `{ operator: "isAnyOf", value: [...] }`, which getFilterFn matches the same way.
+ */
+export function getColumnValueOptions<TData extends RowData, TValue extends CellData = CellData>(
+  column: Column<DataGridFeatures, TData, TValue>,
+): ColumnValueOption[] {
+  const table = column.table;
+  const read = getColumnValueReader(column);
+  const cell = column.columnDef.meta?.cell;
+  const optionLabels = new Map(
+    cell && (cell.variant === "select" || cell.variant === "multi-select")
+      ? cell.options.map((option) => [option.value, option.label])
+      : [],
+  );
+  const numberFormat =
+    cell?.variant === "number" ? new Intl.NumberFormat(undefined, cell.format) : null;
+
+  const others = table.atoms.columnFilters
+    .get()
+    .filter((filter) => filter.id !== column.id);
+  const rows = table.getCoreRowModel().rows.filter((row) =>
+    others.every((filter) => {
+      const filterFn = table.getColumn(filter.id)?.columnDef.filterFn;
+      return typeof filterFn === "function"
+        ? filterFn(row, filter.id, filter.value, () => {})
+        : true;
+    }),
+  );
+
+  const options = new Map<string, ColumnValueOption & { sort: unknown }>();
+  const add = (item: unknown) => {
+    const value = stringifyUnknown(item);
+    const found = options.get(value);
+    if (found) {
+      found.count++;
+      return;
+    }
+    let label = optionLabels.get(value) ?? value;
+    if (value === "") label = "(Empty)";
+    else if (typeof item === "boolean") label = item ? "Checked" : "Not checked";
+    else if (typeof item === "number" && numberFormat) label = numberFormat.format(item);
+    else if (getIsFileCellData(item)) label = item.name;
+    options.set(value, { value, label, count: 1, sort: item });
+  };
+  for (const row of rows) {
+    const cellValue = read(row);
+    if (Array.isArray(cellValue) && cellValue.length > 0) {
+      for (const item of cellValue) add(item);
+    } else {
+      add(Array.isArray(cellValue) ? "" : cellValue);
+    }
+  }
+
+  return [...options.values()]
+    .sort((a, b) => {
+      if (a.value === "" || b.value === "") return a.value === "" ? 1 : -1;
+      if (typeof a.sort === "number" && typeof b.sort === "number") return a.sort - b.sort;
+      return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" });
+    })
+    .map(({ sort: _sort, ...option }) => option);
 }
