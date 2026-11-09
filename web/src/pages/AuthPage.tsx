@@ -5,7 +5,7 @@ import { FcGoogle } from 'react-icons/fc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, type User } from '@/lib/api'
+import { api, type Me } from '@/lib/api'
 import { FolioMark } from '@/components/FolioMark'
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
@@ -24,8 +24,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     setBusy(true)
     setError('')
     try {
-      const user = await api.post<User>(`/auth/${mode}`, Object.fromEntries(form))
-      queryClient.setQueryData(['me'], user)
+      const me = await api.post<Me>(`/auth/${mode}`, Object.fromEntries(form))
+      queryClient.setQueryData(['me'], me)
       navigate(next, { replace: true })
     } catch (err) {
       setError((err as Error).message)

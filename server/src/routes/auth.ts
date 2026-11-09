@@ -7,6 +7,7 @@ import { agentIsListening } from '../agents.ts'
 import {
   AGENT_KINDS, createApiKey, createSession, createUser, deleteApiKey, deleteSession, issueWsToken, listApiKeys, requireActor,
   SESSION_COOKIE, signed, userFromGoogle, verifyPassword,
+  type User,
 } from '../auth.ts'
 import { db, now } from '../db.ts'
 import { googleFinish, googleReady, googleStart } from '../google.ts'
@@ -16,11 +17,17 @@ export const auth = new Hono()
 
 const cookieOpts = { httpOnly: true, sameSite: 'Lax' as const, path: '/', maxAge: 30 * 24 * 3600 }
 
+/** The signed-in person as the app keeps them: who they are and the notices they have closed. */
+function me(user: User) {
+  const closed = db.prepare('SELECT notice_id FROM notices_closed WHERE user_id = ?').all(user.id) as Array<{ notice_id: string }>
+  return { ...user, closed_notices: closed.map((r) => r.notice_id) }
+}
+
 auth.post('/auth/signup', async (c) => {
   const b = await body(c, z.object({ email: z.email(), name: z.string().min(1).max(80), password: z.string().min(8, 'at least 8 characters') }))
   const user = await createUser(b.email, b.name, b.password)
   setCookie(c, SESSION_COOKIE, createSession(user.id), cookieOpts)
-  return c.json(user)
+  return c.json(me(user))
 })
 
 auth.post('/auth/login', async (c) => {
@@ -28,7 +35,7 @@ auth.post('/auth/login', async (c) => {
   const user = await verifyPassword(b.email, b.password)
   if (!user) throw new HTTPException(401, { message: 'Wrong email or password.' })
   setCookie(c, SESSION_COOKIE, createSession(user.id), cookieOpts)
-  return c.json(user)
+  return c.json(me(user))
 })
 
 auth.post('/auth/logout', (c) => {
@@ -79,11 +86,7 @@ auth.get('/auth/google/callback', async (c) => {
 })
 
 /** Who is signed in, and the notices (the getting-started guide, updates) they have closed. */
-auth.get('/me', (c) => {
-  const { user } = requireActor(c)
-  const closed = db.prepare('SELECT notice_id FROM notices_closed WHERE user_id = ?').all(user.id) as Array<{ notice_id: string }>
-  return c.json({ ...user, closed_notices: closed.map((r) => r.notice_id) })
-})
+auth.get('/me', (c) => c.json(me(requireActor(c).user)))
 auth.get('/ws-token', (c) => c.json({ token: issueWsToken(requireActor(c).user.id) }))
 
 /** Agents (their keys) are made and revoked by their owner in the browser, never by an agent. */
