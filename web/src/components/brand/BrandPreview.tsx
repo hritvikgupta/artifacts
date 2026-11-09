@@ -37,7 +37,8 @@ const TOP = AXIS[AXIS.length - 1]
 
 /**
  * What a preview page holds: a published report in the brand, drawn with the page's tokens (its
- * surfaces, lines, text and heading font; the chart in the main and accent colours).
+ * surfaces, lines and text; the chart in the main and accent colours) and type as the published
+ * page has it: its titles in the heading font, the figures and the rest in the body font.
  */
 function ReportItem() {
   const plan = CHANNELS.reduce((n, c) => n + c[2], 0)
@@ -54,8 +55,8 @@ function ReportItem() {
       <div className="grid shrink-0 grid-cols-3 gap-4">
         {tiles.map((t) => (
           <div key={t.label} className="rounded-xl border bg-background px-5 py-3.5 shadow-xs">
-            <div className="text-[12.5px] font-medium text-muted-foreground">{t.label}</div>
-            <div className="mt-1 text-[26px] leading-tight font-semibold tracking-tight" style={heading}>{t.value}</div>
+            <div className="text-[12.5px] font-medium text-muted-foreground" style={heading}>{t.label}</div>
+            <div className="mt-1 text-[26px] leading-tight font-semibold tracking-tight">{t.value}</div>
             <div className="mt-0.5 text-[12.5px] text-muted-foreground">{t.note}</div>
           </div>
         ))}

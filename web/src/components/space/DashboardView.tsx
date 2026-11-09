@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { type Layout, Responsive, useContainerWidth } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
@@ -8,6 +8,7 @@ import { AlertTriangle, LayoutDashboard, MessageSquare, Search, WandSparkles } f
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useBrandFonts } from '@/components/brand/brand'
+import { BrandFonts } from '@/components/brand/PublicFrame'
 import { TileChart } from '@/components/space/DashboardCharts'
 import { DashboardCustomize } from '@/components/space/DashboardLook'
 import { ItemIcon } from '@/components/space/ItemIcon'
@@ -160,7 +161,9 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
   const canEdit = atLeast(role, 'edit') && !render
   const animate = !render
   const navigate = useNavigate()
-  const lookData = query.data?.look
+  // On a page published in a brand with its own body font, that font, over the dashboard's.
+  const brandBody = useContext(BrandFonts).body
+  const lookData = useMemo(() => (query.data?.look && brandBody ? { ...query.data.look, font: brandBody } : query.data?.look), [query.data?.look, brandBody])
   const font = lookData?.font
   useBrandFonts(query.data?.font_href)
   const [fontReady, setFontReady] = useState(0)

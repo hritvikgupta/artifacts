@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as echarts from 'echarts/core'
 import { BarChart, CandlestickChart, LineChart } from 'echarts/charts'
@@ -6,6 +6,7 @@ import { GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/comp
 import { SVGRenderer } from 'echarts/renderers'
 import { ArrowDownRight, ArrowUpRight, ChartCandlestick, MessageSquare, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { BrandFonts } from '@/components/brand/PublicFrame'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -117,6 +118,7 @@ export function StockView({ item, role, threads, activeThreadId, onFocusThread, 
   // ---- the chart ----
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
+  const brandBody = useContext(BrandFonts).body
   const [drawn, setDrawn] = useState(false)
   // The chart's box: it is drawn only once it has its width, and again when that changes.
   const [width, setWidth] = useState(0)
@@ -155,7 +157,8 @@ export function StockView({ item, role, threads, activeThreadId, onFocusThread, 
     const ink = cssColor('--foreground', '#111')
     const muted = cssColor('--muted-foreground', '#71717a')
     const line = cssColor('--border', '#e4e4e7')
-    const font = { color: muted, fontSize: 11 }
+    // The axes in the brand's body font on its published page (ECharts' own sans-serif otherwise).
+    const font = { color: muted, fontSize: 11, ...(brandBody && { fontFamily: `'${brandBody}', 'Inter Variable', ui-sans-serif, system-ui, sans-serif` }) }
     if (comparing) {
       // Each ticker in % change from the start of the range, on the picked ticker's times.
       const base = series.map((s) => s.data).find((s, i) => s && shown[i]?.id === picked?.id) ?? series.find((s) => s.data)?.data
@@ -251,7 +254,7 @@ export function StockView({ item, role, threads, activeThreadId, onFocusThread, 
     }
     if (!render) setDrawn(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seriesReady, series.map((s) => s.dataUpdatedAt).join(','), comparing, chart, range, picked?.id, q?.previous_close, up, render, width])
+  }, [seriesReady, series.map((s) => s.dataUpdatedAt).join(','), comparing, chart, range, picked?.id, q?.previous_close, up, render, width, brandBody])
 
   // ---- what a screenshot reports ----
   const reported = useRef(false)

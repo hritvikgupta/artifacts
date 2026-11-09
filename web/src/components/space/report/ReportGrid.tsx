@@ -151,7 +151,8 @@ export function ReportGrid({ blocks, canEdit, fixed, onLayout, children }: {
           dragConfig={{ enabled: canEdit && wide, handle: '.report-drag', cancel: 'button,a,input,textarea,[contenteditable]' }}
           resizeConfig={{
             enabled: canEdit && wide,
-            handles: HANDLES,
+            // No handles where nothing is resized (a published page, a reader, a narrow window).
+            handles: canEdit && wide ? HANDLES : [],
             handleComponent: (axis, ref) => <span ref={ref as React.Ref<HTMLSpanElement>} className={cn('report-handle', `report-handle-${axis}`)} />,
           }}
           onDragStop={(next) => wide && save(next)}

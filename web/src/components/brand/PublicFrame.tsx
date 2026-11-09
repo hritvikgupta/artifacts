@@ -1,4 +1,4 @@
-import { createContext, type CSSProperties, type ReactNode } from 'react'
+import { createContext, type CSSProperties, type ReactNode, useMemo } from 'react'
 import { Mail } from 'lucide-react'
 import { FolioMark } from '@/components/FolioMark'
 import { buttonVariants } from '@/components/ui/button'
@@ -8,6 +8,15 @@ import { BrandLogo, brandStyle, inkOn, SOCIAL, useBrandDark, useBrandFonts } fro
 
 /** True inside a page published with no branding: a view leaves out its own bar of counts and controls. */
 export const PlainPage = createContext(false)
+
+/**
+ * The brand's fonts on its published page (family names; null when it leaves them to Artifacts):
+ * they set the whole page, over the font an item picks for itself, so what draws its own text
+ * (a chart, a dashboard's or a report's font) takes them from here.
+ */
+export const BrandFonts = createContext<{ body: string | null; heading: string | null }>({ body: null, heading: null })
+
+const APP_FONT = "'Inter Variable', ui-sans-serif, system-ui, sans-serif"
 
 const PLAIN: BrandHeader = { style: 'plain', logo_size: 'md', show_title: true, nav: [], cta: null }
 
@@ -31,6 +40,17 @@ function onColor(bg: string): CSSProperties {
     '--primary': ink,
     '--primary-foreground': bg,
   } as CSSProperties
+}
+
+/**
+ * The item's own type in the brand's fonts: what reads the app's font (`font-sans`, card titles,
+ * a form's questions) takes the body font, headings (index.css, `.brand-fonts`) the heading font.
+ */
+function mainFonts(body: string | null, heading: string): CSSProperties {
+  const head = `'${heading}', ${APP_FONT}`
+  if (!body) return { '--font-heading': head } as CSSProperties
+  const text = `'${body}', ${APP_FONT}`
+  return { '--font-sans': text, '--default-font-family': text, '--font-heading': head } as CSSProperties
 }
 
 /** The band over the item: its title and the brand's tagline, on the brand's colour or its cover picture. */
@@ -74,6 +94,9 @@ export function PublicFrame({ brand, fallbackName, title, actions, children, cla
 }) {
   useBrandFonts(brand?.font_href)
   const dark = useBrandDark(brand?.theme, force)
+  const bodyFont = brand?.body_font || null
+  const headingFont = brand?.heading_font || bodyFont
+  const fonts = useMemo(() => ({ body: bodyFont, heading: headingFont }), [bodyFont, headingFont])
   if (plain) {
     return (
       <PlainPage.Provider value>
@@ -91,8 +114,8 @@ export function PublicFrame({ brand, fallbackName, title, actions, children, cla
     <span className="truncate text-[15px] font-semibold tracking-tight">{fallbackName}</span>
   )
   return (
-    <div className={cn(dark && 'dark', 'flex flex-col bg-(--page) text-foreground', className)} style={brandStyle(brand, dark)}>
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 sm:px-6" style={headerBg ? onColor(headerBg) : undefined}>
+    <div className={cn(dark && 'dark', 'flex flex-col bg-(--page) text-foreground', headingFont && 'brand-fonts', className)} style={brandStyle(brand, dark)}>
+      <header className="flex h-14 shrink-0 items-center gap-3 bg-background px-4 sm:px-6" style={headerBg ? onColor(headerBg) : undefined}>
         {brand?.website ? (
           <a href={brand.website} target="_blank" rel="noreferrer" className="flex min-w-0 shrink-0 items-center">{logo}</a>
         ) : (
@@ -123,7 +146,9 @@ export function PublicFrame({ brand, fallbackName, title, actions, children, cla
         </div>
       </header>
       {brand?.cover.show && title && <Cover brand={brand} title={title} />}
-      <main className="min-h-0 flex-1">{children}</main>
+      <main className="min-h-0 flex-1" style={headingFont ? mainFonts(bodyFont, headingFont) : undefined}>
+        <BrandFonts.Provider value={fonts}>{children}</BrandFonts.Provider>
+      </main>
       <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t bg-background px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
         {brand?.footer && <span className="min-w-0">{brand.footer}</span>}
         {brand?.links.map((l) => (

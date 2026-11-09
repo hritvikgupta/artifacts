@@ -252,6 +252,24 @@
   border-radius: 0.75rem;
 }
 
+/*
+ * A published page in a brand with its own fonts (PublicFrame): every heading in the item in the
+ * heading font, and a form's title and its pages' and sections' titles (SurveyJS's own variables);
+ * the wiki's editor and the map's own type (its controls, markers and pop-ups) in the page's body
+ * font rather than their libraries' Inter and Helvetica.
+ */
+.brand-fonts main :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--brand-heading);
+}
+.brand-fonts main .sd-theme-root {
+  --sjs2-typography-font-family-component-survey-header-title: var(--brand-heading);
+  --sjs2-typography-font-family-component-page-title: var(--brand-heading);
+  --sjs2-typography-font-family-component-panel-title: var(--brand-heading);
+}
+.brand-fonts main :is(.bn-root, .bn-default-styles, .maplibregl-map) {
+  font-family: inherit;
+}
+
 /* Timelines (SVAR React Gantt, Willow theme) in Folio's type and colors. */
 .folio-gantt .wx-willow-theme {
   height: 100%;

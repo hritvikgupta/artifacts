@@ -6,7 +6,7 @@
  * reads its numbers again. Selecting a block is what a new comment is on; blocks with open comments are
  * ringed. On a public page it shows the published version, and only the items that are published too.
  */
-import { type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactElement, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import Markdown, { type Components } from 'react-markdown'
@@ -14,6 +14,7 @@ import remarkGfm from 'remark-gfm'
 import { AlertTriangle, ArrowDown, ArrowUp, WandSparkles, ChartArea, ChartColumn, ChartLine, ChartPie, ChartScatter, ChevronsUpDown, FileChartColumn, GripVertical, Hash, Heading2, ImagePlus, LayoutGrid, MessageSquare, Minus, Plus, SlidersHorizontal, StickyNote, Table2, Trash2, Type } from 'lucide-react'
 import { Link } from 'react-router'
 import { useBrandFonts } from '@/components/brand/brand'
+import { BrandFonts } from '@/components/brand/PublicFrame'
 import { TileChart } from '@/components/space/DashboardCharts'
 import { type Look, NumberTile } from '@/components/space/DashboardView'
 import { ItemIcon } from '@/components/space/ItemIcon'
@@ -311,7 +312,9 @@ export function ReportView({ item, role, threads, activeThreadId, onFocusThread,
   const tidy = () => run(() => api.post(`/items/${item.id}/report/tidy`, {}))
   const saveLayout = (placed: Placed[]) => run(() => api.put(`/items/${item.id}/report/layout`, { blocks: placed }))
   const animate = !render
-  const lookData = query.data?.look
+  // On a page published in a brand with its own body font, that font, over the report's.
+  const brandBody = useContext(BrandFonts).body
+  const lookData = useMemo(() => (query.data?.look && brandBody ? { ...query.data.look, font: brandBody } : query.data?.look), [query.data?.look, brandBody])
   const font = lookData?.font
   useBrandFonts(query.data?.font_href)
   const [fontReady, setFontReady] = useState(0)

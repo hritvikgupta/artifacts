@@ -3,12 +3,13 @@
  * brand its card takes, and the Customize panel people who can edit it change them in. Agents set the
  * same look with create_form and update_form.
  */
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from 'react'
 import Markdown from 'react-markdown'
 import { useQueryClient } from '@tanstack/react-query'
 import { Palette, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { brandStyle, inkOn, useBrandFonts } from '@/components/brand/brand'
+import { BrandFonts } from '@/components/brand/PublicFrame'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -31,12 +32,14 @@ export function useLookStyle(info: FormInfo | undefined): CSSProperties {
   useBrandFonts(info?.brand?.font_href)
   useBrandFonts(info?.font_href)
   const look = info?.look ?? {}
+  // On a page published in a brand with its own body font, that font, over the form's.
+  const font = useContext(BrandFonts).body ?? look.font
   return {
     ...(info?.brand ? brandStyle(info.brand, false) : {}),
     ...(look.color ? ({ '--primary': look.color, '--primary-foreground': inkOn(look.color), '--ring': look.color } as CSSProperties) : {}),
-    ...(look.font ? { fontFamily: `'${look.font}', ui-sans-serif, system-ui, sans-serif` } : {}),
+    ...(font ? { fontFamily: `'${font}', ui-sans-serif, system-ui, sans-serif` } : {}),
     // The form's own text takes its font from this variable (the SurveyJS shadcn adapter reads it).
-    ...((look.font || info?.brand) && ({ '--default-font-family': look.font ? `'${look.font}', ui-sans-serif, system-ui, sans-serif` : 'var(--brand-body)' } as CSSProperties)),
+    ...((font || info?.brand) && ({ '--default-font-family': font ? `'${font}', ui-sans-serif, system-ui, sans-serif` : 'var(--brand-body)' } as CSSProperties)),
   }
 }
 
