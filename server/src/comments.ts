@@ -14,6 +14,7 @@ import { words } from './words/engine.ts'
 import { emitSpace } from './events.ts'
 import { compareData, findCriterion, findOption } from './compare/compare.ts'
 import { dashboardData, findTile } from './dashboards/dashboard.ts'
+import { blockName, findBlock as findReportBlock, reportData } from './reports/report.ts'
 import { diagramData, findNode } from './diagrams/diagram.ts'
 import { findQuestion, formData } from './forms/form.ts'
 import { findEntry, timelineData } from './timelines/timeline.ts'
@@ -171,6 +172,11 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     if (anchor.kind !== 'tile') throw new HTTPException(400, { message: 'A comment on a dashboard is on one of its tiles.' })
     const tile = findTile(dashboardData(item), anchor.id)
     anchor = { kind: 'tile', id: tile.id, label: tile.title }
+  }
+  if (item.type === 'report') {
+    if (anchor.kind !== 'tile') throw new HTTPException(400, { message: 'A comment on a report is on one of its blocks.' })
+    const b = findReportBlock(reportData(item), anchor.id)
+    anchor = { kind: 'tile', id: b.id, label: blockName(b) }
   }
   if (item.type === 'form') {
     if (anchor.kind !== 'question') throw new HTTPException(400, { message: 'A comment on a form is on one of its questions.' })

@@ -4,9 +4,10 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createReportItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
+import { resolveReport } from '../reports/report.ts'
 import { applyOps as compareOps, compareData, fillImages, saveCompare } from '../compare/compare.ts'
 import { applyOps as productOps, fillFromPages, productsData, readPages, saveProducts } from '../products/products.ts'
 import { applyOps, diagramData, saveDiagram } from '../diagrams/diagram.ts'
@@ -27,7 +28,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki']), title: z.string().max(200), parent: z.string().max(40).optional() }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report']), title: z.string().max(200), parent: z.string().max(40).optional() }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -75,6 +76,8 @@ items.post('/spaces/:id/items', async (c) => {
                                               ? createInvoiceItem(spaceId, actor, b.title)
                                               : b.type === 'wiki'
                                                 ? createWikiItem(spaceId, actor, b.title, { parent: b.parent })
+                                                : b.type === 'report'
+                                                  ? createReportItem(spaceId, actor, b.title)
                               : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
@@ -113,6 +116,13 @@ items.get('/items/:id/file', (c) => {
   return new Response(fs.readFileSync(filePath(fileId)), {
     headers: { 'content-type': 'application/pdf', 'cache-control': 'private, max-age=3600' },
   })
+})
+
+/** A report's blocks with what they show now: numbers read from the sheets and databases as they are. */
+items.get('/items/:id/report', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'report') throw new HTTPException(400, { message: 'Not a report.' })
+  return c.json(resolveReport(item))
 })
 
 /** A dashboard's tiles with their numbers, read from the sheets as they are now. */

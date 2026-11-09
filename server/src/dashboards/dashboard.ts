@@ -539,21 +539,34 @@ export function resolveTile(tile: Tile): ResolvedTile {
   const sheet = tile.sheet ? getItem(tile.sheet) : null
   if (!sheet || sheet.type !== 'sheet') return { ...tile, error: 'Its spreadsheet is gone.' }
   try {
-    const g = trim(readRange(sheet.id, tile.range!))
+    const g = readRange(sheet.id, tile.range!)
+    const compare = tile.kind === 'number' && tile.compare_range ? readRange(sheet.id, tile.compare_range) : undefined
+    const trend = tile.kind === 'number' && tile.trend_range ? readRange(sheet.id, tile.trend_range) : undefined
+    return tileFromGrid(tile, g, { compare, trend })
+  } catch (err) {
+    return { ...tile, error: (err as Error).message }
+  }
+}
+
+/**
+ * What a tile shows from the cells it reads: a range of a sheet, or anything laid out the same way (a
+ * report's block reading a database table). `compare` and `trend` are a number tile's other cells.
+ */
+export function tileFromGrid(tile: Tile, grid: Grid, more: { compare?: Grid; trend?: Grid } = {}): ResolvedTile {
+  try {
+    const g = trim(grid)
     if (tile.kind === 'number') {
       const problems: string[] = []
       const v = g.values[0]?.[0] ?? null
       if (num(v) === null) problems.push(`${g.sheet}!${g.range.split('!').pop()} is not a number (${label(v, g.text[0]?.[0]) || 'empty'}).`)
       const data: TileData = { kind: 'number', value: num(v), text: label(v, g.text[0]?.[0]) }
-      if (tile.compare_range) {
-        const c = readRange(sheet.id, tile.compare_range)
-        const cv = c.values[0]?.[0] ?? null
+      if (more.compare) {
+        const cv = more.compare.values[0]?.[0] ?? null
         if (num(cv) === null) problems.push(`The compare cell ${tile.compare_range} is not a number.`)
-        data.compare = { value: num(cv), text: label(cv, c.text[0]?.[0]) }
+        data.compare = { value: num(cv), text: label(cv, more.compare.text[0]?.[0]) }
       }
-      if (tile.trend_range) {
-        const t = trim(readRange(sheet.id, tile.trend_range))
-        data.trend = t.values.flat().map(num)
+      if (more.trend) {
+        data.trend = trim(more.trend).values.flat().map(num)
         if (data.trend.filter((x) => x !== null).length < 2) problems.push(`The trend ${tile.trend_range} has fewer than two numbers.`)
       }
       return { ...tile, data, problems }

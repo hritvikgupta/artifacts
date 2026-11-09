@@ -17,6 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { parse as parseYaml } from 'yaml'
+import { TEAMS } from '../src/pages/examples-data.ts'
 import { withGoogleTag } from './google-tag.mjs'
 
 const SITE = 'https://tryartifacts.com'
@@ -258,6 +259,9 @@ function sitemap(all) {
   const urls = [
     { loc: `${SITE}/`, lastmod: today },
     { loc: `${SITE}/pricing`, lastmod: today },
+    { loc: `${SITE}/examples`, lastmod: today },
+    // The published page each card on /examples opens.
+    ...TEAMS.flatMap((t) => t.examples).map((e) => ({ loc: `${SITE}/p/${e.slug}`, lastmod: today })),
     { loc: `${SITE}/blog`, lastmod: all[0]?.updated ?? today },
     ...all.map((a) => ({ loc: `${SITE}/blog/${a.slug}`, lastmod: a.updated })),
   ]

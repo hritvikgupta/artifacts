@@ -309,3 +309,31 @@
 [data-wiki-page] .bn-root .bn-editor [data-wiki-frame] a { color: revert-layer; text-decoration: none; }
 .bn-default-styles [data-wiki-frame] :is(p, h1, h2, h3, h4, h5, h6) { font-size: revert-layer; margin: revert-layer; padding: revert-layer; }
 .ProseMirror [data-wiki-frame] table { border-collapse: revert-layer; table-layout: revert-layer; width: revert-layer; overflow: revert-layer; }
+
+/* A report's words while they are edited (RecordPage): set as the report reads them. */
+.record-page.report-prose > * + * { margin-top: 0.85em; }
+.record-page.report-prose h1 { font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; margin-top: 0.4em; }
+.record-page.report-prose h2 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; margin-top: 0.4em; }
+.record-page.report-prose h3 { font-size: 17px; font-weight: 600; margin-top: 1.1em; }
+.record-page.report-prose h1:first-child, .record-page.report-prose h2:first-child, .record-page.report-prose h3:first-child { margin-top: 0; }
+.record-page.report-prose li + li { margin-top: 0.35em; }
+.record-page.report-prose strong { color: var(--foreground); }
+
+/* A report's page (ReportGrid): resize handles on every edge and corner of a block's box, which ends 32 px
+   above its cell (the space under it). Shown on hover, square, in the app's ink. */
+.report-grid .react-grid-item > .report-handle { position: absolute; z-index: 15; }
+.report-grid .react-grid-item > .report-handle-e, .report-grid .react-grid-item > .report-handle-w { top: 0; bottom: 32px; width: 10px; cursor: ew-resize; }
+.report-grid .react-grid-item > .report-handle-e { right: -5px; }
+.report-grid .react-grid-item > .report-handle-w { left: -5px; }
+.report-grid .react-grid-item > .report-handle-n, .report-grid .react-grid-item > .report-handle-s { left: 0; right: 0; height: 10px; cursor: ns-resize; }
+.report-grid .react-grid-item > .report-handle-n { top: -5px; }
+.report-grid .react-grid-item > .report-handle-s { bottom: 27px; }
+.report-grid .react-grid-item > .report-handle-ne, .report-grid .react-grid-item > .report-handle-nw, .report-grid .react-grid-item > .report-handle-se, .report-grid .react-grid-item > .report-handle-sw { width: 12px; height: 12px; z-index: 16; }
+.report-grid .react-grid-item > .report-handle-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.report-grid .react-grid-item > .report-handle-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.report-grid .react-grid-item > .report-handle-se { bottom: 26px; right: -6px; cursor: nwse-resize; }
+.report-grid .react-grid-item > .report-handle-sw { bottom: 26px; left: -6px; cursor: nesw-resize; }
+.report-grid .react-grid-item:hover > .report-handle-ne, .report-grid .react-grid-item:hover > .report-handle-nw, .report-grid .react-grid-item:hover > .report-handle-se, .report-grid .react-grid-item:hover > .report-handle-sw { background: var(--background); border: 1.5px solid color-mix(in oklab, var(--foreground) 55%, transparent); }
+.report-grid .react-grid-item > .report-handle-e:hover, .report-grid .react-grid-item > .report-handle-w:hover { background: linear-gradient(to right, transparent 4px, color-mix(in oklab, var(--foreground) 55%, transparent) 4px 6px, transparent 6px); }
+.report-grid .react-grid-item > .report-handle-n:hover, .report-grid .react-grid-item > .report-handle-s:hover { background: linear-gradient(to bottom, transparent 4px, color-mix(in oklab, var(--foreground) 55%, transparent) 4px 6px, transparent 6px); }
+.report-grid .react-grid-placeholder { background: color-mix(in oklab, var(--foreground) 8%, transparent); border-radius: 0; opacity: 1; }

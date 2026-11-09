@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { CompareView } from '@/components/space/CompareView'
 import { DashboardView } from '@/components/space/DashboardView'
+import { ReportView } from '@/components/space/ReportView'
 import { DatabaseView } from '@/components/space/DatabaseView'
 import { ProductsView } from '@/components/space/ProductsView'
 import { CalendarView } from '@/components/space/CalendarView'
@@ -38,7 +39,7 @@ export function RenderPage() {
   const [ready, setReady] = useState(false)
   // Views that load their own data (a dashboard's numbers) say when they have it.
   const [viewReady, setViewReady] = useState(false)
-  const ownData = item?.type === 'wiki' || item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather' || item?.type === 'stock' || item?.type === 'invoice'
+  const ownData = item?.type === 'wiki' || item?.type === 'dashboard' || item?.type === 'report' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather' || item?.type === 'stock' || item?.type === 'invoice'
   const onReady = useCallback(() => setViewReady(true), [])
 
   useEffect(() => {
@@ -56,6 +57,8 @@ export function RenderPage() {
         <CompareView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'table' ? 'table' : 'cards'} />
       ) : item.type === 'dashboard' ? (
         <DashboardView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
+      ) : item.type === 'report' ? (
+        <ReportView item={item} threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render onReady={onReady} />
       ) : item.type === 'form' ? (
         <FormView item={item} threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialView={params.get('view') === 'responses' ? 'responses' : 'form'} onReady={onReady} />
       ) : item.type === 'diagram' ? (

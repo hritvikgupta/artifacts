@@ -26,15 +26,15 @@ const BREAKPOINTS = { lg: 760, md: 480, sm: 0 }
 const COLUMNS = { lg: 12, md: 6, sm: 1 }
 
 /** What every tile takes from the dashboard's look. */
-type Look = { look: DashboardLook; fontReady: number; animate: boolean }
+export type Look = { look: DashboardLook; fontReady: number; animate: boolean }
 
-function NumberTile({ tile, data, look }: { tile: ResolvedTile; data: Extract<TileData, { kind: 'number' }>; look: Look }) {
+export function NumberTile({ tile, data, look, figureClassName }: { tile: ResolvedTile; data: Extract<TileData, { kind: 'number' }>; look: Look; figureClassName?: string }) {
   const c = data.compare
   const delta = c && data.value !== null && c.value !== null && c.value !== 0 ? (data.value - c.value) / Math.abs(c.value) : null
   const good = delta === null || delta === 0 || !tile.better ? null : delta > 0 === (tile.better === 'higher')
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <p className="truncate text-[28px] leading-[34px] font-semibold tracking-[-0.02em] tabular-nums">{data.text || '—'}</p>
+      <p className={cn('truncate text-[28px] leading-[34px] font-semibold tracking-[-0.02em] tabular-nums', figureClassName)}>{data.text || '—'}</p>
       {c && (
         <p className="mt-1 flex min-w-0 items-center gap-2 text-[12px] leading-5">
           {delta !== null && (

@@ -15,6 +15,7 @@ import { ChatPanel } from '@/components/space/chat/ChatPanel'
 import { CommentsPanel, type CommentDraft } from '@/components/space/CommentsPanel'
 import { type CompareSelection, CompareView } from '@/components/space/CompareView'
 import { type DashboardSelection, DashboardView } from '@/components/space/DashboardView'
+import { type ReportSelection, ReportView } from '@/components/space/ReportView'
 import { type DatabaseSelection, DatabaseView } from '@/components/space/DatabaseView'
 import { type ProductSelection, ProductsView } from '@/components/space/ProductsView'
 import { type CalendarSelection, CalendarView } from '@/components/space/CalendarView'
@@ -103,6 +104,7 @@ export function SpacePage() {
   const [mapPlace, setMapPlace] = useState<Place | null>(null)
   const [compareSelection, setCompareSelection] = useState<CompareSelection | null>(null)
   const [dashboardTile, setDashboardTile] = useState<DashboardSelection | null>(null)
+  const [reportBlock, setReportBlock] = useState<ReportSelection | null>(null)
   const [formQuestion, setFormQuestion] = useState<FormSelection | null>(null)
   const [diagramNode, setDiagramNode] = useState<DiagramSelection | null>(null)
   const [timelineEntry, setTimelineEntry] = useState<TimelineSelection | null>(null)
@@ -398,6 +400,9 @@ export function SpacePage() {
               {item.type === 'dashboard' && (
                 <DashboardView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDashboardTile} />
               )}
+              {item.type === 'report' && (
+                <ReportView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setReportBlock} />
+              )}
               {item.type === 'form' && (
                 <FormView key={item.id} item={item} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setFormQuestion} />
               )}
@@ -543,6 +548,8 @@ export function SpacePage() {
                               }
                             : item.type === 'dashboard' && dashboardTile
                               ? { label: `Comment on ${dashboardTile.title}`, start: () => startComment({ anchor: { kind: 'tile', id: dashboardTile.id, label: dashboardTile.title } }) }
+                              : item.type === 'report' && reportBlock
+                              ? { label: `Comment on ${reportBlock.title}`, start: () => startComment({ anchor: { kind: 'tile', id: reportBlock.id, label: reportBlock.title } }) }
                               : item.type === 'form' && formQuestion
                                 ? { label: `Comment on “${formQuestion.title}”`, start: () => startComment({ anchor: { kind: 'question', name: formQuestion.name, label: formQuestion.title } }) }
                                 : item.type === 'diagram' && diagramNode

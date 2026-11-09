@@ -17,6 +17,7 @@ import { readFiles } from './code/files.ts'
 import { composedPage as composedCode } from './code/page.ts'
 import type { Files } from './code/versions.ts'
 import { publicDashboard, resolveDashboard } from './dashboards/dashboard.ts'
+import { type Block as ReportBlock, publicReport, reportData, reportSources, resolveReport } from './reports/report.ts'
 import { restoreSnapshot, type Snapshot, snapshot, tablesOf } from './databases/database.ts'
 import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
@@ -76,6 +77,9 @@ export async function contentHash(item: Item): Promise<string> {
       break
     case 'dashboard':
       h.update(JSON.stringify(resolveDashboard(item)))
+      break
+    case 'report':
+      h.update(JSON.stringify(resolveReport(item)))
       break
     case 'kanban':
       h.update(JSON.stringify(resolveKanban(item)))
@@ -188,6 +192,22 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
       }
       return json(out)
     }
+    case 'report.report':
+      return json(publicReport(resolveReport(item)))
+    case 'report.data-sources': {
+      // The sheets and tables its numbers come from, as they are, so a copy brings its numbers.
+      const out: DataSources = { sheets: {}, databases: {} }
+      const { sheets: sheetIds, databases: dbIds } = reportSources(reportData(item))
+      for (const id of sheetIds) {
+        const s = getItem(id)
+        if (s?.type === 'sheet' && s.space_id === item.space_id) out.sheets[s.id] = { title: s.title, book: sheets.snapshot(s.id).book }
+      }
+      for (const id of dbIds) {
+        const d = getItem(id)
+        if (d?.type === 'database' && d.space_id === item.space_id) out.databases[d.id] = { title: d.title, snapshot: snapshot(d) }
+      }
+      return json(out)
+    }
     case 'database.database':
       return json(snapshot(item))
     case 'poll.results':
@@ -250,6 +270,7 @@ function partNames(item: Item): string[] {
     stock: [],
     invoice: [],
     wiki: ['wiki'],
+    report: ['report', 'data-sources'],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -304,10 +325,10 @@ export async function publishState(item: Item): Promise<PublishState> {
   if (!r) return { published: false, slug: null, published_at: null, download: false, copy: false, plain: false, changed: false }
   const published = !!r.published_at
   let changed = false
-  if (published && (item.type === 'dashboard' || item.type === 'kanban' || item.type === 'poll' || item.updated_at > (r.publish_seen_at ?? 0))) {
+  if (published && (item.type === 'dashboard' || item.type === 'report' || item.type === 'kanban' || item.type === 'poll' || item.updated_at > (r.publish_seen_at ?? 0))) {
     changed = (await contentHash(item)) !== r.publish_hash
     // The same content after an edit: remember this edit time, so the next look is quick.
-    if (!changed && item.type !== 'dashboard' && item.type !== 'kanban' && item.type !== 'poll') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
+    if (!changed && item.type !== 'dashboard' && item.type !== 'report' && item.type !== 'kanban' && item.type !== 'poll') db.prepare('UPDATE items SET publish_seen_at = ? WHERE id = ?').run(item.updated_at, item.id)
   }
   return { published, slug: r.publish_slug, published_at: r.published_at, download: !!r.publish_download, copy: !!r.publish_copy, plain: !!r.publish_plain, changed }
 }
@@ -488,6 +509,34 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
       }
       const d = kanbanData({ ...item, data: meta.data })
       return createItem(spaceId, 'kanban', title, actor, { ...(d.description ? { description: d.description } : {}), sources, columns: d.columns })
+    }
+    case 'report': {
+      // Its sheets and tables are copied too, so its numbers come from somewhere the copier can open;
+      // the other items it shows stay behind, so those blocks go.
+      const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }
+      const made = new Map<string, string>()
+      const d = data(meta.data) as { subtitle?: string; byline?: string; look?: unknown; blocks?: ReportBlock[] }
+      const blocks: ReportBlock[] = []
+      for (const b of d.blocks ?? []) {
+        if (b.kind === 'artifact') continue
+        if (b.sheet) {
+          const got = parts.sheets[b.sheet]
+          if (!got) continue
+          if (!made.has(b.sheet)) made.set(b.sheet, createSheetFromFile(spaceId, actor, got.title, Buffer.from(got.book, 'base64'), 'book.json').id)
+          blocks.push({ ...b, sheet: made.get(b.sheet)! })
+        } else if (b.database) {
+          const got = parts.databases[b.database.item]
+          if (!got) continue
+          if (!made.has(b.database.item)) {
+            const copy = createItem(spaceId, 'database', got.title, actor)
+            restoreSnapshot(copy, data(got.snapshot))
+            made.set(b.database.item, copy.id)
+          }
+          // A copied table keeps its name and fields, which is how the block names them.
+          blocks.push({ ...b, database: { ...b.database, item: made.get(b.database.item)! } })
+        } else blocks.push(b)
+      }
+      return createItem(spaceId, 'report', title, actor, { ...(d.subtitle ? { subtitle: d.subtitle } : {}), ...(d.byline ? { byline: d.byline } : {}), ...(d.look ? { look: d.look } : {}), blocks })
     }
     case 'calendar': {
       // Its events, as published.

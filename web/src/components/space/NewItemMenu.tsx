@@ -7,12 +7,12 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, type Item } from '@/lib/api'
 import { ItemIcon, TYPE_LABEL } from './ItemIcon'
 
-const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene', weather: 'Untitled weather map', stock: 'Untitled stock chart', invoice: 'Untitled invoice', wiki: 'Untitled page' } as const
+const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene', weather: 'Untitled weather map', stock: 'Untitled stock chart', invoice: 'Untitled invoice', wiki: 'Untitled page', report: 'Untitled report' } as const
 type Kind = keyof typeof TITLES | 'pdf'
 
 /** The kinds, a tab each group, so the menu fits on a screen. */
 const GROUPS: Array<{ id: string; label: string; kinds: Kind[] }> = [
-  { id: 'office', label: 'Office', kinds: ['sheet', 'doc', 'wiki', 'slides', 'invoice', 'form', 'poll', 'pdf'] },
+  { id: 'office', label: 'Office', kinds: ['sheet', 'doc', 'wiki', 'report', 'slides', 'invoice', 'form', 'poll', 'pdf'] },
   { id: 'daily', label: 'Daily use', kinds: ['calendar', 'kanban', 'database', 'timeline', 'compare', 'catalog'] },
   { id: 'visual', label: 'Visual', kinds: ['design', 'diagram', 'dashboard', 'stock', 'media', 'scene'] },
   { id: 'maps', label: 'Maps', kinds: ['map', 'weather'] },

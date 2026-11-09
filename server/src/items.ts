@@ -13,6 +13,7 @@ import { type Cell, sheets } from './sheets/engine.ts'
 import { createDesign, starterBoard } from './design/design.ts'
 import { addCriteria, addOptions } from './compare/compare.ts'
 import { cleanDashboardLook, cleanTiles, fitNumbers } from './dashboards/dashboard.ts'
+import { cleanBlocks, cleanReportLook } from './reports/report.ts'
 import { type FieldInput, seedTables } from './databases/database.ts'
 import { addEdges, addGroups, addNodes, checkDiagram, type DiagramData, DIRECTIONS } from './diagrams/diagram.ts'
 import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
@@ -132,6 +133,18 @@ export function createDashboardItem(spaceId: string, actor: Actor, title: string
   const look = cleanDashboardLook(input.look)
   const tiles = fitNumbers(cleanTiles(input.tiles ?? [], spaceId), look)
   return createItem(spaceId, 'dashboard', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), ...(look ? { look } : {}), tiles })
+}
+
+/** A report: its blocks, checked (what they read and show must be in this space), its lines under the title and its look. */
+export function createReportItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; byline?: string; look?: Record<string, unknown>; blocks?: Array<Record<string, unknown>> } = {}) {
+  const look = cleanReportLook(input.look)
+  const blocks = cleanBlocks(input.blocks ?? [], spaceId, null)
+  return createItem(spaceId, 'report', title, actor, {
+    ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 400) } : {}),
+    ...(input.byline?.trim() ? { byline: input.byline.trim().slice(0, 200) } : {}),
+    ...(look ? { look } : {}),
+    blocks,
+  })
 }
 
 /**

@@ -32,6 +32,7 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
     // Kanban boards read their cards from sheets and databases too, and polls their votes.
     queryClient.invalidateQueries({ queryKey: ['kanban'] })
     queryClient.invalidateQueries({ queryKey: ['poll'] })
+    queryClient.invalidateQueries({ queryKey: ['report'] })
     return void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   }
   // Someone sent or changed a response: the form's counts and its responses.
@@ -41,6 +42,7 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
   }
   if (event.type === 'database' && event.itemId) {
     queryClient.invalidateQueries({ queryKey: ['database', event.itemId] })
+    queryClient.invalidateQueries({ queryKey: ['report'] })
     queryClient.invalidateQueries({ queryKey: ['kanban'] })
     queryClient.invalidateQueries({ queryKey: ['poll'] })
   }

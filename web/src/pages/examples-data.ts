@@ -8,7 +8,7 @@ export const COLOR: Record<ItemType, string> = {
   sheet: 'text-emerald-700', dashboard: 'text-blue-600', stock: 'text-orange-700', map: 'text-sky-700', invoice: 'text-yellow-700', pdf: 'text-rose-600',
   database: 'text-lime-700', kanban: 'text-purple-600', slides: 'text-amber-700', wiki: 'text-stone-600', page: 'text-cyan-700', design: 'text-fuchsia-700',
   media: 'text-red-600', calendar: 'text-indigo-600', poll: 'text-violet-600', form: 'text-pink-700', timeline: 'text-teal-700', diagram: 'text-green-700',
-  code: 'text-slate-600', scene: 'text-blue-900', doc: 'text-red-900', catalog: 'text-orange-900', compare: 'text-emerald-950', weather: 'text-violet-900',
+  code: 'text-slate-600', scene: 'text-blue-900', doc: 'text-red-900', catalog: 'text-orange-900', compare: 'text-emerald-950', weather: 'text-violet-900', report: 'text-blue-800',
 }
 
 /** In the All view these follow the dashboard, in this order. */

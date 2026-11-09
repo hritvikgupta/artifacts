@@ -3,21 +3,15 @@
  * another item of the space shown in the page. Their contents are in shared/wiki-blocks.ts; the page
  * around them says, through WikiContext, what they can link to.
  */
-import { createContext, lazy, type ReactNode, Suspense, useContext } from 'react'
+import { createContext, type ReactNode, useContext } from 'react'
 import { BlockNoteSchema, createFileBlockConfig, defaultBlockSpecs, fileParse } from '@blocknote/core'
 import { createReactBlockSpec, FileBlockWrapper, FileNameWithIcon, LinkWithCaption } from '@blocknote/react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, FileQuestion } from 'lucide-react'
-import { Link } from 'react-router'
-import { ItemIcon, TYPE_LABEL } from '@/components/space/ItemIcon'
+import { FileQuestion } from 'lucide-react'
+import { Frame, OpenRow, PublicBody, PublishedItem, SHOWN_IN_PAGE } from '@/components/space/ItemEmbed'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api, type Item, type ItemType, type PublicMeta } from '@/lib/api'
+import { api, type Item, type ItemType } from '@/lib/api'
 import { artifactConfig, calloutConfig, safeAddress, subpageConfig } from '@shared/wiki-blocks'
-
-const PublicBody = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.PublicBody })))
-
-/** The kinds drawn inside a page; the others (a spreadsheet, a document) are a link to open them. */
-export const SHOWN_IN_PAGE: ItemType[] = ['database', 'kanban', 'calendar', 'timeline', 'dashboard', 'diagram', 'poll', 'compare', 'map', 'stock', 'weather', 'catalog']
 
 /** What a published page may say about an item it links to; null: it is not published, so nothing. */
 export type WikiLink = { title: string; type: ItemType; slug: string } | null
@@ -53,17 +47,6 @@ const Gone = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
-/** A row that opens an item: a page inside this one, or a kind that isn't drawn in a page. */
-function OpenRow({ type, title, to, where }: { type: ItemType; title: string; to: string; where?: string }) {
-  return (
-    <Link to={to} data-wiki-link contentEditable={false} className="group flex items-center gap-2 rounded-md px-1.5 py-1 text-[15px] font-medium hover:bg-muted">
-      <ItemIcon type={type} />
-      <span className="min-w-0 truncate underline decoration-border underline-offset-4 group-hover:decoration-foreground/40">{title}</span>
-      {where && <span className="shrink-0 text-xs text-muted-foreground">{where}</span>}
-    </Link>
-  )
-}
-
 function SubpageRow({ itemId }: { itemId: string }) {
   const wiki = useContext(WikiContext)
   if (wiki.links) {
@@ -72,35 +55,6 @@ function SubpageRow({ itemId }: { itemId: string }) {
   }
   const page = wiki.items.find((i) => i.id === itemId)
   return page ? <OpenRow type="wiki" title={page.title} to={`/s/${wiki.spaceId}/${page.id}`} /> : <Gone>This page was deleted</Gone>
-}
-
-/** An item in the page, with its name and a way to open it, at a height that keeps the page readable. */
-function Frame({ type, title, to, children }: { type: ItemType; title: string; to: string; children: ReactNode }) {
-  return (
-    <div data-wiki-frame contentEditable={false} className="my-1 w-full overflow-hidden rounded-lg border bg-background">
-      <div className="flex h-9 items-center gap-2 border-b px-3">
-        <ItemIcon type={type} />
-        <span className="min-w-0 truncate text-[13px] font-medium">{title}</span>
-        <span className="text-xs text-muted-foreground">{TYPE_LABEL[type]}</span>
-        <Link to={to} className="ml-auto flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
-          Open <ArrowUpRight className="size-3.5" />
-        </Link>
-      </div>
-      <div className="h-[440px]">
-        <Suspense fallback={<Skeleton className="m-3 h-[calc(100%-1.5rem)]" />}>{children}</Suspense>
-      </div>
-    </div>
-  )
-}
-
-/** An item shown on a public page, from its own published version. */
-function PublishedItem({ slug }: { slug: string }) {
-  const source = `/public/p/${slug}`
-  const meta = useQuery({ queryKey: ['public', source], queryFn: () => api.get<PublicMeta>(source), retry: false })
-  if (!meta.data) return <Skeleton className="m-3 h-[calc(100%-1.5rem)]" />
-  const m = meta.data
-  const item: Item = { ...m.item, space_id: m.space.id, position: 0, created_by: '', created_at: m.item.updated_at }
-  return <PublicBody item={item} source={source} base={`/api${source}`} />
 }
 
 /** An item of another space: its name only for those who can open it; for anyone else, not even that. */

@@ -514,6 +514,26 @@ export function recordPage(item: Item, recordId: string) {
 
 export type Filter = { field: string; op: 'is' | 'is_not' | 'contains' | 'not_contains' | 'gt' | 'gte' | 'lt' | 'lte' | 'empty' | 'not_empty'; value?: unknown }
 
+/** Whether a value passes a filter: `text` is the value as people read it (valueText). */
+export function passesFilter(flt: Filter, f: Field, v: Value, text: string): boolean {
+  const want = flt.value === undefined || flt.value === null ? '' : String(flt.value).toLowerCase()
+  const t = text.toLowerCase()
+  const n = typeof v === 'number' ? v : Number(t)
+  switch (flt.op) {
+    case 'is': return f.type === 'checkbox' ? !!v === /^(true|yes|1)$/.test(want) : t === want
+    case 'is_not': return f.type === 'checkbox' ? !!v !== /^(true|yes|1)$/.test(want) : t !== want
+    case 'contains': return t.includes(want)
+    case 'not_contains': return !t.includes(want)
+    case 'gt': return f.type === 'date' ? t > want : n > Number(want)
+    case 'gte': return f.type === 'date' ? t >= want : n >= Number(want)
+    case 'lt': return f.type === 'date' ? t < want : n < Number(want)
+    case 'lte': return f.type === 'date' ? t <= want : n <= Number(want)
+    case 'empty': return v === null
+    case 'not_empty': return v !== null
+    default: throw bad(`Filter op "${String(flt.op)}"; use is, is_not, contains, not_contains, gt, gte, lt, lte, empty, not_empty.`)
+  }
+}
+
 /** Records for an agent: values by field name as people read them, filtered, searched, sorted and paged. */
 export function queryRecords(item: Item, tableRef: string, q: { filters?: Filter[]; search?: string; sort?: Array<{ field: string; desc?: boolean }>; limit?: number; offset?: number; fields?: string[]; pages?: boolean }) {
   const tables = tablesOf(item.id)
@@ -524,25 +544,7 @@ export function queryRecords(item: Item, tableRef: string, q: { filters?: Filter
   let rows = recordsOf(table.id)
   for (const flt of q.filters ?? []) {
     const f = findField(table, flt.field)
-    const want = flt.value === undefined || flt.value === null ? '' : String(flt.value).toLowerCase()
-    rows = rows.filter((r) => {
-      const v = r.values[f.id] ?? null
-      const t = text(r, f).toLowerCase()
-      const n = typeof v === 'number' ? v : Number(t)
-      switch (flt.op) {
-        case 'is': return f.type === 'checkbox' ? !!v === /^(true|yes|1)$/.test(want) : t === want
-        case 'is_not': return f.type === 'checkbox' ? !!v !== /^(true|yes|1)$/.test(want) : t !== want
-        case 'contains': return t.includes(want)
-        case 'not_contains': return !t.includes(want)
-        case 'gt': return f.type === 'date' ? t > want : n > Number(want)
-        case 'gte': return f.type === 'date' ? t >= want : n >= Number(want)
-        case 'lt': return f.type === 'date' ? t < want : n < Number(want)
-        case 'lte': return f.type === 'date' ? t <= want : n <= Number(want)
-        case 'empty': return v === null
-        case 'not_empty': return v !== null
-        default: throw bad(`Filter op "${String(flt.op)}"; use is, is_not, contains, not_contains, gt, gte, lt, lte, empty, not_empty.`)
-      }
-    })
+    rows = rows.filter((r) => passesFilter(flt, f, r.values[f.id] ?? null, text(r, f)))
   }
   if (q.search?.trim()) {
     const s = q.search.trim().toLowerCase()

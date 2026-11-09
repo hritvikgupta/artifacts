@@ -1,4 +1,4 @@
-import { AppWindow, BookOpenText, Box, CalendarDays, ChartCandlestick, CloudSun, Clapperboard, ClipboardList, Code2, Columns3, FileText, ReceiptText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
+import { AppWindow, BookOpenText, FileChartColumn, Box, CalendarDays, ChartCandlestick, CloudSun, Clapperboard, ClipboardList, Code2, Columns3, FileText, ReceiptText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
 import type { ItemType } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -27,9 +27,10 @@ const ICONS = {
   weather: { Icon: CloudSun, className: 'text-amber-500' },
   stock: { Icon: ChartCandlestick, className: 'text-green-600' },
   wiki: { Icon: BookOpenText, className: 'text-stone-600' },
+  report: { Icon: FileChartColumn, className: 'text-blue-700' },
 } as const
 
-export const TYPE_LABEL: Record<ItemType, string> = { sheet: 'Spreadsheet', doc: 'Document', pdf: 'PDF', slides: 'Slides', design: 'Design', map: 'Map', compare: 'Comparison', dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page', database: 'Database', catalog: 'Product catalog', kanban: 'Kanban', poll: 'Poll', calendar: 'Calendar', media: 'Media', scene: '3D scene', weather: 'Weather map', stock: 'Stock chart', invoice: 'Invoice', wiki: 'Wiki' }
+export const TYPE_LABEL: Record<ItemType, string> = { sheet: 'Spreadsheet', doc: 'Document', pdf: 'PDF', slides: 'Slides', design: 'Design', map: 'Map', compare: 'Comparison', dashboard: 'Dashboard', form: 'Form', diagram: 'Diagram', timeline: 'Timeline', code: 'Code', page: 'Page', database: 'Database', catalog: 'Product catalog', kanban: 'Kanban', poll: 'Poll', calendar: 'Calendar', media: 'Media', scene: '3D scene', weather: 'Weather map', stock: 'Stock chart', invoice: 'Invoice', wiki: 'Wiki', report: 'Report' }
 
 export function ItemIcon({ type, className }: { type: ItemType; className?: string }) {
   const { Icon, className: color } = ICONS[type]
