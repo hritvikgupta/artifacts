@@ -1,6 +1,7 @@
 ---
 title: "Claude Code and Google Docs, Sheets and Slides: Google Workspace vs Artifacts"
 description: "Three ways to get an AI agent's work into Google Docs, Sheets and Slides (Claude's Google connectors, OpenAI's Google Drive plugin for Codex, and Google's Workspace MCP servers), compared with Artifacts, a workspace any MCP agent publishes to."
+snippet: "Three ways to get Claude Code or Codex output into Google Docs, Sheets and Slides, compared with Artifacts, a workspace agents publish to."
 category: Comparison
 published: 2026-10-31
 updated: 2026-10-31

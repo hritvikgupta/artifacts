@@ -1,6 +1,7 @@
 ---
 title: "How to Compare Stocks on One Chart"
 description: "How to compare stocks on the same chart: why you compare percent change and not price, how to choose a time range and a benchmark, what the chart leaves out, and how to share it with your team."
+snippet: "How to compare stocks on one chart: use percent change, not price, pick a time range and benchmark, and know what the chart leaves out."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05

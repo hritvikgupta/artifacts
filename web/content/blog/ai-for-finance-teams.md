@@ -1,6 +1,7 @@
 ---
 title: "AI for Finance Teams: Build a Budget and Runway Dashboard"
 description: "How a finance team can use an AI agent to build a budget spreadsheet and a cash runway dashboard that reads it, with the runway formula, what to ask the agent, and what to check before the numbers reach the board."
+snippet: "Use an AI agent to build a budget spreadsheet and a cash runway dashboard: the runway formula, what to ask, and what to check first."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
@@ -81,6 +82,8 @@ An agent can build a clean sheet with a wrong number in it. Check these every ti
 | Leaders want a view, not the sheet | A dashboard that reads the sheet |
 | Numbers live in an accounting system or a warehouse | Connect a tool built for that data, and keep the plan in a sheet |
 | The board needs a file | Download the sheet as .xlsx, or send a link to a published page |
+
+For other tools that build dashboards, from Power BI to Claude Dashboards, see [the best AI dashboard generators](/blog/ai-dashboard-generator).
 
 ## Frequently asked questions
 

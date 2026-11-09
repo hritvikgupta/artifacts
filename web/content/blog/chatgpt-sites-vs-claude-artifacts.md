@@ -3,7 +3,7 @@ title: "ChatGPT Sites vs Claude Artifacts: What's the Difference?"
 description: "ChatGPT Sites and Claude artifacts compared: what each one builds, how publishing and sharing work, data and limits, who has access, and which one to use."
 category: Comparison
 published: 2026-11-05
-updated: 2026-11-05
+updated: 2026-11-09
 sources:
   - title: Creating and using ChatGPT Sites (OpenAI Help Center)
     url: https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites
@@ -47,7 +47,7 @@ ChatGPT Sites builds, previews, publishes and hosts simple websites and lightwei
 An artifact is anything Claude makes for you: a design, animation, deck, document, dashboard or small interactive tool. It opens beside your conversation and is saved in the Artifacts tab.
 
 - **Types:** Claude Design, Slides and Docs are listed on all plans. Claude Dashboards is in beta on paid plans. Claude Motion is in beta on Team and Enterprise.
-- **Sharing:** private until you share. On Free, Pro, Max and Ultra, anyone with the link can open it. On Team and Enterprise, links stay inside your organization unless an Owner or Primary Owner turns on external sharing.
+- **Sharing:** private until you share. On Pro, Max and Ultra, you can share with anyone who has the link, and most shared artifacts open without a Claude account; on Free, only legacy chat artifacts can be published. On Team and Enterprise, links stay inside your organization unless an Owner or Primary Owner turns on external sharing.
 - **Docs:** private by default, with view or edit access by invitation. Viewing and editing need a Claude account.
 - **Export:** PowerPoint, Google Slides, PDF, MP4, HTML and more.
 
@@ -99,7 +99,7 @@ Where custom domains are available, yes, if you already own the domain and can c
 
 ### Can I publish a Claude artifact publicly?
 
-On Free, Pro, Max and Ultra, you can share with anyone who has the link. On Team and Enterprise, an owner must allow external sharing.
+On Pro, Max and Ultra, you can share with anyone who has the link, and most artifacts then open without a Claude account (docs and some dashboards need sign-in). On Free, only legacy chat artifacts can be published. On Team and Enterprise, an owner must allow external sharing.
 
 ### Which is better for a dashboard?
 

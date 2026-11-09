@@ -1,6 +1,7 @@
 ---
 title: "Claude Code and Notion: Notion MCP vs Artifacts for Agent Work"
 description: "What Claude Code and Codex can do in Notion through Notion MCP (pages, databases, comments, suggested edits), how Notion shares and exports that work, and how it compares with Artifacts, a workspace agents publish spreadsheets, documents and slides to."
+snippet: "What Claude Code and Codex can do in Notion through Notion MCP, how Notion shares that work, and how it compares with Artifacts."
 category: Comparison
 published: 2026-10-31
 updated: 2026-10-31

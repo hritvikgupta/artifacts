@@ -221,10 +221,17 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     const brand = spaceBrand(o.item.space_id)
     const site = brand?.name ?? getSpace(o.item.space_id)!.title
     const card = `${o.base}/card.png?v=${brand?.updated_at ?? 0}-${meta.updated_at}`
+    // The item's own line when it has one (a report's or dashboard's subtitle, a form's description),
+    // so each page reads differently in search results and previews; else what it is and whose.
+    const data = (meta.data ?? {}) as Record<string, unknown>
+    const own = [data.subtitle, data.description].find((v): v is string => typeof v === 'string' && v.trim() !== '')
+    const about = own?.trim() || `${KIND_LABEL[o.item.type]} published by ${site}${brand?.tagline ? `: ${brand.tagline.replace(/\.$/, '')}` : ''}.`
     return c.json({
       title: meta.title,
       site_name: site,
-      description: brand?.tagline || `${KIND_LABEL[o.item.type]} from ${site}`,
+      kind: KIND_LABEL[o.item.type],
+      updated: new Date(meta.updated_at).toISOString(),
+      description: about.length > 160 ? `${about.slice(0, 157).replace(/\s+\S*$/, '')}…` : about,
       image: `${PUBLIC_URL}${brand?.share_image ? `/api/brand-files/${brand.share_image}` : card}`,
       icon: brand?.icon ? `${PUBLIC_URL}/api/brand-files/${brand.icon}` : null,
       url: o.via === 'publish' ? `${PUBLIC_URL}${o.base.replace('/api/public/p/', '/p/')}` : null,

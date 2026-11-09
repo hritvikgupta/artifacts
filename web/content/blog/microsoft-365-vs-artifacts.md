@@ -1,6 +1,7 @@
 ---
 title: "Claude Code and Word, Excel and PowerPoint: Microsoft 365 vs Artifacts"
 description: "How AI-made Word, Excel and PowerPoint files reach a team in Microsoft 365 (co-authoring in OneDrive and SharePoint, Claude's Microsoft 365 connector, Claude in PowerPoint), compared with Artifacts, a workspace Claude Code and Codex publish to."
+snippet: "How AI-made Word, Excel and PowerPoint files reach a team in Microsoft 365, compared with Artifacts, where Claude Code and Codex publish."
 category: Comparison
 published: 2026-10-31
 updated: 2026-10-31

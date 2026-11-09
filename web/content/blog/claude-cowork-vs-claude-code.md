@@ -1,6 +1,7 @@
 ---
 title: "Claude Cowork vs Claude Code: What's the Difference?"
 description: "Claude Cowork and Claude Code run on the same agent engine but serve different work. A comparison of who each is for, where it runs, what it can reach on your computer, permissions, scheduling and plans, with examples of when to use which."
+snippet: "Claude Cowork vs Claude Code: who each is for, where it runs, what it can reach on your computer, permissions, scheduling and plans."
 category: Comparison
 published: 2026-10-28
 updated: 2026-10-28

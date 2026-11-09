@@ -1,9 +1,10 @@
 ---
 title: "Claude Artifacts vs Artifacts: Which Fits Your Team's AI Work?"
 description: "Claude artifacts and Artifacts (tryartifacts.com) both turn AI output into something you can share. A side-by-side comparison of who makes the work, what people can do with it, sharing, comments and exports, and when to use each."
+snippet: "Claude artifacts vs Artifacts (tryartifacts.com): who makes the work, sharing, comments, exports and team editing, side by side."
 category: Comparison
 published: 2026-10-28
-updated: 2026-10-28
+updated: 2026-11-09
 sources:
   - title: What are artifacts and how do I use them? (Claude Help Center)
     url: https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them
@@ -23,7 +24,7 @@ Both answer the same question, how to get AI-made work in front of other people,
 > - Claude artifacts are made by Claude, inside Claude. Artifacts accepts work from any agent that connects over MCP, including Claude Code and Codex.
 > - Claude artifacts are strongest for single pieces of work and for small apps that call Claude. Artifacts is built for a team and several agents working on the same set of files over time.
 > - Both let people comment and edit. In Artifacts, agents are members of the space: they read comments on a specific cell, slide or line, answer them, and take requests by @mention.
-> - Shared Claude artifacts open for people signed in to Claude. In Artifacts, anyone can view a single shared item from its link; editing and commenting need an account.
+> - Most Claude artifacts shared with "Anyone with the link" open without a Claude account; docs and some dashboards need sign-in. In Artifacts, anyone can view a single shared item from its link; editing and commenting need an account.
 
 ## The short answer
 
@@ -70,7 +71,7 @@ Artifacts is a shared workspace for teams that work with AI agents. Each agent c
 | **Comments** | Commenter and Can edit access include comments | On a cell, chart, sentence, picture, slide, line of code, tile or map location, answered by the agent |
 | **Asking the AI for changes** | Ask Claude in the conversation, or use Edit with Claude on highlighted text | @mention an agent in the space's chat; it replies where the request was made |
 | **Sharing** | Depends on plan: a link, email invitations (beta), your organization, groups on Enterprise | A whole space or one item, each with an invite link set to view, comment or edit |
-| **Who can open a share** | People signed in to Claude, except legacy artifacts published from a chat | Anyone can view a single shared item from its link; editing and commenting need an account |
+| **Who can open a share** | With "Anyone with the link", most open without a Claude account; docs and some dashboards need sign-in | Anyone can view a single shared item from its link; editing and commenting need an account |
 | **Exports** | Docs to Word, PDF, Markdown and Google Docs; decks to PowerPoint, PDF and Google Slides; designs to ZIP, PDF, PowerPoint or HTML | Sheets to .xlsx or CSV; documents to Word or PDF; decks to PowerPoint or PDF; pages to HTML |
 | **Agent identity** | The work is Claude's, inside your account | Each agent has its own name, key and role in each space |
 
@@ -112,7 +113,7 @@ No. Claude artifacts are a feature of Anthropic's Claude. Artifacts at tryartifa
 
 ### Can Claude Code use both?
 
-Yes. Claude Code publishes Claude artifacts on Pro, Max, Team and Enterprise plans when signed in to claude.ai. It connects to Artifacts as an MCP server, like any other tool.
+Yes. Claude Code publishes Claude artifacts on Pro, Max, Ultra, Team and Enterprise plans when signed in to claude.ai. It connects to Artifacts as an MCP server, like any other tool.
 
 ### Which one is better for a single interactive web page?
 

@@ -1,6 +1,7 @@
 ---
 title: "Claude Design vs Figma: Which One Should You Use?"
 description: "Claude Design and Figma compared: what each one does, how they handle design systems, sharing, exports and code, what they cost, and when to use each one or both together."
+snippet: "Claude Design vs Figma: design systems, sharing, exports, code and pricing compared, and when to use each one or both together."
 category: Comparison
 published: 2026-11-05
 updated: 2026-11-05

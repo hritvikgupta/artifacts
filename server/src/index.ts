@@ -34,6 +34,8 @@ app.get('/health', (c) => c.json({ ok: true }))
 // In production the built web app (web/dist) is served from here: its files, and index.html for
 // every other page, with a published page's link preview in its head as the Vite dev server adds it.
 const WEB_DIST = path.resolve(import.meta.dirname, '../../web/dist')
+/** The web app's own pages (web/src/App.tsx), besides published pages and the blog. */
+const APP_PAGE = /^\/(login|signup|pricing|examples|home|settings)?\/?$|^\/(s|render)\/[^/]+(\/[^/]+)?\/?$/
 if (fs.existsSync(WEB_DIST)) {
   const indexHtml = fs.readFileSync(path.join(WEB_DIST, 'index.html'), 'utf8')
   const built = (file: string) => (fs.existsSync(path.join(WEB_DIST, file)) ? fs.readFileSync(path.join(WEB_DIST, file), 'utf8') : null)
@@ -41,9 +43,14 @@ if (fs.existsSync(WEB_DIST)) {
   // JavaScript read it too, and the blog's not-found page (web/scripts/blog.mjs).
   const landingHtml = built('landing.html')
   const pricingHtml = built('pricing.html')
+  const examplesHtml = built('examples.html')
   const blogMissing = built('blog/404.html')
   if (landingHtml) app.get('/', (c) => c.html(landingHtml))
   if (pricingHtml) app.get('/pricing', (c) => c.html(pricingHtml))
+  if (examplesHtml) app.get('/examples', (c) => c.html(examplesHtml))
+  // The plans for AI agents (web/scripts/agent-files.mjs), as Markdown rather than a download.
+  const pricingMd = built('pricing.md')
+  if (pricingMd) app.get('/pricing.md', (c) => c.body(pricingMd, 200, { 'Content-Type': 'text/markdown; charset=utf-8' }))
   // Built scripts and styles carry a hash of their content in their name, so browsers keep them.
   const assets = path.join(WEB_DIST, 'assets') + path.sep
   app.use('/*', serveStatic({ root: WEB_DIST, onFound: (file, c) => { if (file.startsWith(assets)) c.header('Cache-Control', 'public, max-age=31536000, immutable') } }))
@@ -51,8 +58,14 @@ if (fs.existsSync(WEB_DIST)) {
     if (/^\/(api|mcp|ws)(\/|$)/.test(c.req.path)) return c.json({ error: 'Not found' }, 404)
     if (blogMissing && /^\/blog(\/|$)/.test(c.req.path)) return c.html(blogMissing, 404)
     const slug = publicSlug(c.req.path)
-    const head = slug ? ((await fetch(`http://127.0.0.1:${PORT}/api/public/p/${slug}/head`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as PublicHead | null) : null
-    return c.html(head ? withPublicHead(indexHtml, head) : indexHtml)
+    if (slug) {
+      const head = (await fetch(`http://127.0.0.1:${PORT}/api/public/p/${slug}/head`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as PublicHead | null
+      // A published page that isn't there (never was, or unpublished) answers 404; the app still loads and says so.
+      return head ? c.html(withPublicHead(indexHtml, head)) : c.html(indexHtml, 404)
+    }
+    // Any address that is not one of the app's pages answers 404 too (the app then goes to the home
+    // page), so search engines and agents don't take a missing page for a real one.
+    return c.html(indexHtml, APP_PAGE.test(c.req.path) ? 200 : 404)
   })
 }
 

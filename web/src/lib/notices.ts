@@ -1,3 +1,5 @@
+import { TYPE_LABEL } from './kinds'
+
 /**
  * The notices the corner card (NoticeCard) shows. On the landing page: an article on why agents'
  * work belongs in a shared workspace. In the app: the getting-started guide for someone new, and for
@@ -41,7 +43,7 @@ export const GUIDE: Notice = {
   imageAlt: 'A dashboard in Artifacts with a teammate’s comment on its revenue chart',
   steps: [
     'Connect Claude Code, Codex or any MCP agent on the Agents page.',
-    'Ask your agent for the work: a spreadsheet, document, deck or any of the 24 artifact types, in a space.',
+    `Ask your agent for the work: a spreadsheet, document, deck or any of the ${Object.keys(TYPE_LABEL).length} artifact types, in a space.`,
     'Share the space. Your team edits, comments and @mentions the agent in the same work.',
   ],
   action: { label: 'Connect your agent', href: '/settings#agents' },

@@ -1,6 +1,7 @@
 ---
 title: "Claude Projects vs Artifacts vs Skills: What Each One Does"
 description: "Claude projects, artifacts and skills explained side by side: what each one holds, when Claude uses it, which plans include it, how sharing works, and how the three fit together in real work."
+snippet: "Claude projects, artifacts and skills side by side: what each holds, when Claude uses it, which plans include it and how they fit together."
 category: Explainer
 published: 2026-10-28
 updated: 2026-10-28

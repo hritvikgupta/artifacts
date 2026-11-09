@@ -1,9 +1,10 @@
 ---
 title: "Gemini Canvas vs Claude Artifacts: Which Is Better?"
 description: "Gemini Canvas and Claude artifacts compared: what each one makes, how editing, sharing and export work, and which to choose for documents, slides, apps and team work."
+snippet: "Gemini Canvas vs Claude artifacts: what each makes, how editing, sharing and export work, and which to choose for docs, slides and apps."
 category: Comparison
 published: 2026-11-05
-updated: 2026-11-05
+updated: 2026-11-09
 sources:
   - title: Create docs, apps and more with Canvas (Gemini Apps Help)
     url: https://support.google.com/gemini/answer/16047321
@@ -69,7 +70,7 @@ Anthropic describes an artifact as anything Claude makes for you, such as a desi
 
 **Gemini Canvas** gives you a share link. Google says shared Canvas content cannot be opened in the Gemini mobile app, and recipients can copy it to make their own editable version. For shared apps, Google warns: anyone with the public link can view and edit data associated with the app. Do not put private data in a shared app.
 
-**Claude artifacts** are visible only to you until you share them. On Free, Pro, Max and Ultra, you can share with anyone who has the link. On Team and Enterprise, links stay inside your organization unless an Owner or Primary Owner enables external sharing.
+**Claude artifacts** are visible only to you until you share them. On Pro, Max and Ultra, you can share with anyone who has the link, and most then open without a Claude account; on Free, only legacy chat artifacts can be published. On Team and Enterprise, links stay inside your organization unless an Owner or Primary Owner enables external sharing.
 
 ## When Gemini Canvas is the better choice
 

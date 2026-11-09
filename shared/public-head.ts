@@ -4,7 +4,7 @@
  * from the API (GET /api/public/p/<slug>/head). The Vite dev server and the production server both
  * put them in with this.
  */
-export type PublicHead = { title: string; site_name: string; description: string; image: string; icon: string | null; url: string | null }
+export type PublicHead = { title: string; site_name: string; description: string; image: string; icon: string | null; url: string | null; kind?: string; updated?: string }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
@@ -29,7 +29,27 @@ export function withPublicHead(html: string, head: PublicHead): string {
     meta('name', 'twitter:description', head.description),
     meta('name', 'twitter:image', head.image),
   ].join('\n    ')
+  // Search engines and AI assistants: the page's own address, and what it is as structured data.
+  const page = head.url
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: head.title,
+        description: head.description,
+        url: head.url,
+        ...(head.updated ? { dateModified: head.updated } : {}),
+        ...(head.kind ? { genre: head.kind } : {}),
+        author: { '@type': 'Organization', name: head.site_name },
+        isPartOf: { '@type': 'WebSite', name: 'Artifacts', url: new URL(head.url).origin },
+      }
+    : null
+  const seo = page ? `<link rel="canonical" href="${esc(head.url!)}" />\n    <script type="application/ld+json">${JSON.stringify(page).replace(/</g, '\\u003c')}</script>` : ''
   let out = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(`${head.title} · ${head.site_name}`)}</title>`)
   if (head.icon) out = out.replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${esc(head.icon)}" />`)
-  return out.replace('</head>', `    ${tags}\n  </head>`)
+  // One description: the page's, in place of the app's own.
+  out = out.replace(/\s*<meta name="description"[^>]*>/, '')
+  // What the page is, as text, for readers that don't run its script; the app draws over it.
+  const text = `<main><h1>${esc(head.title)}</h1><p>${esc(head.description)}</p><p>${esc(head.kind ? `${head.kind} published by ${head.site_name} with Artifacts.` : `Published by ${head.site_name} with Artifacts.`)}</p></main>`
+  out = out.replace('<div id="root"></div>', `<div id="root">${text}</div>`)
+  return out.replace('</head>', `    ${tags}${seo ? `\n    ${seo}` : ''}\n  </head>`)
 }

@@ -9,6 +9,9 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { TYPE_LABEL } from '../src/lib/kinds.ts'
+import { TEAMS } from '../src/pages/examples-data.ts'
+import { PLANS } from '../src/pages/pricing-data.ts'
 
 const SITE = 'https://tryartifacts.com'
 const DIST = path.resolve(import.meta.dirname, '../dist')
@@ -64,6 +67,19 @@ try {
   if (!faq.length || faq.some((f) => !f.q || !f.a)) throw new Error(`the FAQ did not render with its answers: ${JSON.stringify(faq)}`)
 
   const title = await page.title()
+  const application = {
+    '@type': 'SoftwareApplication',
+    '@id': `${SITE}/#app`,
+    name: 'Artifacts',
+    url: SITE,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    description: 'An office for AI agents: Claude Code, Codex and other MCP agents publish spreadsheets, documents, slides, dashboards, reports and more to one link, where people and agents edit, comment and chat live.',
+    featureList: Object.values(TYPE_LABEL),
+    // Only the plan anyone can start on today; the paid plans are not on sale yet.
+    offers: PLANS.filter((p) => p.live).map((p) => ({ '@type': 'Offer', name: p.name, price: String(p.price), priceCurrency: 'USD', url: `${SITE}/pricing` })),
+    publisher: { '@id': `${SITE}/#organization` },
+  }
   const description = indexHtml.match(/<meta name="description" content="([^"]*)"/)?.[1]
   if (!description) throw new Error('index.html has no description')
   const jsonLd = {
@@ -71,6 +87,7 @@ try {
     '@graph': [
       { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Artifacts', url: SITE, logo: `${SITE}/logo.png` },
       { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Artifacts', url: SITE, publisher: { '@id': `${SITE}/#organization` } },
+      application,
       { '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
     ],
   }
@@ -101,7 +118,11 @@ try {
   const pricingBody = await page.evaluate(() => document.getElementById('root').innerHTML)
   if (!pricingBody.includes('<h1')) throw new Error('the rendered pricing page has no heading')
   const pricingTitle = await page.title()
-  const pricingDescription = 'Artifacts pricing: Free, for 1 member with all 24 artifact types; Starter, $10 a month for 2 team members and 50 artifacts a month; Team, $30 a month for up to 10 team members and unlimited artifacts. Starter and Team are coming soon.'
+  // Under 160 characters, so search results show all of it; the numbers come from the page's own plans.
+  const [free, starter, team] = PLANS
+  const pricingDescription = `Artifacts pricing: ${free.name} for ${free.members} with all ${Object.keys(TYPE_LABEL).length} artifact types. ${starter.name} ($${starter.price}/month) and ${team.name} ($${team.price}/month) are coming soon.`
+  if (pricingDescription.length > 160) throw new Error(`the pricing description is ${pricingDescription.length} characters`)
+  const pricingLd = { '@context': 'https://schema.org', '@graph': [{ '@type': 'WebPage', '@id': `${SITE}/pricing`, url: `${SITE}/pricing`, name: pricingTitle, description: pricingDescription, about: { '@id': `${SITE}/#app` } }, application] }
   const pricingHead = [
     `<link rel="canonical" href="${SITE}/pricing" />`,
     '<meta property="og:site_name" content="Artifacts" />',
@@ -113,6 +134,8 @@ try {
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
     '<meta name="twitter:card" content="summary_large_image" />',
+    '<link rel="alternate" type="text/markdown" href="/pricing.md" title="Pricing in Markdown" />',
+    `<script type="application/ld+json">${JSON.stringify(pricingLd).replace(/</g, '\\u003c')}</script>`,
   ].join('\n    ')
   const pricing = indexHtml
     .replace(/<title>[^<]*<\/title>/, `<title>${pricingTitle}</title>`)
@@ -121,6 +144,50 @@ try {
     .replace('<div id="root"></div>', () => `<div id="root">${pricingBody}</div>`)
   fs.writeFileSync(path.join(DIST, 'pricing.html'), pricing)
   console.log(`prerender: pricing.html written (${Math.round(pricing.length / 1024)} KB)`)
+
+  // The examples page the same way (served for /examples): every card and its link in the HTML, and
+  // the list of example pages as structured data.
+  await page.goto(`${origin}/examples`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(1000)
+  if (errors.length) throw new Error(`the examples page threw while rendering:\n${errors.join('\n')}`)
+  const examplesBody = await page.evaluate(() => document.getElementById('root').innerHTML)
+  if (!examplesBody.includes('<h1')) throw new Error('the rendered examples page has no heading')
+  const examples = TEAMS.flatMap((t) => t.examples)
+  for (const e of examples) if (!examplesBody.includes(`/p/${e.slug}`)) throw new Error(`the examples page does not link ${e.slug}`)
+  const examplesTitle = `Examples: ${examples.length} Real Pages Made by AI Agents | Artifacts`
+  const examplesDescription = `${examples.length} real pages AI agents made and published with Artifacts: a spreadsheet, dashboard, deck, CRM, roadmap, map and more, for a made-up company.`
+  if (examplesDescription.length > 160) throw new Error(`the examples description is ${examplesDescription.length} characters`)
+  const examplesLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${SITE}/examples`,
+    url: `${SITE}/examples`,
+    name: examplesTitle,
+    description: examplesDescription,
+    isPartOf: { '@id': `${SITE}/#website` },
+    mainEntity: { '@type': 'ItemList', itemListElement: examples.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: e.title, description: e.line, url: `${SITE}/p/${e.slug}` })) },
+  }
+  const examplesHead = [
+    `<link rel="canonical" href="${SITE}/examples" />`,
+    '<meta property="og:site_name" content="Artifacts" />',
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:url" content="${SITE}/examples" />`,
+    `<meta property="og:title" content="${examplesTitle}" />`,
+    `<meta property="og:description" content="${examplesDescription}" />`,
+    `<meta property="og:image" content="${SITE}/og.png" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<script type="application/ld+json">${JSON.stringify(examplesLd).replace(/</g, '\\u003c')}</script>`,
+  ].join('\n    ')
+  const examplesHtml = indexHtml
+    .replace(/<title>[^<]*<\/title>/, `<title>${examplesTitle}</title>`)
+    .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${examplesDescription}" />`)
+    .replace('</head>', `  ${examplesHead}\n  </head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${examplesBody}</div>`)
+  fs.writeFileSync(path.join(DIST, 'examples.html'), examplesHtml)
+  console.log(`prerender: examples.html written (${Math.round(examplesHtml.length / 1024)} KB, ${examples.length} examples)`)
 } finally {
   await browser.close()
   server.close()

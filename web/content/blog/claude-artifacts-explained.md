@@ -1,9 +1,10 @@
 ---
 title: "What Are Claude Artifacts? How to Create, Share and Publish Them"
 description: "Claude artifacts explained for 2026: what they are, the Docs, Slides, Design, Dashboards and Motion templates, legacy artifacts, apps that use Claude, sharing by plan, who can open a link, publishing, and fixes when sharing is greyed out."
+snippet: "What Claude artifacts are, how to create them, who can open a shared link on each plan, how publishing works, and fixes when sharing is greyed out."
 category: Explainer
 published: 2026-10-28
-updated: 2026-10-28
+updated: 2026-11-09
 sources:
   - title: What are artifacts and how do I use them? (Claude Help Center)
     url: https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them
@@ -23,7 +24,7 @@ Artifacts changed substantially in 2026: templates for docs, slides and designs,
 > - Claude creates an artifact for content that is substantial and self-contained, "typically over 15 lines," and likely to be reused. You can also ask for one, or start from a template.
 > - Templates cover Docs, Slides and Design on every plan, plus Dashboards (beta) and Motion (beta) on some plans.
 > - Everything you make is saved to the **Artifacts** tab in the Claude sidebar.
-> - Sharing depends on your plan, and everyone who opens a shared artifact needs a Claude account, except for legacy artifacts published from a chat.
+> - Sharing depends on your plan. Most artifacts shared with "Anyone with the link" open without a Claude account; docs, some dashboards and organization-only shares need people to sign in.
 > - Artifacts made in a chat before September 16, 2026 are legacy artifacts. They keep working and can still be published, but new ones cannot be made.
 
 ## When Claude creates an artifact
@@ -79,16 +80,16 @@ On iOS and Android you can ask for a design, deck or doc, view it in the Artifac
 
 ## How to share an artifact
 
-Artifacts start private. To share one, open it, choose **Share**, set who has access, and send the link.
+Artifacts start private. To share one with anyone, open it, click **Share**, choose who has access under "Who has access", and copy the link. On Team and Enterprise you can first add people and set their access, and on Enterprise add groups. Sharing settings can be changed on the web and in Claude Desktop, not in the iOS or Android app.
 
-| Sharing option | Free | Pro | Max | Team | Enterprise |
-| --- | --- | --- | --- | --- | --- |
-| Anyone who has the link | | Yes | Yes | Yes | Yes |
-| Everyone, or specific people, in your organization | | | | Yes | Yes |
-| Groups | | | | | Yes |
-| Invite specific people by email (beta) | | Yes | Yes | Yes | Yes |
-| Publish a legacy chat artifact | Yes | Yes | Yes | | |
-| "Share & copy link" for a legacy chat artifact | | | | Yes | Yes |
+| Sharing option | Free | Pro | Max | Ultra | Team | Enterprise |
+| --- | --- | --- | --- | --- | --- | --- |
+| Anyone who has the link | | Yes | Yes | Yes | Yes | Yes |
+| Everyone, or specific people, in your organization | | | | | Yes | Yes |
+| Groups | | | | | | Yes |
+| Invite specific people by email (beta) | | Yes | Yes | Yes | Yes | Yes |
+| Publish a legacy chat artifact | Yes | Yes | Yes | Yes | | |
+| "Share & copy link" for a legacy chat artifact | | | | | Yes | Yes |
 
 On Team and Enterprise plans, artifacts stay inside the organization by default, and "Anyone with the link" is available only when an Owner has turned on External sharing or allowed that artifact individually.
 
@@ -98,15 +99,21 @@ There are three access levels:
 - **Commenter:** everything in Can view, plus add comments and download files the artifact offers.
 - **Can edit:** everything in Commenter, plus make changes.
 
-Invitations to people outside your organization are limited to 50 per artifact, and pending invitations expire after 30 days.
+Invitations to people outside your organization are limited to 50 per artifact, counting pending and accepted ones, and pending invitations expire after 30 days. People invited from outside your organization with Can edit can't delete the artifact and can upload only images and videos.
 
 ### Who can open a shared artifact
 
-"Everyone needs a Claude account. People without one can't open a shared artifact, even with the link. The only exception is a legacy artifact published from a chat." Artifacts that connect to your apps or use Claude cannot be shared with "Anyone with the link," and a viewer's own connections are used, not yours.
+"Most artifacts shared with "Anyone with the link" open without a Claude account or sign-in," Anthropic's sharing guide says. There are three exceptions:
+
+- **Docs** open only for people signed in to Claude, and they can only view them.
+- **Some dashboards** show part or all of their content only after the visitor signs in.
+- **Organization shares** need the viewer to sign in as a member of your organization.
+
+Artifacts that connect to other websites can't use "Anyone with the link." For people outside your organization or not signed in, "the parts that use connected apps or Claude don't work for them," and an artifact that uses connected apps runs on each viewer's own connections, not yours.
 
 ### Publishing legacy artifacts
 
-On Free, Pro and Max, a legacy artifact made in a chat shows **Publish** instead of Share. Publishing gives a public link that anyone can open and use without a Claude account, and an embed code you can limit to the websites you choose. Two cautions:
+On Free, Pro, Max and Ultra, a legacy artifact made in a chat shows **Publish** instead of Share. Publishing gives a public link that anyone can open and use without a Claude account (people on Free, Pro, Max or Ultra can also copy and save it), and an embed code you can limit to the websites you choose. Two cautions:
 
 - **Unpublishing is permanent.** "You can't publish an artifact again after you unpublish it"; you would need a new artifact.
 - **Stored data is deleted.** Unpublishing permanently deletes the artifact's personal and shared storage.
@@ -115,7 +122,7 @@ On Team and Enterprise, legacy chat artifacts use **Share & copy link**, and vie
 
 ## Artifacts from Claude Code and Cowork
 
-**Claude Code** publishes session output as an artifact: "a live, interactive web page that Claude Code publishes from your session to a private URL on claude.ai." Good uses include a pull-request walkthrough with annotated diffs, a dashboard of session data or an investigation timeline. Anthropic's documentation describes each one as "one self-contained page with no backend," and Claude Code artifacts need a Pro, Max, Team or Enterprise plan and a session signed in to claude.ai. See [how to share Claude Code output](/blog/share-claude-code-output) for the options.
+**Claude Code** publishes session output as an artifact: "a live, interactive web page that Claude Code publishes from your session to a private URL on claude.ai." Good uses include a pull-request walkthrough with annotated diffs, a dashboard of session data or an investigation timeline. Anthropic's documentation describes each one as "one self-contained page with no backend," and Claude Code artifacts need a Pro, Max, Ultra, Team or Enterprise plan and a session signed in to claude.ai, and a public link opens with "no claude.ai sign-in required." See [how to share Claude Code output](/blog/share-claude-code-output) for the options.
 
 **Cowork** artifacts made before August 19, 2026 are **live artifacts**. They keep working and can be shared within your organization, but cannot be edited in place; to change one, republish it as a new artifact from the Share menu. Cowork artifacts made since then work like any other artifact.
 
@@ -125,8 +132,8 @@ On Team and Enterprise, legacy chat artifacts use **Share & copy link**, and vie
 | --- | --- |
 | Claude never makes an artifact | Turn on code execution and file creation in Settings › Capabilities, or ask for an artifact by name. |
 | "Anyone with the link" is greyed out | On Team and Enterprise, an Owner must turn on External sharing or allow that artifact. "If it's grayed out, ask an Owner or Primary Owner." |
-| Someone cannot open your link | They need a Claude account, unless it is a published legacy chat artifact. |
-| An artifact cannot be shared by link | Artifacts that connect to apps or use Claude cannot use "Anyone with the link." |
+| Someone cannot open your link | Check that the artifact is shared with "Anyone with the link". Docs, some dashboards and organization-only shares need the viewer to sign in to Claude. |
+| An artifact cannot be shared by link | Artifacts that connect to other websites cannot use "Anyone with the link." |
 | You cannot change sharing on your phone | Sharing settings are only on the web and in Claude Desktop. |
 | You cannot publish an artifact again | It was unpublished, which is permanent. Create a new artifact from the same content. |
 | Claude Code writes an HTML file instead of a link | Artifacts are not enabled for that session: check the plan and that the session is signed in to claude.ai. |
@@ -135,7 +142,11 @@ On Team and Enterprise, legacy chat artifacts use **Share & copy link**, and vie
 
 ### Are Claude artifacts public?
 
-Not by default. Artifacts start private. Shared artifacts open for people signed in to Claude whom you chose, or anyone signed in who has the link. Only legacy artifacts published from a chat can be opened without an account.
+Not by default. Artifacts start private. Once you share one with "Anyone with the link", most open for anyone who has the link, without a Claude account; docs and some dashboards still need the viewer to sign in, and organization shares need a member of your organization.
+
+### How do I share a Claude artifact with someone who doesn't use Claude?
+
+Open the artifact, click **Share**, set "Who has access" to "Anyone with the link" and send the link. It needs a Pro, Max, Ultra, Team or Enterprise plan, and on Team and Enterprise an Owner must allow external sharing. Docs are the exception: the person must sign in to Claude to view one.
 
 ### What is a legacy artifact?
 

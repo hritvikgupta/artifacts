@@ -1,6 +1,7 @@
 ---
 title: "AI Literature Review: A Method You Can Check Line by Line"
 description: "How to do a literature review with AI without trusting invented citations: read the real papers, compare them in a table where every value links to its source, and write a review your team can question line by line."
+snippet: "How to do a literature review with AI without invented citations: read the real papers, compare them in a sourced table, and check each line."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
@@ -88,6 +89,8 @@ Reviewers can then question single sentences. In this example a teammate asked w
 | Chatting with a set of papers | A notebook-style AI tool such as NotebookLM |
 | Managing references | A reference manager such as Zotero |
 | Comparing papers and reviewing together | A shared space with a table, the PDFs and comments |
+
+To compare research modes that write a sourced report for you, see [AI report generators](/blog/ai-report-generator).
 
 ## Frequently asked questions
 

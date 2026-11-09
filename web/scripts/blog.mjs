@@ -4,7 +4,8 @@
  * a not-found page for /blog and the site's sitemap.xml. Run after `vite build`, it writes them into
  * web/dist, and the server serves those files as they are.
  *
- * An article's front matter: title, description (the search snippet and the lead), category,
+ * An article's front matter: title, description (the lead, and the search snippet unless it has a
+ * snippet of its own, which it needs when the lead is over 160 characters), category,
  * published and updated (YYYY-MM-DD), and sources ({title, url} for each page it relies on, listed
  * at its end). Its cover is web/content/blog/covers/<slug>.png, drawn by `npm run covers -w web`.
  */
@@ -62,6 +63,20 @@ function webpSize(file) {
   throw new Error(`${file}: not a WebP`)
 }
 
+/**
+ * An article's "Frequently asked questions" section as questions and answers (each ### heading and
+ * the paragraphs under it), for its FAQPage structured data. The same words the page shows.
+ */
+function faqOf(body) {
+  const section = body.split(/\n(?=## )/).find((part) => /^## Frequently asked questions/i.test(part))
+  if (!section) return []
+  return section.split(/\n(?=### )/).slice(1).map((part) => {
+    const [first, ...rest] = part.split('\n')
+    const text = rest.join('\n').trim().replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ')
+    return { q: plain(first.slice(4).trim()), a: text }
+  }).filter((f) => f.q && f.a)
+}
+
 function readArticles() {
   return fs.readdirSync(SOURCE).filter((f) => f.endsWith('.md')).map((file) => {
     const raw = fs.readFileSync(path.join(SOURCE, file), 'utf8')
@@ -72,9 +87,12 @@ function readArticles() {
     const slug = file.replace(/\.md$/, '')
     if (!fs.existsSync(path.join(COVERS, `${slug}.png`))) throw new Error(`${file}: no cover; run npm run covers -w web`)
     const body = match[2].trim()
+    // Search results show about 160 characters: a longer lead needs a snippet of its own for them.
+    const snippet = meta.snippet ?? meta.description
+    if (snippet.length > 160) throw new Error(`${file}: the description is ${meta.description.length} characters; add a snippet of 160 or fewer`)
     // The contents: every H2 outside code blocks.
     const toc = body.replace(/```[\s\S]*?```/g, '').split('\n').filter((l) => l.startsWith('## ')).map((l) => plain(l.slice(3).trim()))
-    return { ...meta, published: String(meta.published), updated: String(meta.updated), slug, body, toc, sources: meta.sources ?? [], words: body.split(/\s+/).length }
+    return { ...meta, snippet, published: String(meta.published), updated: String(meta.updated), slug, body, toc, faq: faqOf(body), sources: meta.sources ?? [], words: body.split(/\s+/).length }
   }).sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title))
 }
 
@@ -108,6 +126,7 @@ function page({ title, description, url, type, image, jsonLd, main }) {
 ${url ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="alternate" type="application/rss+xml" title="Artifacts blog" href="/blog/rss.xml">
+<link rel="alternate" type="text/plain" title="Artifacts for AI agents (llms.txt)" href="/llms.txt">
 <meta property="og:site_name" content="Artifacts">
 <meta property="og:type" content="${type}">
 <meta property="og:title" content="${escape(title)}">
@@ -175,8 +194,9 @@ ${CTA}
 </div>
 <section class="more"><h2>Keep reading</h2><ul class="cards">${more.map(card).join('')}</ul></section>`
   return page({
-    title: `${article.title} | Artifacts`,
-    description: article.description,
+    // Search results cut a title at about 60 characters, so long ones go without the site's name.
+    title: article.title.length <= 48 ? `${article.title} | Artifacts` : article.title,
+    description: article.snippet,
     url,
     type: 'article',
     image: coverUrl(article.slug),
@@ -205,6 +225,9 @@ ${CTA}
             { '@type': 'ListItem', position: 2, name: article.title, item: url },
           ],
         },
+        ...(article.faq.length
+          ? [{ '@type': 'FAQPage', mainEntity: article.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }]
+          : []),
       ],
     },
   })

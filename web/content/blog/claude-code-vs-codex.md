@@ -1,6 +1,7 @@
 ---
 title: "Claude Code vs Codex: A Side-by-Side Comparison (2026)"
 description: "Claude Code vs OpenAI Codex compared on where they run, plans and pricing, models, permissions and sandboxing, extensions, cloud work and open source, with guidance on which fits your team."
+snippet: "Claude Code vs OpenAI Codex in 2026: where they run, pricing, models, permissions and sandboxing, extensions and cloud work, side by side."
 category: Comparison
 published: 2026-10-28
 updated: 2026-10-28

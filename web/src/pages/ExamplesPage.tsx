@@ -21,7 +21,8 @@ export function ExamplesPage() {
   const cards = team === 'all' ? inAllOrder(chosen) : chosen
 
   useEffect(() => {
-    document.title = 'Examples | Artifacts'
+    // The same title the build gives the page (web/scripts/prerender.mjs).
+    document.title = `Examples: ${TEAMS.flatMap((t) => t.examples).length} Real Pages Made by AI Agents | Artifacts`
   }, [])
 
   return (

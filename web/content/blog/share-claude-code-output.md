@@ -1,9 +1,10 @@
 ---
 title: How to Share Claude Code Output With Your Team
 description: Five ways to get what Claude Code made in front of other people (a pull request, the session itself, a Claude Code artifact, a static host, or a shared workspace), with the requirements, limits and fixes for each.
+snippet: "Five ways to share what Claude Code made: a pull request, the session, an artifact, a static host or a shared workspace, with limits for each."
 category: Guide
 published: 2026-10-28
-updated: 2026-10-31
+updated: 2026-11-09
 sources:
   - title: Claude Code on the web (Claude Code docs)
     url: https://code.claude.com/docs/en/claude-code-on-the-web
@@ -33,7 +34,7 @@ Claude Code works in a terminal, so everything it makes starts on one computer: 
 > **Key takeaways**
 > - Output that belongs to the codebase (scripts, docs, reports for developers) is best shared as a commit and a pull request.
 > - Terminal sessions stay on your computer. Claude Code can export the whole conversation to a file, and sessions on Claude Code on the web can be shared by link.
-> - Claude Code **artifacts** publish a single interactive web page on claude.ai. They need a Pro, Max, Team or Enterprise plan and Claude Code signed in with your claude.ai account.
+> - Claude Code **artifacts** publish a single interactive web page on claude.ai. They need a Pro, Max, Ultra, Team or Enterprise plan and Claude Code signed in with your claude.ai account.
 > - A static host such as GitHub Pages works for HTML you want on your own address, but you manage the files and access yourself.
 > - When the output is a spreadsheet, document or deck that a team will edit, connect Claude Code to a shared workspace over MCP so the files live where the team works.
 
@@ -83,7 +84,7 @@ If Claude Code saves a local web page instead of giving you a link, artifacts ar
 
 | Requirement | What must be true |
 | --- | --- |
-| **Plan** | Pro, Max, Team or Enterprise |
+| **Plan** | Pro, Max, Ultra, Team or Enterprise |
 | **Sign-in** | Claude Code is signed in with your claude.ai account. Sessions that use an API key, a gateway or cloud-provider credentials cannot publish. |
 | **Model provider** | Anthropic's own API, not Amazon Bedrock, Google Cloud or Microsoft Foundry |
 | **Organization policy** | Customer-managed encryption keys, HIPAA and zero data retention are not enabled |
@@ -128,7 +129,7 @@ The options combine. A common pattern is code in the repository, an artifact to 
 
 ### Do people need a Claude account to open a shared artifact?
 
-For an artifact shared within your organization, viewers sign in to claude.ai as members of it. For public links, Anthropic's pages differ: the Claude Code documentation says a public link needs "no claude.ai sign-in", while the help center's sharing article says everyone needs a Claude account, except for legacy artifacts published from a chat. Open the link in a private browser window before you send it.
+For an artifact shared within your organization, yes: viewers sign in to claude.ai as members of it. For a public link, no: the Claude Code documentation says anyone can open it "with no claude.ai sign-in required," and the help center's sharing guide says most artifacts shared with "Anyone with the link" open without a Claude account. Docs and some dashboards are the exceptions. Open the link in a private browser window before you send it.
 
 ### Can teammates comment on a Claude Code artifact?
 

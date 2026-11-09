@@ -1,6 +1,7 @@
 ---
 title: "AI CRM: Run Your Sales Pipeline With an AI Agent"
 description: "What an AI CRM is, and how a small sales team can have an agent keep its deals current, run a pipeline board and build the pipeline review deck, with a worked example, stage definitions and what to check."
+snippet: "What an AI CRM is and how a small sales team can have an agent keep deals current, run the pipeline board and build the review deck."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05

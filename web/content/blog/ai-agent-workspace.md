@@ -1,6 +1,7 @@
 ---
 title: "What Is an AI Agent Workspace? Definition and Checklist"
 description: An AI agent workspace is the shared place where agents and people work on the same files. What it is, how agents connect to one over MCP, and a checklist for permissions, file formats, review and sharing.
+snippet: "An AI agent workspace is where agents and people work on the same files. What it is, how agents connect over MCP, and a checklist for teams."
 category: Explainer
 published: 2026-10-28
 updated: 2026-10-28

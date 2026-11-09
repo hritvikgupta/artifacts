@@ -1,6 +1,7 @@
 ---
 title: "12 Best Claude Artifacts Alternatives for Team Collaboration (2026)"
 description: "The best alternatives to Claude artifacts for teams: Artifacts, ChatGPT Sites and Slides, Gemini Canvas, Figma Make, Lovable, Replit, Bolt.new, v0, Notion, Canva Code, LibreChat and Artifact Server, compared by what they make, how teams work in them and how they share."
+snippet: "The 12 best Claude artifacts alternatives for teams in 2026, compared by what they make, how teams edit them together and how they share."
 category: Comparison
 published: 2026-10-28
 updated: 2026-10-31

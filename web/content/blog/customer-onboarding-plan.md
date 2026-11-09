@@ -1,6 +1,7 @@
 ---
 title: "Customer Onboarding Plan: Flow, Calendar and Booking Page"
 description: "How to build a customer onboarding plan a team can actually run: map the flow and find where customers stall, schedule the sessions, and give them one page to choose a time, with a worked example."
+snippet: "Build a customer onboarding plan your team can run: map the flow, find where customers stall, schedule sessions and add a booking page."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05

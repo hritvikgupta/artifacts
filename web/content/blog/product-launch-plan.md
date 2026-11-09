@@ -1,6 +1,7 @@
 ---
 title: "Product Launch Plan: Timeline, RSVP Form and Event Page"
 description: "A practical product launch plan with a timeline template, the three phases, an RSVP form and an event page, shown through a worked example built with an AI agent."
+snippet: "A product launch plan with a timeline template, the three launch phases, an RSVP form and an event page, built with an AI agent."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05

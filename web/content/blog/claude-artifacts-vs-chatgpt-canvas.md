@@ -1,9 +1,10 @@
 ---
 title: "Claude Artifacts vs ChatGPT Canvas: What Changed in 2026"
 description: "Claude artifacts and ChatGPT canvas compared: what each was built for, how editing, code and sharing work, why OpenAI moved away from canvas in 2026, and what to use in ChatGPT and Claude today."
+snippet: "Claude artifacts vs ChatGPT canvas: what each was built for, editing, code and sharing, and why OpenAI moved away from canvas in 2026."
 category: Comparison
 published: 2026-10-28
-updated: 2026-10-28
+updated: 2026-11-09
 sources:
   - title: Introducing canvas (OpenAI, October 3, 2024)
     url: https://openai.com/index/introducing-canvas
@@ -85,12 +86,12 @@ Because canvas is going away, the more useful comparison now is between Claude a
 | **A long document** | A Docs artifact | A full-screen writing block saved to the Library |
 | **A presentation** | A Slides artifact | ChatGPT Slides (Pro, Business, Enterprise with Space access) |
 | **An interactive page or small app** | An artifact, or an artifact that calls Claude | ChatGPT Sites (Plus, Pro, Business, Enterprise) |
-| **A public link** | Free, Pro and Max can publish legacy chat artifacts; Pro, Max, Team and Enterprise can share by link (Team and Enterprise when an Owner allows it) | Sites can be published to anyone on the internet where public publishing is enabled |
+| **A public link** | Free, Pro, Max and Ultra can publish legacy chat artifacts; Pro, Max, Ultra, Team and Enterprise can share by link (Team and Enterprise when an Owner allows it) | Sites can be published to anyone on the internet where public publishing is enabled |
 | **On your own website** | Legacy published artifacts offer an embed code | Sites can use a custom domain you own |
 
 Two differences matter most in practice:
 
-1. **Who can open a share.** Anthropic's sharing article says that everyone needs a Claude account to open a shared artifact, "even with the link," except legacy artifacts published from a chat. ChatGPT Sites can be shared with anyone on the internet where public publishing is enabled, and with named outside viewers who sign in to ChatGPT.
+1. **Who can open a share.** Anthropic's sharing article says that "most artifacts shared with 'Anyone with the link' open without a Claude account or sign-in"; docs and some dashboards need the viewer to sign in. ChatGPT Sites can be shared with anyone on the internet where public publishing is enabled, and with named outside viewers who sign in to ChatGPT.
 2. **What a page can store.** A Claude artifact can keep up to 20 MB of text per artifact, and a Claude Code artifact is "one self-contained page with no backend." A ChatGPT Site can have a database of up to 10 GB, secrets and a custom domain, so it behaves more like a small hosted application.
 
 ## Which one should you use?

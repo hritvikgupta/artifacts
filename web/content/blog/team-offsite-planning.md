@@ -1,6 +1,7 @@
 ---
 title: "Team Offsite Planning: Vote, Check the Weather, Map Venues"
 description: "A simple way to plan a team offsite: set the goal, let the team vote on the city, check the weather for the dates, and shortlist venues on a map, with a checklist and a worked example."
+snippet: "Plan a team offsite: set the goal, let the team vote on the city, check the weather for the dates and shortlist venues on a map."
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05

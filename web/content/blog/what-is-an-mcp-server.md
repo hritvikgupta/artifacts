@@ -1,6 +1,7 @@
 ---
 title: "What Is an MCP Server? A Guide for Claude Code and Codex Users"
 description: "MCP servers explained in plain language: what the Model Context Protocol is, remote and local servers, how Claude Code and Codex connect to them, scopes and trust, sign-in, limits, and how to keep agents safe."
+snippet: "What an MCP server is, in plain language: the Model Context Protocol, remote and local servers, how Claude Code and Codex connect, and safety."
 category: Explainer
 published: 2026-10-28
 updated: 2026-10-28
@@ -83,6 +84,8 @@ Examples of what MCP servers give an agent access to:
 - **Documentation and design:** reading specs, notes and design files.
 - **Monitoring:** reading errors and incidents.
 - **Shared workspaces:** creating spreadsheets, documents, slides and pages where a team can review them. [Artifacts](/blog/ai-agent-workspace) works this way: Claude Code, Codex and other agents connect to it as an MCP server and publish files that the team edits and comments on.
+
+For ten servers worth adding, with how each signs in and limits what the agent can touch, see [the best MCP servers for Claude Code](/blog/best-mcp-servers-for-claude-code).
 
 ## MCP servers and skills
 
