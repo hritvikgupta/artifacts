@@ -103,10 +103,14 @@ export function SceneView({ item, role, threads, activeThreadId, onFocusThread, 
   }, [scene, selected, choose])
   // A comment opened in the panel: its object is selected, and the camera turns to its pin.
   useEffect(() => {
-    const a = threads.find((x) => x.id === activeThreadId)?.anchor
+    const t = threads.find((x) => x.id === activeThreadId)
+    const a = t?.anchor
     const o = a?.kind === 'part' ? objects.find((x) => x.id === a.id) : undefined
-    if (!a || a.kind !== 'part' || !o) return
-    setSelected(o.id)
+    if (!t || !a || a.kind !== 'part' || !o) return
+    // A chat message's object (gone to from the chat, given as a closed comment) is picked again
+    // where it was, as a click does; an open comment has its own pin there.
+    if (t.resolved) choose({ id: o.id, name: o.name, at: a.at ?? [0, topOf(o), 0] })
+    else setSelected(o.id)
     const inner = registry.get(o.id)?.children[0]
     if (!inner || !controls.current) return
     const at = inner.localToWorld(new Vector3(...(a.at ?? [0, topOf(o), 0])))
@@ -293,7 +297,7 @@ export function SceneView({ item, role, threads, activeThreadId, onFocusThread, 
           )
         })}
         {canComment && pick && (
-          <div ref={place('pending')} className="invisible absolute top-0 left-0">
+          <div ref={place('pending')} data-scene-pick className="invisible absolute top-0 left-0">
             <span className="block size-6 -translate-y-full animate-pulse rounded-full rounded-bl-none border-2 border-dashed border-sky-500 bg-sky-500/20" />
           </div>
         )}

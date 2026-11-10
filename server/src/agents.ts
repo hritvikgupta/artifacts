@@ -15,6 +15,7 @@ import type { Actor, User } from './auth.ts'
 import { ARTIFACT_AGENT_ID, ARTIFACT_OWNER_ID, db, now } from './db.ts'
 import { emitSpace } from './events.ts'
 import { helperConnected, helperDisconnected, isOnline, setWorking, statusIn } from './presence.ts'
+import type { Selection } from './selection.ts'
 import { agentRoleIn, atLeast, getItem, getSpace, type Role, roleIn } from './spaces.ts'
 
 const RANK: Record<Role, number> = { view: 0, comment: 1, edit: 2, owner: 3 }
@@ -131,13 +132,15 @@ export type Mention = {
   message: ChatMessageLike
   space: { id: string; title: string }
   item: { id: string; title: string; type: string } | null
+  /** What the person had selected in the item when they asked (the ask box over a selection): what it is and holds; else null. */
+  selection: Selection | null
   from: { id: string; name: string; role: Role }
   /** The chat before it, oldest first. */
   recent: ChatMessageLike[]
   /** The key to work on it with (see above). */
   task_key: string
 }
-export type ChatMessageLike = { id: string; space_id: string; author: { name: string; agent: string | null }; body: string; created_at: number; item_id: string | null }
+export type ChatMessageLike = { id: string; space_id: string; author: { name: string; agent: string | null }; body: string; created_at: number; item_id: string | null; selection?: Selection | null }
 
 type Stream = { send: (event: string, data: unknown) => void }
 const streams = new Map<string, Set<Stream>>()
@@ -158,6 +161,7 @@ function mentionFor(agentId: string, message: ChatMessageLike & { user_id: strin
     message,
     space: { id: space.id, title: space.title },
     item: item ? { id: item.id, title: item.title, type: item.type } : null,
+    selection: item ? (message.selection ?? null) : null,
     from: { ...from, role },
     recent: loadRecent(space.id, message.item_id, message.created_at),
     task_key: issueTask(agentId, space.id, message.id, from.id),

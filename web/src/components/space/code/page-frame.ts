@@ -2,8 +2,9 @@ import { composePage, PAGE_ENTRY } from '@shared/page-compose'
 
 /**
  * What runs first inside a working page's frame, so the space can talk to it: it reports the
- * page's JavaScript errors, lets a person pick a part of the page to comment on, and pins open
- * comments to their parts. Its marks live in a shadow root on <html>, apart from the page's DOM and CSS.
+ * page's JavaScript errors, lets a person pick a part of the page (to ask an agent about or comment
+ * on), keeps the picked part outlined and says where it is as it moves, and pins open comments to
+ * their parts. Its marks live in a shadow root on <html>, apart from the page's DOM and CSS.
  */
 const BRIDGE = `(() => {
   const post = (m) => parent.postMessage(Object.assign({ folio: true }, m), '*')
@@ -32,8 +33,10 @@ const BRIDGE = `(() => {
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = '<style>:host{all:initial}.box{position:fixed;pointer-events:none;border:2px solid #d946ef;background:rgb(217 70 239/.08);border-radius:3px;z-index:2147483646;display:none}' +
     '.pin{position:fixed;z-index:2147483647;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px 10px 10px 2px;background:#f59e0b;color:#fff;font:600 11px/20px system-ui,sans-serif;text-align:center;cursor:pointer;box-shadow:0 1px 3px rgb(0 0 0/.3)}' +
-    '.pin.active{background:#d97706;outline:2px solid #fff}.ring{position:fixed;pointer-events:none;border:2px solid #f59e0b;border-radius:3px;z-index:2147483645}</style><div class="box"></div><div class="marks"></div>'
+    '.pin.active{background:#d97706;outline:2px solid #fff}.ring{position:fixed;pointer-events:none;border:2px solid #f59e0b;border-radius:3px;z-index:2147483645}' +
+    '.sel{position:fixed;pointer-events:none;border:2px solid #2563eb;border-radius:3px;z-index:2147483645;display:none}</style><div class="box"></div><div class="sel"></div><div class="marks"></div>'
   const box = root.querySelector('.box')
+  const selBox = root.querySelector('.sel')
   const marksEl = root.querySelector('.marks')
   const attach = () => { if (!host.isConnected) document.documentElement.appendChild(host) }
 
@@ -66,6 +69,29 @@ const BRIDGE = `(() => {
   addEventListener('resize', place)
   setInterval(() => marks.length && place(), 700)
 
+  // The picked part: outlined, and where it is told to the space whenever that changes (it moves
+  // with scrolling and with the page's own changes), or null once it is gone from the page.
+  let selected = null
+  let told = ''
+  const track = () => {
+    if (selected && !selected.isConnected) selected = null
+    let rect = null
+    if (selected) {
+      const r = selected.getBoundingClientRect()
+      rect = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }
+    }
+    const now = JSON.stringify(rect)
+    if (now !== told) {
+      told = now
+      post({ type: 'rect', rect })
+      attach()
+      if (rect) Object.assign(selBox.style, { display: 'block', left: rect.x - 2 + 'px', top: rect.y - 2 + 'px', width: rect.w + 'px', height: rect.h + 'px' })
+      else selBox.style.display = 'none'
+    }
+    requestAnimationFrame(track)
+  }
+  requestAnimationFrame(track)
+
   const target = (e) => e.composedPath()[0] instanceof Element && !host.contains(e.composedPath()[0]) ? e.composedPath()[0] : null
   const stop = (e) => { if (picking) { e.preventDefault(); e.stopImmediatePropagation() } }
   for (const type of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'submit']) addEventListener(type, stop, true)
@@ -80,9 +106,14 @@ const BRIDGE = `(() => {
     if (!picking) return
     stop(e)
     const el = target(e)
-    if (el) post({ type: 'picked', path: selectorOf(el), label: labelOf(el) })
+    if (!el) return
+    selected = el
+    post({ type: 'picked', path: selectorOf(el), label: labelOf(el), html: el.outerHTML.slice(0, 4000) })
   }, true)
-  addEventListener('keydown', (e) => { if (picking && e.key === 'Escape') { stop(e); post({ type: 'pick-off' }) } }, true)
+  addEventListener('keydown', (e) => {
+    if (picking && e.key === 'Escape') { stop(e); post({ type: 'pick-off' }) }
+    else if (selected && e.key === 'Escape') { selected = null; post({ type: 'unselected' }) }
+  }, true)
 
   addEventListener('message', (e) => {
     const d = e.data
@@ -94,6 +125,7 @@ const BRIDGE = `(() => {
       document.documentElement.style.cursor = picking ? 'crosshair' : ''
     }
     if (d.type === 'marks' && Array.isArray(d.marks)) { marks = d.marks; place() }
+    if (d.type === 'select') { try { selected = d.path ? document.querySelector(d.path) : null } catch { selected = null } }
   })
   addEventListener('DOMContentLoaded', () => { attach(); post({ type: 'ready' }) })
 })()`
@@ -155,8 +187,11 @@ export function fileLine(html: string, line: number): string | null {
 export type FrameMessage =
   | { type: 'ready' }
   | { type: 'error'; message: string; line: number }
-  | { type: 'picked'; path: string; label: string }
+  | { type: 'picked'; path: string; label: string; html: string }
   | { type: 'pick-off' }
+  | { type: 'unselected' }
+  /** Where the picked part is in the frame (CSS pixels from its top-left), or null when it is gone. */
+  | { type: 'rect'; rect: { x: number; y: number; w: number; h: number } | null }
   | { type: 'thread'; id: string }
 
 export function frameMessage(data: unknown): FrameMessage | null {
@@ -166,11 +201,19 @@ export function frameMessage(data: unknown): FrameMessage | null {
   switch (d.type) {
     case 'ready':
     case 'pick-off':
+    case 'unselected':
       return { type: d.type }
+    case 'rect': {
+      const r = d.rect as Record<string, unknown> | null
+      if (r === null) return { type: 'rect', rect: null }
+      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+      const [x, y, w, h] = [n(r?.x), n(r?.y), n(r?.w), n(r?.h)]
+      return x !== null && y !== null && w !== null && h !== null ? { type: 'rect', rect: { x, y, w, h } } : null
+    }
     case 'error':
       return str(d.message, 600) !== null ? { type: 'error', message: d.message as string, line: typeof d.line === 'number' ? d.line : 0 } : null
     case 'picked':
-      return str(d.path, 1000) && str(d.label, 200) !== null ? { type: 'picked', path: d.path as string, label: d.label as string } : null
+      return str(d.path, 1000) && str(d.label, 200) !== null ? { type: 'picked', path: d.path as string, label: d.label as string, html: str(d.html, 4000) ?? '' } : null
     case 'thread':
       return str(d.id, 40) ? { type: 'thread', id: d.id as string } : null
     default:

@@ -85,6 +85,8 @@ export type ChatMessage = {
   body: string
   mentions: ChatMention[]
   item_id: string | null
+  /** What the writer had selected in the item when they asked from the box over a selection. */
+  anchor: ChatAnchor | null
   reply_to: string | null
   created_at: number
 }
@@ -513,6 +515,9 @@ export type SceneData = {
 /** A connection as the Connect dialog sends it. */
 export type KanbanSourceInput = { id?: string; database?: string; table?: string; sheet?: string; tab?: string; range?: string; group: string; title?: string; fields?: string[]; key?: string }
 
+/** What a chat message sent from the box over a selection is about: what a comment can be on, or records ticked in a database table. */
+export type ChatAnchor = Anchor | { kind: 'records'; table: string; ids: string[]; fields?: string[]; label: string }
+
 export type Anchor =
   | { kind: 'text'; quote: string }
   /** A picture, chart, diagram, shape or text box in a document: what it is (`key`) and which of the same (`n`, from 1). */
@@ -523,7 +528,7 @@ export type Anchor =
   /** A chart, picture, shape or slicer on a sheet's tab. */
   | { kind: 'object'; tab: string; object: 'chart' | 'picture' | 'shape' | 'slicer'; id: number; label: string }
   | { kind: 'slide'; slide: number; slideId?: number; shape?: number; label?: string; quote?: string; from?: [number, number]; to?: [number, number]; cells?: { from: [number, number]; to: [number, number] } }
-  | { kind: 'element'; board: string; path: string; label: string }
+  | { kind: 'element'; board: string; path: string; label: string; html?: string }
   /** A place on a map, by its id; `label` is its title. */
   | { kind: 'place'; id: string; label: string }
   /** A ticker on a stock chart, by its id; `label` is its symbol and name. */
@@ -543,7 +548,7 @@ export type Anchor =
   /** A price line of an invoice, by its id; `label` is its item. */
   | { kind: 'clause'; id: string; label: string }
   /** A block of a wiki page, by its id; `label` is its text. */
-  | { kind: 'block'; id: string; label: string }
+  | { kind: 'block'; id: string; label: string; quote?: string }
   /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
   | { kind: 'moment'; at: number; label: string }
   /** A spot on a picture, 0–1 across and down from its top left. */

@@ -493,7 +493,7 @@ export function DesignView({ item, role, activeThread, onSelection }: {
         </TransformWrapper>
       </div>
 
-      <aside className="flex min-h-0 flex-col border-l bg-background">
+      <aside data-ask-avoid className="flex min-h-0 flex-col border-l bg-background">
         <div className="border-b p-2">
           <Tabs value={tab} onValueChange={(v) => setTab(v as 'design' | 'system')}>
             <TabsList className="w-full">

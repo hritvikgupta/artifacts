@@ -11,6 +11,8 @@ import { addAgent, getAgent, INBOX_STATUSES, inboxFor, openStream, setAgentRole,
 import { requireActor } from '../auth.ts'
 import { getMessage, listMessages, postMessage } from '../chat.ts'
 import { getItem, requireSpace, SHARE_ROLES } from '../spaces.ts'
+import { describeSelection } from '../selection.ts'
+import { anchorSchema } from './threads.ts'
 import { body } from './util.ts'
 
 export const chat = new Hono()
@@ -36,10 +38,15 @@ chat.post('/spaces/:id/messages', async (c) => {
       mentions: z.array(z.object({ kind: z.enum(['user', 'agent']), id: z.string() })).max(20).optional(),
       item_id: z.string().optional(),
       reply_to: z.string().optional(),
+      /** What the person had selected in the item when they wrote (the ask box over a selection). */
+      anchor: anchorSchema.or(z.object({ kind: z.literal('records'), table: z.string().max(40), ids: z.array(z.string().max(40)).min(1).max(500), fields: z.array(z.string().max(40)).max(80).optional(), label: z.string().max(300) })).optional(),
     }),
   )
   const { space } = requireSpace(c.req.param('id'), actor, 'comment')
-  return c.json(postMessage(actor, space.id, b))
+  // What was selected, as the item has it now (an item of another space is refused by postMessage).
+  const item = b.anchor && b.item_id ? getItem(b.item_id) : null
+  const selection = b.anchor && item?.space_id === space.id ? await describeSelection(item, b.anchor) : undefined
+  return c.json(postMessage(actor, space.id, { ...b, selection }))
 })
 
 /** The space's agents this person is shown (see visibleAgents). */

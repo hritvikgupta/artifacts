@@ -298,6 +298,7 @@ export function WeatherView({ item, role, threads, activeThreadId, onFocusThread
     markers.current.clear()
     for (const p of places) {
       const el = document.createElement('div')
+      el.dataset.place = p.id
       const pin = document.createElement('button')
       pin.type = 'button'
       pin.setAttribute('aria-label', `Forecast for ${p.name}`)
@@ -576,7 +577,7 @@ export function WeatherView({ item, role, threads, activeThreadId, onFocusThread
           </div>
         )}
         {panelOpen && (
-          <aside aria-label="Forecast" className="absolute inset-x-0 bottom-0 z-20 h-[60%] overflow-hidden rounded-t-xl border bg-background shadow-xl sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-3 sm:h-auto sm:w-[22rem] sm:rounded-xl">
+          <aside aria-label="Forecast" data-ask-avoid className="absolute inset-x-0 bottom-0 z-20 h-[60%] overflow-hidden rounded-t-xl border bg-background shadow-xl sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-3 sm:h-auto sm:w-[22rem] sm:rounded-xl">
             {selectedPlace ? (
               <ForecastPanel
                 title={selectedPlace.name}

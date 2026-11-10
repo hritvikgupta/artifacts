@@ -10,9 +10,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, ExternalLink, ImagePlus, Lock, MessageSquare, MoreHorizontal, Pencil, Plus, Settings2, Trash2, Trophy, Vote } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Bot, Check, Clock, ExternalLink, ImagePlus, Lock, MessageSquare, MoreHorizontal, Pencil, Plus, Settings2, Trash2, Trophy, Vote } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { focusAskBox } from '@/components/space/chat/askFocus'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -74,7 +75,7 @@ const localInput = (iso: string) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 }
 
-export function PollView({ item, role, threads, activeThreadId, onFocusThread, onSelection, render, onReady, source }: {
+export function PollView({ item, role, threads, activeThreadId, onFocusThread, onSelection, render, onReady, source, canAsk }: {
   item: Item
   role: Role
   threads: Thread[]
@@ -86,6 +87,8 @@ export function PollView({ item, role, threads, activeThreadId, onFocusThread, o
   onReady?: () => void
   /** On a public page: where its published version is (counts only, no voting). */
   source?: string
+  /** The space has agents to ask: an option's menu has "Ask an agent" (a click on an option is a vote). */
+  canAsk?: boolean
 }) {
   const queryClient = useQueryClient()
   const key = ['poll', item.id]
@@ -269,6 +272,10 @@ export function PollView({ item, role, threads, activeThreadId, onFocusThread, o
               trailing={trailing}
               onVote={() => toggle(o.id)}
               onComment={() => setPicked(o.id)}
+              onAsk={canAsk && !render && !source ? () => {
+                setPicked(o.id)
+                focusAskBox()
+              } : undefined}
               onFocusThread={onFocusThread}
               onEdit={() => setEditing(o)}
               onMove={(to) => send.mutate([{ op: 'move_option', id: o.id, to }])}
@@ -311,7 +318,7 @@ export function PollView({ item, role, threads, activeThreadId, onFocusThread, o
 }
 
 /** One option: a button that votes (its mark, picture, title and detail, the bar of its share, its count), its voters, and its menu. */
-function OptionRow({ option: o, poll, index, mine, picked, canVote, canEdit, canComment, animate, threads, trailing, onVote, onComment, onFocusThread, onEdit, onMove, onRemove }: {
+function OptionRow({ option: o, poll, index, mine, picked, canVote, canEdit, canComment, animate, threads, trailing, onVote, onComment, onAsk, onFocusThread, onEdit, onMove, onRemove }: {
   option: PollResults['options'][number]
   poll: PollResults
   index: number
@@ -326,6 +333,8 @@ function OptionRow({ option: o, poll, index, mine, picked, canVote, canEdit, can
   trailing: string
   onVote: () => void
   onComment: () => void
+  /** Picks the option and puts the cursor in the ask box over it. */
+  onAsk?: () => void
   onFocusThread: (id: string) => void
   onEdit: () => void
   onMove: (to: number) => void
@@ -401,6 +410,11 @@ function OptionRow({ option: o, poll, index, mine, picked, canVote, canEdit, can
                 {canComment && (
                   <DropdownMenuItem onClick={onComment}>
                     <MessageSquare /> Comment
+                  </DropdownMenuItem>
+                )}
+                {onAsk && (
+                  <DropdownMenuItem onClick={onAsk}>
+                    <Bot /> Ask an agent
                   </DropdownMenuItem>
                 )}
                 {canEdit && (

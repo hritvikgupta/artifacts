@@ -14,13 +14,18 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.m
 
 type Pending = { page: number; quote: string; rects: PdfRect[]; x: number; y: number }
 
-export function PdfView({ item, role, threads, activeThreadId, onFocusThread, onStartComment }: {
+/** Words selected in a PDF: their page (from 1), the words, and where they are on it (0 to 1 of the page). */
+export type PdfSelection = { page: number; quote: string; rects: PdfRect[] }
+
+export function PdfView({ item, role, threads, activeThreadId, onFocusThread, onStartComment, onSelection }: {
   item: Item
   role: Role
   threads: Thread[]
   activeThreadId: string | null
   onFocusThread: (id: string) => void
   onStartComment: (draft: CommentDraft) => void
+  /** The words selected, for the page's ask box (null when none). */
+  onSelection?: (sel: PdfSelection | null) => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
@@ -36,28 +41,45 @@ export function PdfView({ item, role, threads, activeThreadId, onFocusThread, on
     return () => ro.disconnect()
   }, [])
 
-  // Bring the active thread's page into view.
+  // Bring the active thread's page into view. A chat message's words (gone to from the chat, given
+  // as a closed comment) are marked again, as a selection would mark them.
   useEffect(() => {
     const t = threads.find((x) => x.id === activeThreadId)
     if (t?.anchor.kind !== 'pdf') return
-    scroller.current?.querySelector(`[data-page="${t.anchor.page}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    const pageEl = scroller.current?.querySelector<HTMLElement>(`[data-page="${t.anchor.page}"]`)
+    pageEl?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    const last = t.anchor.rects.at(-1)
+    if (!t.resolved || !pageEl || !last || !canComment) return
+    choose({
+      page: t.anchor.page,
+      quote: t.anchor.quote,
+      rects: t.anchor.rects,
+      x: pageEl.offsetLeft + (last.x + last.w) * pageEl.offsetWidth,
+      y: pageEl.offsetTop + (last.y + last.h) * pageEl.offsetHeight + 6,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeThreadId, threads])
+
+  const choose = (p: Pending | null) => {
+    setPending(p)
+    onSelection?.(p && { page: p.page, quote: p.quote, rects: p.rects })
+  }
 
   function onMouseUp() {
     if (!canComment) return
     const sel = window.getSelection()
-    if (!sel || sel.isCollapsed || !sel.rangeCount) return setPending(null)
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return choose(null)
     const range = sel.getRangeAt(0)
     const pageEl = (range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)?.closest<HTMLElement>('[data-page]')
     const quote = sel.toString().replace(/\s+/g, ' ').trim()
-    if (!pageEl || !quote) return setPending(null)
+    if (!pageEl || !quote) return choose(null)
     const box = pageEl.getBoundingClientRect()
     const rects = [...range.getClientRects()]
       .filter((r) => r.width > 1 && r.height > 1)
       .map((r) => ({ x: (r.left - box.left) / box.width, y: (r.top - box.top) / box.height, w: r.width / box.width, h: r.height / box.height }))
     const last = range.getBoundingClientRect()
     const outer = scroller.current!.getBoundingClientRect()
-    setPending({
+    choose({
       page: Number(pageEl.dataset.page),
       quote: quote.slice(0, 500),
       rects,
@@ -123,7 +145,7 @@ export function PdfView({ item, role, threads, activeThreadId, onFocusThread, on
           onClick={() => {
             onStartComment({ anchor: { kind: 'pdf', page: pending.page, quote: pending.quote, rects: pending.rects } })
             window.getSelection()?.removeAllRanges()
-            setPending(null)
+            choose(null)
           }}
         >
           <MessageSquarePlus /> Comment

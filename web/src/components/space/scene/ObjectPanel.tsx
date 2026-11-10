@@ -58,7 +58,7 @@ export function ObjectPanel({ object: o, spaceId, members, canEdit, threads, onF
     }
   }
   return (
-    <aside className="absolute inset-y-0 right-0 z-20 flex w-[340px] max-w-full flex-col border-l bg-background shadow-[-12px_0_32px_-12px_rgb(0_0_0/0.18)]">
+    <aside data-ask-avoid className="absolute inset-y-0 right-0 z-20 flex w-[340px] max-w-full flex-col border-l bg-background shadow-[-12px_0_32px_-12px_rgb(0_0_0/0.18)]">
       <div className="flex h-10 shrink-0 items-center gap-1.5 border-b px-3">
         <span className="truncate text-[12px] text-muted-foreground">
           {SHAPE_NAMES[o.shape]}

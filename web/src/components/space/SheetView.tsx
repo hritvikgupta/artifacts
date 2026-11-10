@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import init, { GridSheet } from '@/vendor/grid/folio_grid_web.js'
+import type { AskTarget } from '@/components/space/chat/AskBox'
 import type { CommentDraft } from '@/components/space/CommentsPanel'
 import { atLeast, type Item, type Role, type Thread, type User } from '@/lib/api'
 import { openChannel } from '@/lib/collab'
@@ -26,7 +27,7 @@ const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCode
  * Comments are Folio's: the cells, ranges and charts that have one are highlighted on the grid,
  * selecting one opens its thread, and GridCraft's New Comment starts one on the selection.
  */
-export function SheetView({ item, role, me, threads, activeThreadId, onSelection, onFocusThread, onStartComment }: {
+export function SheetView({ item, role, me, threads, activeThreadId, onSelection, onFocusThread, onStartComment, onAskRect }: {
   item: Item
   role: Role
   me: User
@@ -35,9 +36,15 @@ export function SheetView({ item, role, me, threads, activeThreadId, onSelection
   onSelection: (sel: SheetSelection | null) => void
   onFocusThread: (id: string | null) => void
   onStartComment: (draft: CommentDraft) => void
+  /** Hands the page where the selected cells are on screen (for its ask box), or null on unmount. */
+  onAskRect?: (rect: (() => DOMRect | null) | null) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sheetRef = useRef<GridSheet | null>(null)
+  // Where the selection is on the canvas (GridCraft reports it), and whether it was picked with the
+  // pointer: cells reached with Enter, Tab or the arrows while typing in data get no ask box.
+  const target = useRef<AskTarget | null>(null)
+  const pointed = useRef(false)
   const [started, setStarted] = useState(false)
   // The callbacks GridCraft calls are set up once; these keep them on the latest props.
   const latest = useRef({ threads, activeThreadId, onSelection, onFocusThread, onStartComment, selection: null as SheetSelection | null })
@@ -89,6 +96,9 @@ export function SheetView({ item, role, me, threads, activeThreadId, onSelection
           const cid = `${clientId}:${++seq}`
           pending.add(cid)
           provider.sendStateless(JSON.stringify({ t: 'steps', steps: JSON.parse(steps), base: rev, hash, cid }))
+        })
+        sheet.onTarget((rect: AskTarget | null) => {
+          target.current = rect
         })
         sheet.onSelection((tab: string, cell: string, object: SheetSelection['object']) => {
           const sel: SheetSelection | null = cell ? { tab, sheetId: tab, cell, object: object ?? null } : null
@@ -156,11 +166,35 @@ export function SheetView({ item, role, me, threads, activeThreadId, onSelection
     const sel = latest.current.selection
     const here = sel && threadAt(threads, sel)?.id === activeThreadId
     if (here) return
+    // Gone to on purpose (a comment, or a chat message's selection): picked as a click would.
+    pointed.current = true
     if (anchor.kind === 'cell') sheet.select(anchor.tab, anchor.cell)
     if (anchor.kind === 'object') sheet.selectObject(anchor.tab, anchor.id)
     // Only a new choice of comment moves the selection, not a refreshed list of threads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, activeThreadId])
 
-  return <canvas ref={canvasRef} className="block h-full w-full outline-none" />
+  useEffect(() => {
+    onAskRect?.(() => {
+      const t = target.current
+      const c = canvasRef.current
+      if (!t || !c || !pointed.current) return null
+      const r = c.getBoundingClientRect()
+      return new DOMRect(r.left + t.x, r.top + t.y, t.w, t.h)
+    })
+    return () => onAskRect?.(null)
+  }, [onAskRect])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="block h-full w-full outline-none"
+      onPointerDownCapture={() => {
+        pointed.current = true
+      }}
+      onKeyDownCapture={(e) => {
+        if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || e.key.startsWith('Arrow')) pointed.current = false
+      }}
+    />
+  )
 }

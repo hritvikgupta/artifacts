@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import init, { DeckEditor } from '@/vendor/deck/folio_deck_web.js'
 import type { CommentDraft } from '@/components/space/CommentsPanel'
+import type { AskTarget } from '@/components/space/chat/AskBox'
 import { atLeast, type Item, type Role, type Thread, type User } from '@/lib/api'
 import { openChannel } from '@/lib/collab'
 
@@ -92,7 +93,7 @@ function threadAt(threads: Thread[], sel: SlideSelection) {
  * Comments are Folio's: slides and shapes that have one are outlined, selecting one opens its
  * thread, and DeckCraft's New Comment starts one on the selection.
  */
-export function SlidesView({ item, role, me, threads, activeThreadId, onSelection, onFocusThread, onStartComment, onOpenComments, onFileMenu }: {
+export function SlidesView({ item, role, me, threads, activeThreadId, onSelection, onFocusThread, onStartComment, onOpenComments, onFileMenu, onAskRect }: {
   item: Item
   role: Role
   me: User
@@ -104,11 +105,15 @@ export function SlidesView({ item, role, me, threads, activeThreadId, onSelectio
   onOpenComments: () => void
   /** DeckCraft's File tab (or Home, Alt+F, Print) was used: open Folio's menu for the deck. */
   onFileMenu: () => void
+  /** Hands the page where the selected shape is on screen (for its ask box), or null on unmount. */
+  onAskRect?: (rect: (() => DOMRect | null) | null) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<DeckEditor | null>(null)
   const [started, setStarted] = useState(false)
+  // Where the selected shape is on the canvas, as DeckCraft reports it (for the page's ask box).
+  const target = useRef<AskTarget | null>(null)
   // The callbacks DeckCraft calls are set up once; these keep them on the latest props.
   const latest = useRef({ threads, activeThreadId, onSelection, onFocusThread, onStartComment, onOpenComments, onFileMenu, selection: null as SlideSelection | null })
   latest.current = { ...latest.current, threads, activeThreadId, onSelection, onFocusThread, onStartComment, onOpenComments, onFileMenu }
@@ -191,6 +196,9 @@ export function SlidesView({ item, role, me, threads, activeThreadId, onSelectio
             l.onFocusThread(null)
           }
         })
+        editor.onTarget((rect: AskTarget | null) => {
+          target.current = rect
+        })
         editor.onComment(() => {
           const sel = latest.current.selection
           if (sel) latest.current.onStartComment({ anchor: slideAnchor(sel) })
@@ -227,6 +235,17 @@ export function SlidesView({ item, role, me, threads, activeThreadId, onSelectio
       latest.current.onSelection(null)
     }
   }, [item.id, canEdit, role, me.name, setStarted])
+
+  useEffect(() => {
+    onAskRect?.(() => {
+      const t = target.current
+      const c = canvasRef.current
+      if (!t || !c) return null
+      const r = c.getBoundingClientRect()
+      return new DOMRect(r.left + t.x, r.top + t.y, t.w, t.h)
+    })
+    return () => onAskRect?.(null)
+  }, [onAskRect])
 
   // A rename elsewhere shows in DeckCraft's title bar.
   useEffect(() => {

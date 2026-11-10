@@ -79,6 +79,7 @@ struct Shared {
     on_selection: Option<js_sys::Function>,
     on_mismatch: Option<js_sys::Function>,
     on_comment: Option<js_sys::Function>,
+    on_target: Option<js_sys::Function>,
     ctx: Option<egui::Context>,
 }
 
@@ -129,7 +130,7 @@ impl GridSheet {
                         // Folio owns the file: no title bar (name, save, share) and no File tab.
                         app.chrome = Chrome { title_bar: false, file_tab: false };
                         SheetApp::setup_context_for_language(&cc.egui_ctx, false, app.ui.language);
-                        Ok(Box::new(Shell { app, shared, doc: None, locked: None, wb_before: None, selection: None, held: Vec::new(), focus: None, waited: 0 }))
+                        Ok(Box::new(Shell { app, shared, doc: None, locked: None, wb_before: None, selection: None, target: None, held: Vec::new(), focus: None, waited: 0 }))
                     }),
                 )
                 .await?;
@@ -237,6 +238,14 @@ impl GridSheet {
         self.shared.borrow_mut().on_selection = Some(f);
     }
 
+    /// `f(rect)` whenever the selected cells (or chart, picture, shape) move on the canvas, for the
+    /// page's ask box: `{ x, y, w, h }`, the part in view in CSS pixels from the canvas's top-left;
+    /// null while a cell is being typed in, a menu is open or the pointer is held down.
+    #[wasm_bindgen(js_name = onTarget)]
+    pub fn on_target(&self, f: js_sys::Function) {
+        self.shared.borrow_mut().on_target = Some(f);
+    }
+
     /// `f()` when the person asks GridCraft for a new comment or note (right-click, Review tab,
     /// shortcut): the page starts a Folio comment on the selection instead.
     #[wasm_bindgen(js_name = onComment)]
@@ -265,6 +274,8 @@ struct Shell {
     wb_before: Option<Arc<Workbook>>,
     /// The selection last reported: tab, range, object id.
     selection: Option<(String, String, Option<u32>)>,
+    /// Where the selection was last reported on the canvas (see `on_target`).
+    target: Option<[f32; 4]>,
     /// Input held back for the next frame (see `take_after_state_change`).
     held: Vec<egui::Event>,
     /// The widget with keyboard focus at the last frame's start, and how many frames in a row keys
@@ -476,6 +487,45 @@ impl Shell {
         }
     }
 
+    /// Reports where the selection is on the canvas when that changes (see `on_target`).
+    fn report_target(&mut self, ctx: &egui::Context) {
+        let now = (|| {
+            if self.app.editor.is_some() || egui::Popup::is_any_open(ctx) || ctx.input(|i| i.pointer.any_down()) {
+                return None;
+            }
+            let (geo, d) = (self.app.grid.geo.as_ref()?, self.app.session.active()?);
+            let sh = d.wb.active()?;
+            let (rect, start) = match self.app.selected_chart.and_then(|id| sync::object_anchor(sh, id)) {
+                Some(a) if d.wb.show_objects != ShowObjects::None => (object_rect(geo, sh, a), a.cell),
+                _ => {
+                    let r = d.selection.current();
+                    (geo.range_rect(sh, r), r.start)
+                }
+            };
+            let seen = geo.mirror_rect(rect).intersect(pane_clip(geo, start));
+            if !seen.is_positive() {
+                return None;
+            }
+            // egui points to CSS pixels (eframe draws at the device's pixel ratio times this).
+            let z = ctx.zoom_factor();
+            Some([seen.min.x, seen.min.y, seen.width(), seen.height()].map(|v| (v * z).round()))
+        })();
+        if now == self.target {
+            return;
+        }
+        self.target = now;
+        if let Some(f) = self.shared.borrow().on_target.clone() {
+            let arg = now.map_or(JsValue::NULL, |[x, y, w, h]| {
+                let o = js_sys::Object::new();
+                for (k, v) in [("x", x), ("y", y), ("w", w), ("h", h)] {
+                    let _ = js_sys::Reflect::set(&o, &JsValue::from_str(k), &JsValue::from(v));
+                }
+                o.into()
+            });
+            let _ = f.call1(&JsValue::NULL, &arg);
+        }
+    }
+
     /// Highlights the cells, ranges and objects that have a comment, on top of the grid GridCraft
     /// just painted (in its layer, so its menus and dialogs still cover them).
     fn paint_marks(&self, ui: &egui::Ui) {
@@ -584,6 +634,7 @@ impl eframe::App for Shell {
         self.app.ui(ui);
         self.paint_marks(ui);
         self.after_frame();
+        self.report_target(ui.ctx());
         if !self.held.is_empty() {
             ui.ctx().request_repaint();
         }

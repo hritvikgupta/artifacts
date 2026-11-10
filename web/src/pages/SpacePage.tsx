@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Download, Globe, MessageSquare, MessagesSquare, MoreHorizontal, Plus, Share2, Trash2 } from 'lucide-react'
@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { type AskAbout, AskBox } from '@/components/space/chat/AskBox'
+import { findAskRect } from '@/components/space/chat/askTarget'
 import { ChatPanel } from '@/components/space/chat/ChatPanel'
 import { CommentsPanel, type CommentDraft } from '@/components/space/CommentsPanel'
 import { type CompareSelection, CompareView } from '@/components/space/CompareView'
@@ -34,7 +36,7 @@ import { type DiagramSelection, DiagramView } from '@/components/space/DiagramVi
 import { type TimelineSelection, TimelineView } from '@/components/space/TimelineView'
 import { type PanelTab, RightPanel } from '@/components/space/RightPanel'
 import { type DesignSelection, DesignView } from '@/components/space/DesignView'
-import { CodeView } from '@/components/space/CodeView'
+import { CodeView, type PagePart } from '@/components/space/CodeView'
 import { PageView } from '@/components/space/PageView'
 import { type CodeSelection, linesLabel } from '@/components/space/code/CodeWorkspace'
 import { type DocTarget, WordView } from '@/components/space/WordView'
@@ -42,14 +44,14 @@ import { EditableTitle } from '@/components/space/EditableTitle'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { MapView } from '@/components/space/MapView'
 import { NewItemMenu } from '@/components/space/NewItemMenu'
-import { PdfView } from '@/components/space/PdfView'
+import { type PdfSelection, PdfView } from '@/components/space/PdfView'
 import { PeopleStack } from '@/components/space/PeopleStack'
 import { PublishDialog, usePublishInfo } from '@/components/space/PublishDialog'
 import { ShareDialog } from '@/components/space/ShareDialog'
 import { SheetView } from '@/components/space/SheetView'
 import { slideAnchor, type SlideSelection, SlidesView, slideTarget } from '@/components/space/SlidesView'
 import { useSpaceChannel } from '@/hooks/useSpaceChannel'
-import { api, ApiError, atLeast, type Place, type Role, ROLE_LABEL, type SpaceDetail, type Thread } from '@/lib/api'
+import { api, ApiError, atLeast, type ChatAnchor, type Place, type Role, ROLE_LABEL, type SpaceDetail, type Thread } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { timeAgo } from '@/lib/format'
 import { selectionAnchor, type SheetSelection } from '@/lib/sheet'
@@ -100,6 +102,10 @@ export function SpacePage() {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [sheetSelection, setSheetSelection] = useState<SheetSelection | null>(null)
   const [slideSelection, setSlideSelection] = useState<SlideSelection | null>(null)
+  // A chat message's selection, its label clicked: given to the item's view as a closed comment
+  // there (no view lists or marks a closed one), which the view opens as it opens a comment: it
+  // selects, opens or goes to what the message was about.
+  const [askJump, setAskJump] = useState<Thread | null>(null)
   const [designSelection, setDesignSelection] = useState<DesignSelection | null>(null)
   const [mapPlace, setMapPlace] = useState<Place | null>(null)
   const [compareSelection, setCompareSelection] = useState<CompareSelection | null>(null)
@@ -111,7 +117,12 @@ export function SpacePage() {
   const [databaseRecord, setDatabaseRecord] = useState<DatabaseSelection | null>(null)
   const [product, setProduct] = useState<ProductSelection | null>(null)
   const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
-  const [wikiBlock, setWikiBlock] = useState<WikiSelection | null>(null)
+  // The wiki's block the caret is in, and the words selected in it when the selection was made.
+  const [wikiBlock, setWikiBlock] = useState<(WikiSelection & { quote?: string }) | null>(null)
+  const onWikiSelection = useCallback((b: WikiSelection | null) => {
+    const quote = window.getSelection()?.toString().trim().slice(0, 2000)
+    setWikiBlock(b && { ...b, ...(quote ? { quote } : {}) })
+  }, [])
   const [calendarEvent, setCalendarEvent] = useState<CalendarSelection | null>(null)
   const [invoiceLine, setInvoiceLine] = useState<InvoiceSelection | null>(null)
   const [mediaSpot, setMediaSpot] = useState<MediaSelection | null>(null)
@@ -121,9 +132,124 @@ export function SpacePage() {
   const [pollOption, setPollOption] = useState<PollSelection | null>(null)
   const [codeSelection, setCodeSelection] = useState<CodeSelection | null>(null)
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null)
+  const [pdfSelection, setPdfSelection] = useState<PdfSelection | null>(null)
+  // A working page's part picked on the page.
+  const [pagePart, setPagePart] = useState<PagePart | null>(null)
+  // Records ticked in the database's grid (the ask box asks about them together).
+  const [databaseRows, setDatabaseRows] = useState<{ table: string; tableName: string; ids: string[]; fields?: string[] } | null>(null)
+  // The ask box over a selection: the item's area it stays in, where a canvas view says its
+  // selection is, and the selection it was closed on (Escape, or sent).
+  const [itemArea, setItemArea] = useState<HTMLDivElement | null>(null)
+  const askRect = useRef<(() => DOMRect | null) | null>(null)
+  const onAskRect = useCallback((fn: (() => DOMRect | null) | null) => {
+    askRect.current = fn
+  }, [])
+  const [askDismissed, setAskDismissed] = useState<string | null>(null)
 
   const items = detail.data?.items
   const item = items?.find((i) => i.id === itemId) ?? null
+
+  // What the ask box is about: the selection in the open item, as its view reports it (what "Comment
+  // on …" is on), in a few words and what it is. A caret in text being typed is not a selection.
+  const askAbout = ((): AskAbout | null => {
+    if (!item) return null
+    const on = (anchor: ChatAnchor, label: string, what: string, placement?: AskAbout['placement']): AskAbout => ({ anchor, label, what, placement })
+    const quoted = (t: string) => `“${t.replace(/\s+/g, ' ').trim().slice(0, 40)}${t.trim().length > 40 ? '…' : ''}”`
+    switch (item.type) {
+      case 'slides': {
+        const s = slideSelection
+        if (!s || s.shape === null || (s.text && !s.text.quote.trim() && !s.cells)) return null
+        const what = s.cells ? (s.cells.from.join() === s.cells.to.join() ? 'this cell' : 'these cells') : s.text?.quote.trim() ? 'these words' : 'this shape'
+        return on(slideAnchor(s), slideTarget(s), what)
+      }
+      case 'sheet':
+        return sheetSelection
+          ? on(selectionAnchor(sheetSelection), sheetSelection.object ? sheetSelection.object.label : `${sheetSelection.tab} · ${sheetSelection.cell}`, sheetSelection.object ? `this ${sheetSelection.object.kind}` : sheetSelection.cell.includes(':') ? 'these cells' : 'this cell')
+          : null
+      case 'doc':
+        // WordCraft's own formatting bar sits over selected words, so the box goes under them.
+        if (!docTarget) return null
+        return docTarget.kind === 'figure'
+          ? on(docTarget, docTarget.label, 'this figure', 'bottom-start')
+          : on({ kind: 'text', quote: docTarget.quote.trim().slice(0, 2000) }, quoted(docTarget.quote), 'these words', 'bottom-start')
+      case 'design':
+        return designSelection ? on({ kind: 'element', board: designSelection.board, path: designSelection.path, label: designSelection.label }, designSelection.label, 'this element') : null
+      case 'map':
+        return mapPlace ? on({ kind: 'place', id: mapPlace.id, label: mapPlace.title }, mapPlace.title, 'this place') : null
+      case 'weather':
+        return weatherPlace ? on({ kind: 'place', id: weatherPlace.id, label: weatherPlace.name }, weatherPlace.name, 'this place') : null
+      case 'compare':
+        return compareSelection ? on({ kind: 'option', id: compareSelection.option, criterion: compareSelection.criterion, label: compareSelection.label }, compareSelection.label, compareSelection.criterion ? 'this value' : 'this option') : null
+      case 'dashboard':
+        return dashboardTile ? on({ kind: 'tile', id: dashboardTile.id, label: dashboardTile.title }, dashboardTile.title, 'this tile') : null
+      case 'report':
+        return reportBlock ? on({ kind: 'tile', id: reportBlock.id, label: reportBlock.title }, reportBlock.title, 'this block') : null
+      case 'form':
+        return formQuestion ? on({ kind: 'question', name: formQuestion.name, label: formQuestion.title }, formQuestion.title, 'this question') : null
+      case 'diagram':
+        return diagramNode ? on({ kind: 'node', id: diagramNode.id, label: diagramNode.label }, diagramNode.label, 'this node') : null
+      case 'timeline':
+        return timelineEntry ? on({ kind: 'entry', id: timelineEntry.id, label: timelineEntry.title }, timelineEntry.title, 'this entry') : null
+      case 'database':
+        // Ticked rows first: the record open beside the grid is one of them, or the one clicked.
+        if (databaseRows?.ids.length) {
+          const n = databaseRows.ids.length
+          const f = databaseRows.fields?.length ?? 0
+          // A block of cells dragged over: its records, and only its fields.
+          if (f) {
+            const label = `${n} ${n === 1 ? 'record' : 'records'} × ${f} ${f === 1 ? 'field' : 'fields'} of ${databaseRows.tableName}`
+            return on({ kind: 'records', table: databaseRows.table, ids: databaseRows.ids, fields: databaseRows.fields, label }, label, `these ${n * f} cells`)
+          }
+          const label = `${n} ${n === 1 ? 'record' : 'records'} of ${databaseRows.tableName}`
+          return on({ kind: 'records', table: databaseRows.table, ids: databaseRows.ids, label }, label, n === 1 ? 'this record' : `these ${n} records`)
+        }
+        return databaseRecord ? on({ kind: 'record', id: databaseRecord.id, label: databaseRecord.title }, databaseRecord.title, 'this record') : null
+      case 'catalog':
+        return product ? on({ kind: 'product', id: product.id, label: product.title }, product.title, 'this product') : null
+      case 'poll':
+        return pollOption ? on({ kind: 'option', id: pollOption.id, label: pollOption.title }, pollOption.title, 'this option') : null
+      case 'kanban':
+        return kanbanCard ? on({ kind: 'card', id: kanbanCard.id, label: kanbanCard.title }, kanbanCard.title, 'this card') : null
+      case 'calendar':
+        return calendarEvent ? on({ kind: 'event', id: calendarEvent.id, label: calendarEvent.title }, calendarEvent.title, 'this event') : null
+      case 'invoice':
+        return invoiceLine ? on({ kind: 'clause', id: invoiceLine.id, label: invoiceLine.label }, invoiceLine.label, 'this line') : null
+      case 'wiki':
+        // BlockNote's formatting toolbar sits over selected words, so the box goes under them.
+        if (!wikiBlock) return null
+        {
+          // The words selected go with it (the block alone doesn't say which).
+          const quote = wikiBlock.quote
+          return on({ kind: 'block', id: wikiBlock.id, label: wikiBlock.label, ...(quote ? { quote } : {}) }, quote ? quoted(quote) : wikiBlock.label, 'these words', 'bottom-start')
+        }
+      case 'stock':
+        return stockTicker ? on({ kind: 'ticker', id: stockTicker.id, label: `${stockTicker.symbol} · ${stockTicker.name}` }, stockTicker.symbol, 'this ticker') : null
+      case 'scene':
+        return scenePoint ? on({ kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name }, scenePoint.name, 'this object') : null
+      case 'media':
+        if (!mediaSpot) return null
+        return mediaSpot.kind === 'moment'
+          ? on({ kind: 'moment', at: mediaSpot.at, label: timeLabel(mediaSpot.at) }, timeLabel(mediaSpot.at), 'this moment')
+          : on({ kind: 'spot', x: mediaSpot.x, y: mediaSpot.y, label: 'On the picture' }, 'this spot', 'this spot')
+      case 'pdf':
+        return pdfSelection ? on({ kind: 'pdf', page: pdfSelection.page, quote: pdfSelection.quote, rects: pdfSelection.rects }, quoted(pdfSelection.quote), 'these words') : null
+      case 'page':
+        // A part picked on the running page, else lines selected in its code.
+        if (pagePart) return on({ kind: 'element', board: 'index.html', path: pagePart.path, label: pagePart.label, ...(pagePart.html ? { html: pagePart.html } : {}) }, pagePart.label, 'this part')
+        return codeSelection ? on({ kind: 'lines', path: codeSelection.path, from: codeSelection.from, to: codeSelection.to, quote: '' }, `${linesLabel(codeSelection)} of ${codeSelection.path}`, 'these lines') : null
+      case 'code':
+        return codeSelection ? on({ kind: 'lines', path: codeSelection.path, from: codeSelection.from, to: codeSelection.to, quote: '' }, `${linesLabel(codeSelection)} of ${codeSelection.path}`, 'these lines') : null
+      default:
+        return null
+    }
+  })()
+  const askKey = askAbout ? `${item?.id}:${JSON.stringify(askAbout.anchor)}` : null
+  // Closed on a selection, the box comes back once the selection goes (and is made again).
+  const [lastAskKey, setLastAskKey] = useState(askKey)
+  if (askKey !== lastAskKey) {
+    setLastAskKey(askKey)
+    if (!askKey) setAskDismissed(null)
+  }
 
   useEffect(() => {
     if (items?.length && !item) navigate(`/s/${spaceId}/${items[0].id}`, { replace: true })
@@ -139,13 +265,17 @@ export function SpacePage() {
     setStockTicker(null)
     setInvoiceLine(null)
     setWikiBlock(null)
+    setPdfSelection(null)
+    setPagePart(null)
   }, [itemId])
 
   // The open item's publishing, for the top bar: Publish, Published, or Publish changes.
   const publishInfo = usePublishInfo(item, detail.data?.role === 'owner' && !!item?.published)
 
   const itemThreads = useMemo(() => (threadsQuery.data ?? []).filter((t) => t.item_id === itemId), [threadsQuery.data, itemId])
-  const activeThread = itemThreads.find((t) => t.id === activeThreadId) ?? null
+  // What the item's view is given: its comments, and the chat message's selection being gone to.
+  const viewThreads = useMemo(() => (askJump && askJump.item_id === itemId ? [...itemThreads, askJump] : itemThreads), [askJump, itemThreads, itemId])
+  const activeThread = viewThreads.find((t) => t.id === activeThreadId) ?? null
   const itemTitles = useMemo(() => new Map((items ?? []).map((i) => [i.id, i.title])), [items])
 
   const startComment = useCallback((d: CommentDraft) => {
@@ -157,6 +287,20 @@ export function SpacePage() {
     setPanel('comments')
     setActiveThreadId(id)
   }, [])
+
+  /** Goes to what a chat message was about (its label clicked): the view selects it, as for a comment. */
+  const goToAsked = useCallback(
+    (a: ChatAnchor) => {
+      if (!item) return
+      const anchor: Thread['anchor'] = a.kind === 'records' ? { kind: 'record', id: a.ids[0], label: a.label } : a
+      const id = `ask:${Date.now()}`
+      setAskJump({ id, item_id: item.id, item_title: item.title, item_type: item.type, anchor, resolved: true, comments: [] })
+      setActiveThreadId(id)
+      // Once the view has gone there it is let go, so a later refresh of the comments doesn't go there again.
+      setTimeout(() => setActiveThreadId((cur) => (cur === id ? null : cur)), 1200)
+    },
+    [item],
+  )
 
   const openSpace = { id: spaceId, itemId: itemId ?? null, people, threads: threadsQuery.data ?? [] }
 
@@ -196,6 +340,8 @@ export function SpacePage() {
   // role, or the item's own when it was shared with this person on its own.
   const canEdit = atLeast(spaceRole, 'edit')
   const role: Role = item?.role ?? spaceRole ?? 'view'
+
+  const canAsk = !!askAbout && !guest && atLeast(role, 'comment') && (detail.data?.agents.length ?? 0) > 0 && askDismissed !== askKey
   const canEditItem = atLeast(role, 'edit')
   const openComments = itemThreads.filter((t) => !t.resolved).length
 
@@ -345,18 +491,19 @@ export function SpacePage() {
       <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `minmax(0,1fr)${panel ? ' 22rem' : ''}` }}>
         <div className="flex min-h-0 min-w-0 flex-col">
           {item ? (
-            <div className="min-h-0 flex-1">
+            <div ref={setItemArea} className="min-h-0 flex-1">
               {item.type === 'sheet' && (
                 <SheetView
                   key={item.id}
                   item={item}
                   role={role}
                   me={me}
-                  threads={itemThreads}
+                  threads={viewThreads}
                   activeThreadId={activeThreadId}
                   onSelection={setSheetSelection}
                   onFocusThread={(id) => (id ? focusThread(id) : setActiveThreadId(null))}
                   onStartComment={startComment}
+                  onAskRect={onAskRect}
                 />
               )}
               {item.type === 'doc' && (
@@ -365,12 +512,13 @@ export function SpacePage() {
                   item={item}
                   role={role}
                   me={me}
-                  threads={itemThreads}
+                  threads={viewThreads}
                   activeThreadId={activeThreadId}
                   onSelection={setDocTarget}
                   onFocusThread={(id) => (id ? focusThread(id) : setActiveThreadId(null))}
                   onStartComment={startComment}
                   onFileMenu={() => setMoreOpen(true)}
+                  onAskRect={onAskRect}
                 />
               )}
               {item.type === 'slides' && (
@@ -379,63 +527,64 @@ export function SpacePage() {
                   item={item}
                   role={role}
                   me={me}
-                  threads={itemThreads}
+                  threads={viewThreads}
                   activeThreadId={activeThreadId}
                   onSelection={setSlideSelection}
                   onFocusThread={(id) => (id ? focusThread(id) : setActiveThreadId(null))}
                   onStartComment={startComment}
                   onOpenComments={() => setPanel('comments')}
                   onFileMenu={() => setMoreOpen(true)}
+                  onAskRect={onAskRect}
                 />
               )}
               {item.type === 'design' && (
                 <DesignView key={item.id} item={item} role={role} activeThread={activeThread} onSelection={setDesignSelection} />
               )}
               {item.type === 'map' && (
-                <MapView key={item.id} item={item} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setMapPlace} />
+                <MapView key={item.id} item={item} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setMapPlace} />
               )}
               {item.type === 'compare' && (
-                <CompareView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCompareSelection} />
+                <CompareView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCompareSelection} />
               )}
               {item.type === 'dashboard' && (
-                <DashboardView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDashboardTile} />
+                <DashboardView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDashboardTile} />
               )}
               {item.type === 'report' && (
-                <ReportView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setReportBlock} />
+                <ReportView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setReportBlock} />
               )}
               {item.type === 'form' && (
-                <FormView key={item.id} item={item} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setFormQuestion} />
+                <FormView key={item.id} item={item} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setFormQuestion} />
               )}
               {item.type === 'diagram' && (
-                <DiagramView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDiagramNode} />
+                <DiagramView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDiagramNode} />
               )}
               {item.type === 'timeline' && (
-                <TimelineView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setTimelineEntry} />
+                <TimelineView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setTimelineEntry} />
               )}
               {item.type === 'database' && (
-                <DatabaseView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDatabaseRecord} />
+                <DatabaseView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDatabaseRecord} onRows={setDatabaseRows} />
               )}
               {item.type === 'catalog' && (
-                <ProductsView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setProduct} />
+                <ProductsView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setProduct} />
               )}
               {item.type === 'kanban' && (
-                <KanbanView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setKanbanCard} />
+                <KanbanView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setKanbanCard} />
               )}
-              {item.type === 'media' && <MediaView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setMediaSpot} />}
-              {item.type === 'weather' && <WeatherView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setWeatherPlace} />}
-              {item.type === 'stock' && <StockView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setStockTicker} />}
-              {item.type === 'scene' && <SceneView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setScenePoint} />}
-              {item.type === 'invoice' && <InvoiceView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setInvoiceLine} />}
+              {item.type === 'media' && <MediaView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setMediaSpot} />}
+              {item.type === 'weather' && <WeatherView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setWeatherPlace} />}
+              {item.type === 'stock' && <StockView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setStockTicker} />}
+              {item.type === 'scene' && <SceneView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setScenePoint} />}
+              {item.type === 'invoice' && <InvoiceView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setInvoiceLine} />}
               {item.type === 'wiki' && (
                 <Suspense fallback={<div className="h-full bg-background" />}>
-                  <WikiView key={item.id} item={item} role={role} me={me} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setWikiBlock} />
+                  <WikiView key={item.id} item={item} role={role} me={me} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={onWikiSelection} />
                 </Suspense>
               )}
               {item.type === 'calendar' && (
-                <CalendarView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
+                <CalendarView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
               )}
               {item.type === 'poll' && (
-                <PollView key={item.id} item={item} role={role} threads={itemThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setPollOption} />
+                <PollView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setPollOption} canAsk={!guest && atLeast(role, 'comment') && (detail.data?.agents.length ?? 0) > 0} />
               )}
               {item.type === 'code' && (
                 <CodeView
@@ -443,7 +592,7 @@ export function SpacePage() {
                   item={item}
                   role={role}
                   me={me}
-                  threads={itemThreads}
+                  threads={viewThreads}
                   activeThreadId={activeThreadId}
                   onFocusThread={(id) => (id ? focusThread(id) : setActiveThreadId(null))}
                   onStartComment={startComment}
@@ -456,11 +605,13 @@ export function SpacePage() {
                   item={item}
                   role={role}
                   me={me}
-                  threads={itemThreads}
+                  threads={viewThreads}
                   activeThreadId={activeThreadId}
                   onFocusThread={(id) => (id ? focusThread(id) : setActiveThreadId(null))}
                   onStartComment={startComment}
                   onSelection={setCodeSelection}
+                  onPart={setPagePart}
+                  onAskRect={onAskRect}
                 />
               )}
               {item.type === 'pdf' && (
@@ -468,10 +619,11 @@ export function SpacePage() {
                   key={item.id}
                   item={item}
                   role={role}
-                  threads={itemThreads}
+                  threads={viewThreads}
                   activeThreadId={activeThreadId}
                   onFocusThread={focusThread}
                   onStartComment={startComment}
+                  onSelection={setPdfSelection}
                 />
               )}
             </div>
@@ -502,10 +654,33 @@ export function SpacePage() {
           )}
         </div>
 
+        {/* The box over a selection: ask one of the space's agents about it, in the item's chat. */}
+        {item && askAbout && canAsk && detail.data && itemArea && (
+          <AskBox
+            key={item.id}
+            detail={detail.data}
+            item={item}
+            meId={me.id}
+            about={askAbout}
+            boundary={itemArea}
+            getRect={() => findAskRect(askAbout.anchor, itemArea, askRect.current)}
+            onSent={() => {
+              setAskDismissed(askKey)
+              setPanel('chat')
+            }}
+            onDismiss={() => setAskDismissed(askKey)}
+          />
+        )}
+
         {panel && (
           <RightPanel tab={guest && panel === 'chat' ? 'comments' : panel} onTab={setPanel} onClose={() => setPanel(null)} comments={openComments} chat={!guest}>
             {panel === 'chat' && !guest ? (
-              <ChatPanel detail={detail.data} item={item} meId={me.id} />
+              <ChatPanel
+                detail={detail.data}
+                item={item}
+                meId={me.id}
+                onAnchor={goToAsked}
+              />
             ) : !item ? (
               <p className="px-6 py-12 text-center text-[13px] text-muted-foreground">Open an item to see its comments.</p>
             ) : (
@@ -580,6 +755,8 @@ export function SpacePage() {
                                       ? { label: `Comment on ${wikiBlock.label}`, start: () => startComment({ anchor: { kind: 'block', id: wikiBlock.id, label: wikiBlock.label } }) }
                                     : item.type === 'calendar' && calendarEvent
                                       ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
+                                    : item.type === 'page' && pagePart
+                                      ? { label: `Comment on ${pagePart.label}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: pagePart.path, label: pagePart.label } }) }
                                     : (item.type === 'code' || item.type === 'page') && codeSelection
                                       ? {
                                           label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,

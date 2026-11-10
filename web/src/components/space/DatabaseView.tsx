@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useDataGrid } from '@/hooks/use-data-grid'
 import { api, atLeast, type DatabaseInfo, type DatabaseSnapshot, type DbField, type DbFile, type DbRecords, type DbTable, type DbValue, type Item, type Role, type Thread } from '@/lib/api'
-import type { DataGridFeatures } from '@/lib/data-grid-features'
+import { type DataGridFeatures, getSelectedCells } from '@/lib/data-grid-features'
 import { getFilterFn } from '@/lib/data-grid-filters'
 import type { DataChangeDetails } from '@/lib/data-grid-types'
 import { getFocusedCellPosition } from '@/lib/data-grid-utils'
@@ -53,13 +53,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 /** Column widths by type, until people resize them. */
 const WIDTH: Partial<Record<DbField['type'], number>> = { long_text: 260, checkbox: 110, number: 130, date: 140, file: 200, link: 220, multi_select: 220, url: 200, email: 220 }
 
-export function DatabaseView({ item, role, threads, activeThreadId, onFocusThread, onSelection, render, onReady, source, initialTable, initialRecord }: {
+export function DatabaseView({ item, role, threads, activeThreadId, onFocusThread, onSelection, onRows, render, onReady, source, initialTable, initialRecord }: {
   item: Item
   role: Role
   threads: Thread[]
   activeThreadId: string | null
   onFocusThread: (id: string) => void
   onSelection: (selection: DatabaseSelection | null) => void
+  /** The records ticked in the open table's grid, or a block of its cells dragged over (its records and fields); none: null. */
+  onRows?: (rows: { table: string; tableName: string; ids: string[]; fields?: string[] } | null) => void
   /** Drawn for a screenshot: nothing to edit, nothing animated. */
   render?: boolean
   onReady?: () => void
@@ -108,9 +110,21 @@ export function DatabaseView({ item, role, threads, activeThreadId, onFocusThrea
   )
 
   const [recordId, setRecordId] = useState<string | null>(initialRecord ?? null)
+  // What the page's ask box is about in the grid: rows ticked, else a block of cells dragged over.
+  const [ticked, setTicked] = useState<string[]>([])
+  const [block, setBlock] = useState<{ rows: string[]; fields: string[] } | null>(null)
   const record = records?.records.find((r) => r.id === recordId)
   const lookups: Lookups = useMemo(() => ({ people: info?.people ?? [], links: records?.links ?? {} }), [info?.people, records?.links])
   const label = table && record ? valueText(table.fields[0], record.values[table.fields[0]?.id], lookups) || 'Untitled' : ''
+
+  // Rows ticked first; else a block of cells (its records, and only its fields).
+  useEffect(() => {
+    if (!onRows) return
+    if (!table) return onRows(null)
+    if (ticked.length) onRows({ table: table.id, tableName: table.name, ids: ticked })
+    else if (block) onRows({ table: table.id, tableName: table.name, ids: block.rows, fields: block.fields })
+    else onRows(null)
+  }, [ticked, block, table?.id, table?.name, onRows]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     onSelection(table && record ? { id: record.id, title: `${table.name} › ${label}` } : null)
@@ -158,6 +172,8 @@ export function DatabaseView({ item, role, threads, activeThreadId, onFocusThrea
           send={send}
           openRecord={recordId}
           onOpen={setRecordId}
+          onTicked={onRows ? setTicked : undefined}
+          onCells={onRows ? setBlock : undefined}
           threads={threads}
           onFocusThread={onFocusThread}
         />
@@ -190,7 +206,7 @@ function TableList({ tables, current, canEdit, send, onPick }: { tables: DbTable
   }
 
   return (
-    <aside className="flex w-52 shrink-0 flex-col border-r bg-muted/30">
+    <aside data-ask-avoid className="flex w-52 shrink-0 flex-col border-r bg-muted/30">
       <div className="flex h-10 shrink-0 items-center justify-between pr-2 pl-3.5">
         <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Tables</span>
         {canEdit && (
@@ -303,7 +319,11 @@ function Confirm({ open, onOpenChange, title, body, action, onConfirm }: { open:
 }
 
 /** One table: its toolbar, its grid, and the side panel of the record that is open. */
-function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, published, send, openRecord, onOpen, threads, onFocusThread }: {
+function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, published, send, openRecord, onOpen, onTicked, onCells, threads, onFocusThread }: {
+  /** The ids of the rows ticked in the grid, when that changes. */
+  onTicked?: (ids: string[]) => void
+  /** The block of cells selected (more than one), as its rows and fields, when that changes; null for one cell or none. */
+  onCells?: (block: { rows: string[]; fields: string[] } | null) => void
   itemId: string
   spaceId: string
   table: DbTable
@@ -475,6 +495,16 @@ function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, 
         <Subscribe source={grid.store} selector={(state) => getFocusedCellPosition(state.cellSelection)?.rowId ?? null}>
           {(rowId) => <OpenOnFocus rowId={rowId} onOpen={onOpen} />}
         </Subscribe>
+        {onTicked && (
+          <Subscribe source={grid.store} selector={(state) => Object.keys(state.rowSelection).filter((id) => state.rowSelection[id]).join('\n')}>
+            {(ticked) => <ReportTicked ids={ticked} onTicked={onTicked} />}
+          </Subscribe>
+        )}
+        {onCells && (
+          <Subscribe source={grid.store} selector={(state) => state.cellSelection}>
+            {(ranges) => <ReportCells grid={grid} ranges={ranges} onCells={onCells} />}
+          </Subscribe>
+        )}
         <div className="relative min-h-0 flex-1">
           <div ref={box} className="absolute inset-0">
             <DataGrid table={grid} {...gridProps} height={height} className="[&_[data-slot=data-grid]]:rounded-none" />
@@ -531,6 +561,29 @@ function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, 
   )
 }
 
+/** Tells the page which rows are ticked (their ids, one per line), when that changes; none when the table goes. */
+function ReportTicked({ ids, onTicked }: { ids: string; onTicked: (ids: string[]) => void }) {
+  const latest = useRef(onTicked)
+  latest.current = onTicked
+  useEffect(() => latest.current(ids ? ids.split('\n') : []), [ids])
+  useEffect(() => () => latest.current([]), [])
+  return null
+}
+
+/** Tells the page which block of cells is selected (its rows and fields, in order) when that changes; none when the table goes. */
+function ReportCells({ grid, ranges, onCells }: { grid: unknown; ranges: unknown; onCells: (block: { rows: string[]; fields: string[] } | null) => void }) {
+  const latest = useRef(onCells)
+  latest.current = onCells
+  const key = useMemo(() => {
+    const cells = getSelectedCells(grid as Parameters<typeof getSelectedCells>[0])
+    if (cells.length < 2) return ''
+    return JSON.stringify({ rows: [...new Set(cells.map((c) => c.rowId))], fields: [...new Set(cells.map((c) => c.columnId))] })
+  }, [grid, ranges])
+  useEffect(() => latest.current(key ? (JSON.parse(key) as { rows: string[]; fields: string[] }) : null), [key])
+  useEffect(() => () => latest.current(null), [])
+  return null
+}
+
 /** Opens the record whose cell has focus, when that changes. */
 function OpenOnFocus({ rowId, onOpen }: { rowId: string | null; onOpen: (id: string) => void }) {
   useEffect(() => {
@@ -574,7 +627,7 @@ export function RecordPanel({ itemId, spaceId, table, record, published, lookups
   const page = published ? (record.page ?? '') : pageQ.data ? (pageQ.data.page ?? '') : null
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-20 flex w-[380px] max-w-full flex-col border-l bg-background shadow-[-12px_0_32px_-12px_rgb(0_0_0/0.18)]">
+    <aside data-ask-avoid className="absolute inset-y-0 right-0 z-20 flex w-[380px] max-w-full flex-col border-l bg-background shadow-[-12px_0_32px_-12px_rgb(0_0_0/0.18)]">
       <div className="flex h-10 shrink-0 items-center gap-1.5 border-b px-3">
         <Table2 className="size-3.5 text-lime-600" />
         <span className="truncate text-[12px] text-muted-foreground">{table.name}</span>

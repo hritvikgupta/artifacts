@@ -37,6 +37,7 @@ import { ARTIFACT_AGENT_ID, DATA_DIR, db, now } from '../db.ts'
 import { INSTRUCTIONS as FOLIO_INSTRUCTIONS, folioMcpServer } from '../mcp/server.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
 import { helperConnected } from '../presence.ts'
+import { selectionForPrompt } from '../selection.ts'
 import { webSearch } from './web.ts'
 
 const MODEL = 'deepseek/deepseek-v4.1-flash'
@@ -207,9 +208,13 @@ function chatTurn(m: Mention, said: ChatMessage[]) {
     ? `the chat of "${m.item.title}" (${m.item.type}, item_id ${m.item.id}, ${PUBLIC_URL}/s/${m.space.id}/${m.item.id})`
     : `the space's own chat (not about one document)`
   const lines = [`In ${where}, in the Artifacts space "${m.space.title}" (space_id ${m.space.id}, ${PUBLIC_URL}/s/${m.space.id}), since you last read it, oldest first:`, '']
-  for (const x of said) lines.push(`[${stamp(x.created_at)}] ${x.author.agent ? `${x.author.agent} (${x.author.name}'s agent)` : x.author.name}: ${x.body}`)
+  for (const x of said) {
+    lines.push(`[${stamp(x.created_at)}] ${x.author.agent ? `${x.author.agent} (${x.author.name}'s agent)` : x.author.name}: ${x.body}`)
+    if (x.selection && x.id !== m.message.id) lines.push(`  (sent with this selected: ${x.selection.summary})`)
+  }
   const role = m.from.role === 'owner' ? 'edit' : m.from.role
   lines.push('', `${m.from.name} (${m.from.role} access) @mentioned you in the last message: work on it now. You can do only what ${m.from.name} may do here (${role}).`)
+  if (m.selection && m.item) lines.push('', `${m.from.name} sent it with this selected in "${m.item.title}"; that is what "this" or "it" in the request means: ${selectionForPrompt(m.selection)}`)
   return lines.join('\n')
 }
 

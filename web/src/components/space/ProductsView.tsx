@@ -734,7 +734,7 @@ function ProductPage({ product: p, color, position, stepping, leaving, render, c
                   {p.brand && <span>by {p.brand}</span>}
                 </p>
               )}
-              <h1 className="text-[22px] leading-tight font-semibold text-balance">{p.title}</h1>
+              <h1 data-product-page={p.id} className="text-[22px] leading-tight font-semibold text-balance">{p.title}</h1>
               {p.rating !== undefined && <Rating rating={p.rating} count={p.rating_count} size="md" />}
             </motion.div>
 

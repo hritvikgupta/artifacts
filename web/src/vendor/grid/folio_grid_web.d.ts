@@ -41,6 +41,12 @@ export class GridSheet {
      */
     onSteps(f: Function): void;
     /**
+     * `f(rect)` whenever the selected cells (or chart, picture, shape) move on the canvas, for the
+     * page's ask box: `{ x, y, w, h }`, the part in view in CSS pixels from the canvas's top-left;
+     * null while a cell is being typed in, a menu is open or the pointer is held down.
+     */
+    onTarget(f: Function): void;
+    /**
      * Asks for the text cells people see cut off, measured with GridCraft's fonts; [`Self::clipped`]
      * has the answer after a frame or two.
      */
@@ -93,6 +99,7 @@ export interface InitOutput {
     readonly gridsheet_onMismatch: (a: number, b: any) => void;
     readonly gridsheet_onSelection: (a: number, b: any) => void;
     readonly gridsheet_onSteps: (a: number, b: any) => void;
+    readonly gridsheet_onTarget: (a: number, b: any) => void;
     readonly gridsheet_requestClipped: (a: number) => void;
     readonly gridsheet_select: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly gridsheet_selectObject: (a: number, b: number, c: number, d: number) => void;
@@ -105,12 +112,12 @@ export interface InitOutput {
     readonly start_module: () => void;
     readonly wasm_bindgen__convert__closures_____invoke__h00e84a97f109b819: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_23: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_24: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_25: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_26: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__hac85eeb2dddfcddf: (a: number, b: number) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123_22: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123_23: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h7d217596255b082c: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

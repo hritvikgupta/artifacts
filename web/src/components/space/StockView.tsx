@@ -106,6 +106,13 @@ export function StockView({ item, role, threads, activeThreadId, onFocusThread, 
     onSelection(t)
   }
 
+  // A comment opened in the panel, or a chat message's ticker gone to from the chat: that ticker is picked.
+  useEffect(() => {
+    const a = threads.find((x) => x.id === activeThreadId)?.anchor
+    const t = a?.kind === 'ticker' ? tickers.find((x) => x.id === a.id) : undefined
+    if (t) pick(t)
+  }, [activeThreadId]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const patch = async (body: Record<string, unknown>) => {
     try {
       await api.patch(`/items/${item.id}/stock`, body)
@@ -415,7 +422,7 @@ export function StockView({ item, role, threads, activeThreadId, onFocusThread, 
                   const open = threadsOf(t.id)
                   const active = open.some((th) => th.id === activeThreadId)
                   return (
-                    <tr key={t.id} onClick={() => pick(t)} className={cn('cursor-pointer border-b last:border-0 hover:bg-muted/40', t.id === picked?.id && 'bg-muted/60', active && 'ring-2 ring-amber-400 ring-inset')}>
+                    <tr key={t.id} data-ticker={t.id} onClick={() => pick(t)} className={cn('cursor-pointer border-b last:border-0 hover:bg-muted/40', t.id === picked?.id && 'bg-muted/60', active && 'ring-2 ring-amber-400 ring-inset')}>
                       <td className="max-w-72 py-2.5 pr-3">
                         <div className="flex items-center gap-2">
                           {comparing && <span className="size-2 shrink-0 rounded-full" style={{ background: TICKER_COLORS[i % TICKER_COLORS.length] }} />}

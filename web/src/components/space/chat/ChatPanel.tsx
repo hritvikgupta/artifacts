@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Check, CornerDownRight, Loader2, MessagesSquare, X } from 'lucide-react'
+import { AlertCircle, CornerDownRight, MessagesSquare, MousePointer2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import LoadingState from '@/components/beautiful/LoadingState'
+import ThinkingState from '@/components/beautiful/ThinkingState'
 import { AgentAvatar } from '@/components/space/AgentAvatar'
 import { ChatComposer, type Outgoing } from './ChatComposer'
 import { MessageBody, MessageLine } from './MessageBody'
 import type { Candidate } from './MentionList'
-import { AGENT_KIND_LABEL, type AgentStep, api, atLeast, type ChatMessage, type ChatPage, chatKey, type InboxEntry, type Item, type Role, type SpaceDetail } from '@/lib/api'
+import { AGENT_KIND_LABEL, type ChatAnchor, api, atLeast, type ChatMessage, type ChatPage, chatKey, type InboxEntry, type Item, type Role, type SpaceDetail } from '@/lib/api'
 import { initials } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -33,55 +35,69 @@ function Face({ message }: { message: ChatMessage }) {
   )
 }
 
-/** The tools an agent has called on a request so far (the latest few), each with whether it worked. */
-function Steps({ steps }: { steps: AgentStep[] }) {
-  const shown = steps.slice(-6)
-  const earlier = steps.length - shown.length
-  return (
-    <ol className="mt-1 ml-1.5 space-y-0.5 border-l border-violet-200 pl-2.5 text-[11px] text-muted-foreground">
-      {earlier > 0 && <li>{earlier === 1 ? '1 earlier step' : `${earlier} earlier steps`}</li>}
-      {shown.map((s, i) => (
-        <li key={earlier + i} className="flex items-center gap-1.5">
-          {s.ok === null ? <Loader2 className="size-3 animate-spin" /> : s.ok ? <Check className="size-3 text-emerald-600" /> : <X className="size-3 text-destructive" />}
-          {s.tool.charAt(0).toUpperCase() + s.tool.slice(1).replace(/_/g, ' ')}
-        </li>
-      ))}
-    </ol>
-  )
+/** What a message sent from the ask box was about, in a few words: "Slide 2 · Title 1". */
+const anchorLabel = (a: ChatAnchor) => {
+  if (a.kind === 'slide') return a.label ? `Slide ${a.slide} · ${a.label}` : `Slide ${a.slide}`
+  if (a.kind === 'cell') return `${a.tab} · ${a.cell}`
+  if (a.kind === 'text') return `“${a.quote.replace(/\s+/g, ' ').slice(0, 60)}${a.quote.length > 60 ? '…' : ''}”`
+  if (a.kind === 'lines') return `${a.path} · line${a.to > a.from ? `s ${a.from}–${a.to}` : ` ${a.from}`}`
+  if (a.kind === 'block' && a.quote) return `“${a.quote.replace(/\s+/g, ' ').slice(0, 60)}${a.quote.length > 60 ? '…' : ''}”`
+  if (a.kind === 'pdf') return `Page ${a.page} · “${a.quote.replace(/\s+/g, ' ').slice(0, 50)}${a.quote.length > 50 ? '…' : ''}”`
+  if (a.kind === 'spot') return 'A spot on the picture'
+  return 'label' in a && a.label ? a.label : a.kind
 }
 
-/** Under a person's @mention: where each agent they asked stands, and the built-in agent's steps as it takes them. */
+/** A tool's name as a step reads: "create_sheet" is "Create sheet". */
+const stepLabel = (tool: string) => tool.charAt(0).toUpperCase() + tool.slice(1).replace(/_/g, ' ')
+
+/** The steps glyph of Beautiful UI's trace (a prompt), as its Steps variant shows for an agent's work. */
+const STEPS_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M4 17l6-5-6-5M12 19h8" />
+  </svg>
+)
+
+/**
+ * Under a person's @mention: where each agent they asked stands, in Beautiful UI's pieces. Its loader (with the time since
+ * the request) until the agent's first step, then its Steps trace: a spinner on the step it is on, a muted check on each
+ * finished one, a cross on one that failed. The answer itself is posted as a reply.
+ */
 function MentionStatus({ message, inbox, agents }: { message: ChatMessage; inbox: InboxEntry[]; agents: SpaceDetail['agents'] }) {
   const asked = message.mentions.filter((m) => m.kind === 'agent')
   if (message.author.agent || !asked.length) return null
+  const since = new Date(message.created_at).toISOString()
   return (
-    <div className="mt-1 space-y-0.5">
+    <div className="mt-2 space-y-1.5">
       {asked.map((m) => {
         const entry = inbox.find((e) => e.message_id === message.id && e.agent_id === m.id)
         const agent = agents.find((a) => a.id === m.id)
         if (!entry || entry.status === 'done') return null
         if (entry.status === 'working') {
+          if (!entry.steps.length) return <LoadingState key={m.id} label={`${m.name} is working`} since={since} />
           return (
-            <div key={m.id} className="text-xs text-violet-700">
-              <div className="flex items-center gap-1.5">
-                <Loader2 className="size-3 animate-spin" /> {m.name} is working on it…
-              </div>
-              {entry.steps.length > 0 && <Steps steps={entry.steps} />}
-            </div>
+            <ThinkingState
+              key={m.id}
+              variant="Steps"
+              working
+              active={`${m.name} is working`}
+              done={`${m.name} worked`}
+              icon={STEPS_ICON}
+              rows={entry.steps.map((s, i) => ({ id: String(i), primary: stepLabel(s.tool), state: s.ok === null ? 'running' : s.ok ? 'done' : 'error' }))}
+            />
           )
         }
         if (entry.status === 'failed') {
           return (
-            <div key={m.id} className="flex items-center gap-1.5 text-xs text-destructive">
-              <AlertCircle className="size-3" /> {m.name} couldn’t finish{entry.note ? `: ${entry.note}` : '.'}
+            <div key={m.id} className="flex items-start gap-1.5 rounded-control bg-red-tint px-2.5 py-1.5 text-[12.5px] text-red">
+              <AlertCircle className="mt-px size-3.5 shrink-0" /> {m.name} couldn’t finish{entry.note ? `: ${entry.note}` : '.'}
             </div>
           )
         }
-        return (
-          <div key={m.id} className="text-xs text-muted-foreground">
-            {agent && agent.status !== 'offline'
-              ? `${m.name} has it and will start shortly.`
-              : `${m.name} is offline: it will pick this up when ${agent?.owner.name ?? 'its owner'}’s Artifacts helper is running.`}
+        return agent && agent.status !== 'offline' ? (
+          <LoadingState key={m.id} label={`${m.name} will start shortly`} since={since} />
+        ) : (
+          <div key={m.id} className="text-[12.5px] text-ink-3">
+            {m.name} is offline: it will pick this up when {agent?.owner.name ?? 'its owner'}’s Artifacts helper is running.
           </div>
         )
       })}
@@ -94,7 +110,13 @@ function MentionStatus({ message, inbox, agents }: { message: ChatMessage; inbox
  * agents, like a group chat about it. An @mention hands an
  * agent the request; its status shows under the message until it answers.
  */
-export function ChatPanel({ detail, item, meId }: { detail: SpaceDetail; item: Item | null; meId: string }) {
+export function ChatPanel({ detail, item, meId, onAnchor }: {
+  detail: SpaceDetail
+  item: Item | null
+  meId: string
+  /** A message's selection was clicked: show it in the item. */
+  onAnchor?: (anchor: ChatAnchor) => void
+}) {
   const { space, role, members, agents, items } = detail
   const queryClient = useQueryClient()
   const key = chatKey(space.id, item?.id ?? null)
@@ -140,13 +162,15 @@ export function ChatPanel({ detail, item, meId }: { detail: SpaceDetail; item: I
   const canPost = atLeast(role as Role, 'comment')
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="bui flex min-h-0 flex-1 flex-col bg-surface text-ink">
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {chat.isSuccess && !messages.length && (
-          <div className="px-4 py-12 text-center">
-            <MessagesSquare className="mx-auto size-6 text-muted-foreground" />
-            <p className="mt-2 text-sm font-medium">{item ? `Chat about ${item.title}` : `Chat about ${space.title}`}</p>
-            <p className="mt-1 text-[13px] text-muted-foreground">
+          <div className="flex flex-col items-center px-6 py-14 text-center" style={{ animation: 'fade-up 320ms cubic-bezier(0.23,1,0.32,1) both' }}>
+            <span className="flex size-9 items-center justify-center rounded-card bg-inset text-ink-2 shadow-[0_0_0_1px_var(--line)]">
+              <MessagesSquare className="size-4" />
+            </span>
+            <p className="mt-3 text-[13px] font-medium text-ink">{item ? `Chat about ${item.title}` : `Chat about ${space.title}`}</p>
+            <p className="mt-1 max-w-64 text-[12.5px] leading-relaxed text-ink-3">
               {agents.length ? `Everyone in the space can read it. Type @ to mention someone, or ask @${agents[0].name} to do something.` : 'Everyone in the space can read it. Type @ to mention someone.'}
             </p>
           </div>
@@ -159,17 +183,17 @@ export function ChatPanel({ detail, item, meId }: { detail: SpaceDetail; item: I
           return (
             <Fragment key={m.id}>
               {newDay && (
-                <div className="my-3 flex items-center gap-3 text-[11px] font-medium text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
+                <div className="my-3 flex items-center gap-3 text-[11px] font-medium text-ink-3">
+                  <span className="h-px flex-1 bg-line" />
                   {day(m.created_at)}
-                  <span className="h-px flex-1 bg-border" />
+                  <span className="h-px flex-1 bg-line" />
                 </div>
               )}
-              <div className={cn('group flex gap-2.5 rounded-lg px-1.5', sameAuthor ? 'py-0.5' : 'mt-2 py-1')}>
+              <div className={cn('group flex gap-2.5 rounded-control px-1.5 transition-colors duration-100 hover:bg-hover', sameAuthor ? 'py-0.5' : 'mt-2 py-1')} style={{ animation: 'fade-up 320ms cubic-bezier(0.23,1,0.32,1) both' }}>
                 <div className="w-8 shrink-0">{!sameAuthor && <Face message={m} />}</div>
                 <div className="min-w-0 flex-1">
                   {replyTo && (
-                    <div className="mb-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                    <div className="mb-0.5 flex min-w-0 items-center gap-1 text-[12px] text-ink-3">
                       <CornerDownRight className="size-3 shrink-0" />
                       <span className="shrink-0 font-medium">{replyTo.author.agent ?? replyTo.author.name}</span>
                       <span className="truncate">
@@ -179,10 +203,22 @@ export function ChatPanel({ detail, item, meId }: { detail: SpaceDetail; item: I
                   )}
                   {!sameAuthor && (
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-[13px] font-semibold">{m.author.agent ?? m.author.name}</span>
-                      {m.author.agent && <span className="text-[11px] text-muted-foreground">{m.author.name}’s agent</span>}
-                      <span className="text-[11px] text-muted-foreground">{time(m.created_at)}</span>
+                      <span className="text-[13px] font-medium text-ink">{m.author.agent ?? m.author.name}</span>
+                      {m.author.agent && <span className="text-[11.5px] text-ink-3">{m.author.name}’s agent</span>}
+                      <span className="text-[11px] text-ink-3 tabular-nums">{time(m.created_at)}</span>
                     </div>
+                  )}
+                  {/* What it was sent about (from the box over a selection): a click goes back to it. */}
+                  {m.anchor && m.item_id === item?.id && (
+                    <button
+                      type="button"
+                      onClick={() => onAnchor?.(m.anchor!)}
+                      title={`Show it in ${item.title}`}
+                      className="mt-0.5 mb-1 inline-flex max-w-full items-center gap-1 rounded-[6px] bg-inset px-1.5 py-0.5 text-[11.5px] text-ink-2 shadow-[0_0_0_1px_var(--line)] transition-colors hover:text-ink"
+                    >
+                      <MousePointer2 className="size-3 shrink-0" />
+                      <span className="truncate">{anchorLabel(m.anchor)}</span>
+                    </button>
                   )}
                   <MessageBody message={m} spaceId={space.id} items={itemsById} />
                   {/* Where an agent stands on a request (the server sends only the agents this person is shown). */}
@@ -197,7 +233,7 @@ export function ChatPanel({ detail, item, meId }: { detail: SpaceDetail; item: I
         {canPost ? (
           <ChatComposer candidates={candidates} placeholder={`Message about ${item?.title ?? space.title}`} onSend={send} />
         ) : (
-          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-center text-[13px] text-muted-foreground">You can read this chat; ask the owner for comment access to write in it.</p>
+          <p className="rounded-control border border-line bg-field px-3 py-2 text-center text-[12.5px] text-ink-3">You can read this chat; ask the owner for comment access to write in it.</p>
         )}
       </div>
     </div>

@@ -178,6 +178,10 @@ export function CalendarView({ item, role, threads, activeThreadId, onFocusThrea
           dayMaxEvents
           nowIndicator
           eventClick={(info) => !render && setOpen(info.event.id)}
+          // Each event's element carries its id (the ask box finds the open event's).
+          eventDidMount={(info) => {
+            info.el.dataset.event = info.event.id
+          }}
           eventDrop={changed}
           eventResize={changed}
           dateClick={canEdit ? (info) => setAdding({ day: dayOf(info.date), time: info.allDay ? null : timeOf(info.date) }) : undefined}
@@ -185,7 +189,7 @@ export function CalendarView({ item, role, threads, activeThreadId, onFocusThrea
       </div>
       {/* An open event sits beside the calendar, which keeps its toolbar and every day in reach; on a phone it covers it. */}
       {openEvent && !render && (
-        <div className="max-md:absolute max-md:inset-0 max-md:z-20 md:relative md:w-[380px] md:shrink-0">
+        <div data-ask-avoid className="max-md:absolute max-md:inset-0 max-md:z-20 md:relative md:w-[380px] md:shrink-0">
           <EventPanel
             key={openEvent.id}
             event={openEvent}

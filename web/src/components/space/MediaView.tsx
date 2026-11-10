@@ -73,6 +73,10 @@ export function MediaView({ item, role, threads, activeThreadId, onFocusThread, 
   const open = threads.filter((t) => !t.resolved)
   const moments = open.filter((t): t is Thread & { anchor: { kind: 'moment'; at: number; label: string } } => t.anchor.kind === 'moment').sort((a, b) => a.anchor.at - b.anchor.at)
   const spots = open.filter((t): t is Thread & { anchor: { kind: 'spot'; x: number; y: number; label: string } } => t.anchor.kind === 'spot')
+  // Where the open comment (or a chat message about a moment or spot, given as a closed one) points.
+  const active = threads.find((t) => t.id === activeThreadId)?.anchor
+  const activeAt = active?.kind === 'moment' ? active.at : null
+  const activeSpot = active?.kind === 'spot' ? { x: active.x, y: active.y } : null
   const measured = useRef(false)
   const ready = useRef(false)
   const done = () => {
@@ -123,6 +127,7 @@ export function MediaView({ item, role, threads, activeThreadId, onFocusThread, 
             spots={spots}
             canComment={!render && !source}
             activeThreadId={activeThreadId}
+            activeSpot={activeSpot}
             onFocusThread={onFocusThread}
             onSelection={onSelection}
             onLoad={(w, h) => {
@@ -135,7 +140,7 @@ export function MediaView({ item, role, threads, activeThreadId, onFocusThread, 
     )
   }
 
-  const shared = { moments, chapters: d.chapters ?? [], knownDuration: d.duration, activeThreadId, onFocusThread, onSelection: render || source ? null : onSelection }
+  const shared = { moments, chapters: d.chapters ?? [], knownDuration: d.duration, activeThreadId, activeAt, onFocusThread, onSelection: render || source ? null : onSelection }
   const track = d.transcript?.length ? <Track cues={d.transcript} duration={d.duration} /> : null
 
   if (d.kind === 'audio' && d.file) {
@@ -353,11 +358,13 @@ function Waveform({ url, render, onReady, onMeasure, children }: { url: string; 
  * it), the chapters as ticks, and the playhead. Inside a player, it also reports the moment a new comment
  * would be at, and jumps to the comment opened in the panel.
  */
-function Moments({ moments, chapters, knownDuration, activeThreadId, onFocusThread, onSelection }: {
+function Moments({ moments, chapters, knownDuration, activeThreadId, activeAt, onFocusThread, onSelection }: {
   moments: Array<Thread & { anchor: { kind: 'moment'; at: number; label: string } }>
   chapters: NonNullable<MediaData['chapters']>
   knownDuration?: number
   activeThreadId: string | null
+  /** The moment of the comment (or chat message) opened, in seconds. */
+  activeAt: number | null
   onFocusThread: (id: string) => void
   onSelection: ((s: MediaSelection | null) => void) | null
 }) {
@@ -370,9 +377,8 @@ function Moments({ moments, chapters, knownDuration, activeThreadId, onFocusThre
   }, [second, onSelection])
   // A comment opened in the panel: the player goes to its moment and waits there.
   useEffect(() => {
-    const t = moments.find((x) => x.id === activeThreadId)
-    if (!t) return
-    store.seek(t.anchor.at)
+    if (activeAt === null) return
+    store.seek(activeAt)
     store.pause()
   }, [activeThreadId]) // eslint-disable-line react-hooks/exhaustive-deps
   const pct = (t: number) => `${duration ? Math.min(100, (t / duration) * 100) : 0}%`
@@ -384,7 +390,7 @@ function Moments({ moments, chapters, knownDuration, activeThreadId, onFocusThre
         {chapters.map((c) => (
           <button key={c.at} type="button" title={`${timeLabel(c.at)} · ${c.title}`} onClick={() => store.seek(c.at)} className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25 hover:bg-foreground/60" style={{ left: pct(c.at) }} />
         ))}
-        <div aria-hidden className={cn('absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500', !paused && 'transition-[left] duration-300 ease-linear')} style={{ left: pct(currentTime) }} />
+        <div aria-hidden data-media-playhead data-paused={(paused && currentTime > 0) || undefined} className={cn('absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500', !paused && 'transition-[left] duration-300 ease-linear')} style={{ left: pct(currentTime) }} />
         {moments.map((t) => {
           const who = t.comments[0]?.author
           return (
@@ -543,11 +549,13 @@ function Transcript({ cues }: { cues: NonNullable<MediaData['transcript']> }) {
 }
 
 /** A picture fitted to the page, its comments as numbered pins; a click on it marks where a new comment goes. */
-function Picture({ url, spots, canComment, activeThreadId, onFocusThread, onSelection, onLoad }: {
+function Picture({ url, spots, canComment, activeThreadId, activeSpot, onFocusThread, onSelection, onLoad }: {
   url: string
   spots: Array<Thread & { anchor: { kind: 'spot'; x: number; y: number } }>
   canComment: boolean
   activeThreadId: string | null
+  /** The spot of the comment (or chat message) opened. */
+  activeSpot: { x: number; y: number } | null
   onFocusThread: (id: string) => void
   onSelection: (s: MediaSelection | null) => void
   onLoad: (width: number, height: number) => void
@@ -559,6 +567,13 @@ function Picture({ url, spots, canComment, activeThreadId, onFocusThread, onSele
     setPending(null)
     onSelection(null)
   }, [count, onSelection])
+  // A chat message about a spot (opened from the chat): the spot is marked again, as if just clicked.
+  const jumped = activeSpot && !spots.some((t) => t.id === activeThreadId) ? activeSpot : null
+  useEffect(() => {
+    if (!jumped) return
+    setPending(jumped)
+    onSelection({ kind: 'spot', ...jumped })
+  }, [activeThreadId]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex justify-center rounded-lg border bg-muted/30 p-3">
       <div className="relative inline-block">
@@ -590,7 +605,7 @@ function Picture({ url, spots, canComment, activeThreadId, onFocusThread, onSele
             {i + 1}
           </button>
         ))}
-        {pending && <span aria-hidden className="pointer-events-none absolute size-7 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full rounded-bl-none border-2 border-dashed border-red-500 bg-red-500/20" style={{ left: `${pending.x * 100}%`, top: `${pending.y * 100}%` }} />}
+        {pending && <span aria-hidden data-media-spot className="pointer-events-none absolute size-7 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full rounded-bl-none border-2 border-dashed border-red-500 bg-red-500/20" style={{ left: `${pending.x * 100}%`, top: `${pending.y * 100}%` }} />}
       </div>
     </div>
   )

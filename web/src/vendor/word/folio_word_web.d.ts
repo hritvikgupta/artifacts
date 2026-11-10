@@ -47,6 +47,13 @@ export class WordEditor {
      */
     onSteps(f: Function): void;
     /**
+     * `f(rect)` whenever the selected words (or figure) move on the canvas, for the page's ask box:
+     * `{ x, y, w, h }`, the part of the selection in view (as WordCraft places its mini toolbar) in
+     * CSS pixels from the canvas's top-left; null for a caret, while a menu or dialog is open and
+     * while the pointer is held down (words being selected).
+     */
+    onTarget(f: Function): void;
+    /**
      * Selects the figure `key` and `n` name, and scrolls to it.
      */
     selectFigure(key: string, n: number): void;
@@ -96,6 +103,7 @@ export interface InitOutput {
     readonly wordeditor_onMismatch: (a: number, b: any) => void;
     readonly wordeditor_onSelection: (a: number, b: any) => void;
     readonly wordeditor_onSteps: (a: number, b: any) => void;
+    readonly wordeditor_onTarget: (a: number, b: any) => void;
     readonly wordeditor_select: (a: number, b: number, c: number) => void;
     readonly wordeditor_selectFigure: (a: number, b: number, c: number, d: number) => void;
     readonly wordeditor_setAuthor: (a: number, b: number, c: number) => void;
@@ -106,12 +114,12 @@ export interface InitOutput {
     readonly wordeditor_verify: (a: number, b: number, c: number) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h00e84a97f109b819: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_23: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_24: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_25: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_26: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h0d61e5639b3fb639: (a: number, b: number) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_22: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_23: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h79bdddd1cb613d6d: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

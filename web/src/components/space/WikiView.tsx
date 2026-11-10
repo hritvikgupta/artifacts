@@ -238,7 +238,24 @@ function Editor({ item, role, provider, me, items, threads, activeThreadId, onFo
   useEffect(() => {
     const thread = threads.find((t) => t.id === activeThreadId)
     if (!thread || thread.anchor.kind !== 'block') return
-    frame.current?.querySelector(`.bn-block-outer[data-id="${thread.anchor.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const block = frame.current?.querySelector<HTMLElement>(`.bn-block-outer[data-id="${thread.anchor.id}"]`)
+    block?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // A chat message about words in the block (gone to from the chat): the words are selected again.
+    const quote = thread.anchor.quote
+    if (!block || !quote) return
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const at = n.textContent?.indexOf(quote) ?? -1
+      if (at < 0) continue
+      const range = document.createRange()
+      range.setStart(n, at)
+      range.setEnd(n, at + quote.length)
+      block.closest<HTMLElement>('[contenteditable="true"]')?.focus({ preventScroll: true })
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      break
+    }
   }, [activeThreadId, threads, frame])
 
   return (

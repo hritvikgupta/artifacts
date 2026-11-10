@@ -28,6 +28,20 @@
   "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#extras/ttf/Inter-Bold.ttf"
  },
  {
+  "family": "Inter Variable",
+  "style": "Regular",
+  "file": "inter/InterVariable.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#InterVariable.ttf"
+ },
+ {
+  "family": "Inter Variable",
+  "style": "Italic",
+  "file": "inter/InterVariable-Italic.ttf",
+  "license": "OFL-1.1",
+  "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip#InterVariable-Italic.ttf"
+ },
+ {
   "family": "Carlito",
   "style": "Regular",
   "file": "carlito/Carlito-Regular.ttf",

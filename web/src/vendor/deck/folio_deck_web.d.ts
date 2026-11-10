@@ -70,6 +70,13 @@ export class DeckEditor {
      */
     onSteps(f: Function): void;
     /**
+     * `f(rect)` whenever the selected shape moves on the canvas, for the page's ask box: `{ x, y,
+     * w, h }`, the part of the shape in view in CSS pixels from the canvas's top-left; null when no
+     * shape is selected or it is out of view, and while a menu is open, the pointer is held down
+     * (a shape being dragged) or a slide show runs.
+     */
+    onTarget(f: Function): void;
+    /**
      * Starts the slide show at slide `from` (0-based) on this canvas; Esc ends it.
      */
     present(from: number): void;
@@ -123,6 +130,7 @@ export interface InitOutput {
     readonly deckeditor_onSelection: (a: number, b: any) => void;
     readonly deckeditor_onShow: (a: number, b: any) => void;
     readonly deckeditor_onSteps: (a: number, b: any) => void;
+    readonly deckeditor_onTarget: (a: number, b: any) => void;
     readonly deckeditor_present: (a: number, b: number) => void;
     readonly deckeditor_select: (a: number, b: number, c: number) => void;
     readonly deckeditor_setAuthor: (a: number, b: number, c: number) => void;
@@ -134,11 +142,11 @@ export interface InitOutput {
     readonly start_module: () => void;
     readonly wasm_bindgen__convert__closures_____invoke__h476f441f9c01a34c: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_28: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_29: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_30: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_31: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h1e169506d23c5f22: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen__convert__closures_____invoke__h1e169506d23c5f22_27: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__h1e169506d23c5f22_28: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h793b902a921db632: (a: number, b: number) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__he8d981785af5cf71: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

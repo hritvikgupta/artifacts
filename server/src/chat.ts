@@ -7,6 +7,7 @@ import { HTTPException } from 'hono/http-exception'
 import { nanoid } from 'nanoid'
 import { deliverMention, setRecentLoader, visibleAgents } from './agents.ts'
 import type { Actor } from './auth.ts'
+import { anchorSummary, type ChatAnchor, type Selection } from './selection.ts'
 import { db, now } from './db.ts'
 import { emitSpace } from './events.ts'
 import { getItem, roleIn, roleOf } from './spaces.ts'
@@ -20,13 +21,17 @@ export type ChatMessage = {
   body: string
   mentions: Mention[]
   item_id: string | null
+  /** What the writer had selected in the item, when they asked from the box over a selection. */
+  anchor: ChatAnchor | null
+  /** That selection as it was when the message was sent: what the element is and holds (selection.ts). */
+  selection: Selection | null
   reply_to: string | null
   created_at: number
 }
 
 type Row = {
   id: string; space_id: string; user_id: string; agent_id: string | null; agent: string | null; body: string; mentions: string
-  item_id: string | null; reply_to: string | null; created_at: number; user_name: string; user_color: string; agent_kind: string | null
+  item_id: string | null; anchor: string | null; selection: string | null; reply_to: string | null; created_at: number; user_name: string; user_color: string; agent_kind: string | null
 }
 
 const SELECT = `SELECT m.*, u.name AS user_name, u.color AS user_color, k.kind AS agent_kind
@@ -40,6 +45,8 @@ const toMessage = (r: Row): ChatMessage & { user_id: string } => ({
   body: r.body,
   mentions: JSON.parse(r.mentions),
   item_id: r.item_id,
+  anchor: r.anchor ? (JSON.parse(r.anchor) as ChatAnchor) : null,
+  selection: r.selection ? (JSON.parse(r.selection) as Selection) : r.anchor ? { summary: anchorSummary(JSON.parse(r.anchor) as ChatAnchor), anchor: JSON.parse(r.anchor) as ChatAnchor } : null,
   reply_to: r.reply_to,
   created_at: r.created_at,
 })
@@ -72,7 +79,7 @@ setRecentLoader((spaceId, itemId, before) => listMessages(spaceId, itemId, { bef
  * agent's own mentions are only text (agents don't set each other off). An agent working on a
  * mention answers it unless it says otherwise.
  */
-export function postMessage(actor: Actor, spaceId: string, input: { body: string; mentions?: Array<{ kind: 'user' | 'agent'; id: string }>; item_id?: string; reply_to?: string }) {
+export function postMessage(actor: Actor, spaceId: string, input: { body: string; mentions?: Array<{ kind: 'user' | 'agent'; id: string }>; item_id?: string; reply_to?: string; anchor?: ChatAnchor; selection?: Selection }) {
   const body = input.body.trim()
   if (!body) throw new HTTPException(400, { message: 'A message needs some text.' })
   if (body.length > 8000) throw new HTTPException(400, { message: 'A message is at most 8,000 characters.' })
@@ -82,6 +89,7 @@ export function postMessage(actor: Actor, spaceId: string, input: { body: string
   // A reply goes in the chat of the message it answers.
   const itemId = input.item_id ?? answering?.item_id ?? null
   if (itemId && getItem(itemId)?.space_id !== spaceId) throw new HTTPException(400, { message: `No item ${itemId} in this space.` })
+  if (input.anchor && !itemId) throw new HTTPException(400, { message: 'A selection is in an item: send its item_id with it.' })
 
   // A person @mentions only the agents they are shown: the space's owner any, others their own (if they can edit).
   const agents = visibleAgents(spaceId, actor, roleOf(spaceId, actor))
@@ -99,10 +107,12 @@ export function postMessage(actor: Actor, spaceId: string, input: { body: string
     }
   }
 
+  // What was selected, looked up by the caller (routes/chat.ts) in the item before the message is saved.
+  const selection = input.anchor ? (input.selection ?? { summary: anchorSummary(input.anchor), anchor: input.anchor }) : null
   const id = `m_${nanoid(12)}`
   db.prepare(
-    `INSERT INTO messages (id, space_id, user_id, agent_id, agent, body, mentions, item_id, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, spaceId, actor.user.id, actor.agentId ?? null, actor.agent, body, JSON.stringify(mentions), itemId, replyTo, now())
+    `INSERT INTO messages (id, space_id, user_id, agent_id, agent, body, mentions, item_id, anchor, selection, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, spaceId, actor.user.id, actor.agentId ?? null, actor.agent, body, JSON.stringify(mentions), itemId, input.anchor ? JSON.stringify(input.anchor) : null, selection ? JSON.stringify(selection) : null, replyTo, now())
   const message = getMessage(id)!
   emitSpace(spaceId, { type: 'chat', message })
   if (!actor.agentId) {

@@ -1688,7 +1688,7 @@ function getDataColumnIds(table: DataGridInstance) {
     .map((column) => column.id);
 }
 
-function getSelectedCells(table: DataGridInstance) {
+export function getSelectedCells(table: DataGridInstance) {
   const bounds = table.getCellSelectionBounds();
   if (bounds.length === 0) return [];
 

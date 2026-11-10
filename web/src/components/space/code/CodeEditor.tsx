@@ -103,10 +103,12 @@ type Props = {
   changes: Attribution | null
   onSelection: (sel: LineSelection) => void
   onThread: (id: string) => void
+  /** Lines to select and bring into view (a chat message's lines, or a closed comment's), once per key. */
+  select?: { key: string; from: number; to: number } | null
 }
 
 /** One file of a code item in CodeMirror, kept live with everyone else's edits and cursors. */
-export function CodeEditor({ text, path, awareness, editable, threads, changes, onSelection, onThread }: Props) {
+export function CodeEditor({ text, path, awareness, editable, threads, changes, onSelection, onThread, select }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const parts = useRef({ language: new Compartment(), threads: new Compartment() })
@@ -206,6 +208,19 @@ export function CodeEditor({ text, path, awareness, editable, threads, changes, 
     // Only when another comment becomes active, not as its lines are edited.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id, text])
+
+  // Lines asked for are selected whole and brought into view.
+  useEffect(() => {
+    const v = view.current
+    if (!v || !select) return
+    const doc = v.state.doc
+    if (select.from < 1 || select.from > doc.lines) return
+    const from = doc.line(select.from).from
+    const to = doc.line(Math.min(Math.max(select.to, select.from), doc.lines)).to
+    v.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+    // Once per key: not again as the lines are edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [select?.key])
 
   return <div ref={box} className="h-full min-h-0 overflow-hidden" />
 }

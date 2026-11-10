@@ -87,6 +87,7 @@ struct Shared {
     on_mismatch: Option<js_sys::Function>,
     on_blocked: Option<js_sys::Function>,
     on_file: Option<js_sys::Function>,
+    on_target: Option<js_sys::Function>,
     ctx: Option<egui::Context>,
 }
 
@@ -134,7 +135,7 @@ impl WordEditor {
                         app.autosave = false;
                         app.ui.backstage = false;
                         folio_look(&mut app);
-                        Ok(Box::new(Shell { app, inbox, shared, loaded: false, doc: None, mark: None, before: None, input: false, blocked: false, marked: None, selection: None, start: None, hidden: Vec::new() }))
+                        Ok(Box::new(Shell { app, inbox, shared, loaded: false, doc: None, mark: None, before: None, input: false, blocked: false, marked: None, selection: None, target: None, start: None, hidden: Vec::new() }))
                     }),
                 )
                 .await?;
@@ -223,6 +224,15 @@ impl WordEditor {
         self.shared.borrow_mut().on_selection = Some(f);
     }
 
+    /// `f(rect)` whenever the selected words (or figure) move on the canvas, for the page's ask box:
+    /// `{ x, y, w, h }`, the part of the selection in view (as WordCraft places its mini toolbar) in
+    /// CSS pixels from the canvas's top-left; null for a caret, while a menu or dialog is open and
+    /// while the pointer is held down (words being selected).
+    #[wasm_bindgen(js_name = onTarget)]
+    pub fn on_target(&self, f: js_sys::Function) {
+        self.shared.borrow_mut().on_target = Some(f);
+    }
+
     /// `f(quote, figure)` when the person asks WordCraft for a new comment (Review › New Comment,
     /// the comment button, right-click): the page starts a Folio comment on the selected words, or
     /// on the selected figure (JSON as for `onSelection`, or empty), instead.
@@ -281,6 +291,8 @@ struct Shell {
     marked: Option<(u64, Vec<Mark>, Vec<Option<(Pos, Pos)>>)>,
     /// The selection last reported.
     selection: Option<wordcraft_engine::Selection>,
+    /// Where the selection was last reported on the canvas (see `on_target`).
+    target: Option<[f32; 4]>,
     /// The selection when this frame began, and whether WordCraft's Comments pane was open.
     start: Option<(wordcraft_engine::Selection, bool)>,
     /// Where WordCraft's hidden buttons were in the last frame: the pointer is kept away from there.
@@ -632,6 +644,35 @@ impl eframe::App for Shell {
         self.hide_buttons(ui.ctx(), full);
         self.leave_file_page(ui.ctx());
         self.after_frame();
+        self.report_target(ui.ctx());
+    }
+}
+
+impl Shell {
+    /// Reports where the selection is on the canvas when that changes (see `on_target`).
+    fn report_target(&mut self, ctx: &egui::Context) {
+        let busy = egui::Popup::is_any_open(ctx) || ctx.input(|i| i.pointer.any_down()) || self.app.dialog.is_some() || self.app.canvas.context_menu_open;
+        let now = if busy || self.app.session.sel.is_collapsed() {
+            None
+        } else {
+            // egui points to CSS pixels (eframe draws at the device's pixel ratio times this).
+            let z = ctx.zoom_factor();
+            self.app.canvas.mini_anchor.filter(|r| r.is_positive()).map(|r| [r.min.x, r.min.y, r.width(), r.height()].map(|v| (v * z).round()))
+        };
+        if now == self.target {
+            return;
+        }
+        self.target = now;
+        if let Some(f) = self.shared.borrow().on_target.clone() {
+            let arg = now.map_or(JsValue::NULL, |[x, y, w, h]| {
+                let o = js_sys::Object::new();
+                for (k, v) in [("x", x), ("y", y), ("w", w), ("h", h)] {
+                    let _ = js_sys::Reflect::set(&o, &JsValue::from_str(k), &JsValue::from(v));
+                }
+                o.into()
+            });
+            let _ = f.call1(&JsValue::NULL, &arg);
+        }
     }
 }
 

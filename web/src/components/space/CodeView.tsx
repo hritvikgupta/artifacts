@@ -15,7 +15,14 @@ export type CodeViewProps = {
   onFocusThread: (id: string | null) => void
   onStartComment: (draft: CommentDraft) => void
   onSelection: (sel: CodeSelection | null) => void
+  /** A working page's part picked on the page (to ask an agent about, or comment on), or null. */
+  onPart?: (part: PagePart | null) => void
+  /** Hands the page where the picked part is on screen (for its ask box), or null. */
+  onAskRect?: (rect: (() => DOMRect | null) | null) => void
 }
+
+/** A part of a working page, as picked on it: its CSS selector, a few words for it, and its HTML as the page had it. */
+export type PagePart = { path: string; label: string; html: string }
 
 /** Opens a code item's (or a page's) live channel; children render once the first sync has arrived. */
 export function useCodeChannel(itemId: string) {

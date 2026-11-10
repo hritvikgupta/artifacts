@@ -184,6 +184,13 @@ CREATE TABLE IF NOT EXISTS form_responses (
   UNIQUE (item_id, user_id)
 );
 `)
+// A chat message sent from the ask box over a selection: what was selected (JSON, an anchor as comments have).
+{
+  const columns = (db.prepare('PRAGMA table_info(messages)').all() as Array<{ name: string }>).map((c) => c.name)
+  if (!columns.includes('anchor')) db.exec('ALTER TABLE messages ADD COLUMN anchor TEXT')
+  // What was selected, looked up in the item when it was sent (selection.ts), as JSON.
+  if (!columns.includes('selection')) db.exec('ALTER TABLE messages ADD COLUMN selection TEXT')
+}
 
 // The Google account a person signs in with, once they have (one Google account per person).
 if (!(db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).some((c) => c.name === 'google_id')) {

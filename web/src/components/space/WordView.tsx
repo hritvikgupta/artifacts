@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import init, { WordEditor } from '@/vendor/word/folio_word_web.js'
+import type { AskTarget } from '@/components/space/chat/AskBox'
 import type { CommentDraft } from '@/components/space/CommentsPanel'
 import { type Anchor, atLeast, type Item, type Role, type Thread, type User } from '@/lib/api'
 import { openChannel } from '@/lib/collab'
@@ -36,7 +37,7 @@ const figureAnchor = (f: Figure): Anchor => ({ kind: 'figure', key: f.key, n: f.
 /** What a new comment would be on: the selected words or figure. */
 export type DocTarget = Extract<Anchor, { kind: 'text' | 'figure' }>
 
-export function WordView({ item, role, me, threads, activeThreadId, onSelection, onFocusThread, onStartComment, onFileMenu }: {
+export function WordView({ item, role, me, threads, activeThreadId, onSelection, onFocusThread, onStartComment, onFileMenu, onAskRect }: {
   item: Item
   role: Role
   me: User
@@ -48,8 +49,12 @@ export function WordView({ item, role, me, threads, activeThreadId, onSelection,
   onStartComment: (draft: CommentDraft) => void
   /** WordCraft's File tab (or Alt+F, Ctrl+O, Ctrl+P) was used: open Folio's menu for the document. */
   onFileMenu: () => void
+  /** Hands the page where the selected words are on screen (for its ask box), or null on unmount. */
+  onAskRect?: (rect: (() => DOMRect | null) | null) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Where the selected words are on the canvas, as WordCraft reports it (for the page's ask box).
+  const target = useRef<AskTarget | null>(null)
   const editorRef = useRef<WordEditor | null>(null)
   const [started, setStarted] = useState(false)
   // The comments as highlighted, in the order the editor knows them.
@@ -102,6 +107,9 @@ export function WordView({ item, role, me, threads, activeThreadId, onSelection,
         editor.setTitle(item.title)
         editor.setReadOnly(!canEdit)
         editor.onFile(() => latest.current.onFileMenu())
+        editor.onTarget((rect: AskTarget | null) => {
+          target.current = rect
+        })
         editor.onSelection((quote: string, mark: number, figure: string) => {
           const l = latest.current
           l.onSelection(figure ? (figureAnchor(JSON.parse(figure) as Figure) as DocTarget) : quote.trim() ? { kind: 'text', quote } : null)
@@ -181,6 +189,17 @@ export function WordView({ item, role, me, threads, activeThreadId, onSelection,
     // Only a new choice of comment moves the selection, not a refreshed list of threads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, activeThreadId])
+
+  useEffect(() => {
+    onAskRect?.(() => {
+      const t = target.current
+      const c = canvasRef.current
+      if (!t || !c) return null
+      const r = c.getBoundingClientRect()
+      return new DOMRect(r.left + t.x, r.top + t.y, t.w, t.h)
+    })
+    return () => onAskRect?.(null)
+  }, [onAskRect])
 
   return (
     <div className="h-full min-h-0 bg-background">

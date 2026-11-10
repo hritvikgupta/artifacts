@@ -65,6 +65,12 @@ function prompt(m) {
     '"""',
   ]
   if (m.item) lines.push(`${m.from.name} had "${m.item.title}" open (${m.item.type}, item_id ${m.item.id}).`)
+  if (m.selection && m.item) {
+    // What was selected when it was sent: one line, then everything about it as the item's read tools show it.
+    const { summary, anchor: _anchor, ...details } = m.selection
+    lines.push(`${m.from.name} sent it with this selected in "${m.item.title}"; that is what "this" or "it" in the request means: ${summary}`)
+    if (Object.keys(details).length) lines.push(`All of it (as the item's read tools show it): ${JSON.stringify(details)}`)
+  }
   if (m.recent.length) {
     lines.push('', 'The chat before it, oldest first:')
     for (const r of m.recent) lines.push(`- ${r.author.agent ? `${r.author.agent} (agent)` : r.author.name}: ${r.body.replace(/\s+/g, ' ').slice(0, 400)}`)

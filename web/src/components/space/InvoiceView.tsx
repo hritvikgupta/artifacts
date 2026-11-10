@@ -67,6 +67,13 @@ export function InvoiceView({ item, role, threads, activeThreadId, onFocusThread
     return m
   }, [threads])
   const activeClause = threads.find((t) => t.id === activeThreadId && t.anchor.kind === 'clause')?.anchor as { id: string } | undefined
+  // A comment opened in the panel, or a chat message's line gone to from the chat: that line is picked.
+  useEffect(() => {
+    const t = threads.find((x) => x.id === activeThreadId)
+    if (!inApp || t?.anchor.kind !== 'clause') return
+    setSelected(t.anchor.id)
+    onSelection({ id: t.anchor.id, label: t.anchor.label })
+  }, [activeThreadId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading…</div>
   const sum = totalsOf(data)

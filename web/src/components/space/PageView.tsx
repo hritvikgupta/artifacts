@@ -62,7 +62,7 @@ type FrameProps = CodeViewProps & { provider: HocuspocusProvider }
  * The page running in a sandboxed frame: scripts on, but an origin of its own, so it can't reach
  * Folio, the person's account or this window. It runs again a moment after any file changes.
  */
-function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThread, onStartComment }: FrameProps) {
+function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThread, onPart, onAskRect }: FrameProps) {
   const files = useMemo(() => provider.document.getMap<Y.Text>('files'), [provider])
   const frame = useRef<HTMLIFrameElement>(null)
   const [html, setHtml] = useState<string | null>(null)
@@ -70,6 +70,8 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
   const [errors, setErrors] = useState<string[]>([])
   const [picking, setPicking] = useState(false)
   const [phone, setPhone] = useState(false)
+  // Where the picked part is in the frame, as the frame reports it (for the page's ask box).
+  const partRect = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
   const canComment = atLeast(role, 'comment')
 
   useEffect(() => {
@@ -92,10 +94,25 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
     }
   }, [files])
 
+  // A page run again starts with nothing picked.
   useEffect(() => {
     setErrors([])
     setPicking(false)
-  }, [html, run])
+    partRect.current = null
+    onPart?.(null)
+  }, [html, run, onPart])
+  useEffect(() => () => onPart?.(null), [onPart])
+
+  useEffect(() => {
+    onAskRect?.(() => {
+      const r = partRect.current
+      const f = frame.current
+      if (!r || !f) return null
+      const at = f.getBoundingClientRect()
+      return new DOMRect(at.left + r.x, at.top + r.y, r.w, r.h)
+    })
+    return () => onAskRect?.(null)
+  }, [onAskRect])
 
   const marks = useMemo(
     () =>
@@ -108,8 +125,17 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
   useEffect(() => send({ type: 'marks', marks }), [marks, send])
   useEffect(() => send({ type: 'pick', on: picking }), [picking, send])
 
-  const latest = useRef({ marks, picking, html, onFocusThread, onStartComment })
-  latest.current = { marks, picking, html, onFocusThread, onStartComment }
+  // A chat message's part (gone to from the chat, given as a closed comment): picked again.
+  const asked = threads.find((t) => t.id === activeThreadId && t.resolved && t.anchor.kind === 'element')
+  useEffect(() => {
+    if (asked?.anchor.kind !== 'element') return
+    send({ type: 'select', path: asked.anchor.path })
+    onPart?.({ path: asked.anchor.path, label: asked.anchor.label, html: asked.anchor.html ?? '' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked?.id])
+
+  const latest = useRef({ marks, picking, html, onFocusThread, onPart })
+  latest.current = { marks, picking, html, onFocusThread, onPart }
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return
@@ -125,9 +151,12 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
       }
       else if (m.type === 'pick-off') setPicking(false)
       else if (m.type === 'thread') latest.current.onFocusThread(m.id)
+      else if (m.type === 'rect') partRect.current = m.rect
+      else if (m.type === 'unselected') latest.current.onPart?.(null)
+      // A part picked: selected, for the ask box over it and "Comment on …" in the comments.
       else if (m.type === 'picked' && latest.current.picking) {
         setPicking(false)
-        latest.current.onStartComment({ anchor: { kind: 'element', board: 'index.html', path: m.path, label: m.label } })
+        latest.current.onPart?.({ path: m.path, label: m.label, html: m.html })
       }
     }
     window.addEventListener('message', onMessage)
@@ -172,7 +201,7 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
               className={cn('h-7', !picking && 'text-muted-foreground')}
               onClick={() => setPicking((p) => !p)}
             >
-              <MousePointerClick /> {picking ? 'Click a part of the page… (Esc to stop)' : 'Comment on a part'}
+              <MousePointerClick /> {picking ? 'Click a part of the page… (Esc to stop)' : 'Select a part'}
             </Button>
           )}
         </div>

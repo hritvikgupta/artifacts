@@ -52,7 +52,7 @@ export type Anchor =
    * cells of a table shape (`cells`, 0-based rows and columns).
    */
   | { kind: 'slide'; slide: number; slideId?: number; shape?: number; label?: string; quote?: string; from?: [number, number]; to?: [number, number]; cells?: { from: [number, number]; to: [number, number] } }
-  | { kind: 'element'; board: string; path: string; label: string }
+  | { kind: 'element'; board: string; path: string; label: string; html?: string }
   /** A place on a map, by its id; `label` is its title. */
   | { kind: 'place'; id: string; label: string }
   /** A ticker on a stock chart, by its id; `label` is its symbol and name. */
@@ -78,7 +78,7 @@ export type Anchor =
   /** A price line of an invoice, by its id; `label` is its item. */
   | { kind: 'clause'; id: string; label: string }
   /** A block of a wiki page, by its id; `label` is its text. */
-  | { kind: 'block'; id: string; label: string }
+  | { kind: 'block'; id: string; label: string; quote?: string }
   /** A moment of a video or a sound, in seconds; `label` is it as people read it ("1:23"). */
   | { kind: 'moment'; at: number; label: string }
   /** A spot on a picture, from its top left (0–1 across and down); `label` says so. */

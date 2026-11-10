@@ -1,20 +1,19 @@
-import { useEffect, useRef } from 'react'
-import { computePosition, flip, offset, shift } from '@floating-ui/react'
+import { useEffect, useRef, useState } from 'react'
+import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/react'
 import { Extension } from '@tiptap/core'
 import Mention from '@tiptap/extension-mention'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, ReactRenderer, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion'
-import { ArrowUp } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { type Candidate, MentionList, type MentionListHandle } from './MentionList'
 
 export type Outgoing = { body: string; mentions: Array<{ kind: 'user' | 'agent'; id: string }> }
 
 /**
  * The chat box, as in Slack: "@" lists the people and agents in the space, Enter sends, Shift+Enter
- * starts a new line. Built on Tiptap's mention extension.
+ * starts a new line. Built on Tiptap's mention extension, in Beautiful UI's chat composer: the field, then a row with the
+ * hints and Send, which is dark once there is something to send.
  */
 export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
   candidates: Candidate[]
@@ -30,10 +29,12 @@ export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
   const sendRef = useRef<() => Promise<void>>(async () => {})
   // While the @ list is open, Enter picks a name there instead of sending.
   const listOpen = useRef(false)
+  const [hasText, setHasText] = useState(false)
 
   const editor = useEditor({
     immediatelyRender: false,
-    editorProps: { attributes: { class: 'chat-composer min-h-9 max-h-48 overflow-y-auto px-3 py-2 text-sm outline-none', 'aria-label': 'Message' } },
+    editorProps: { attributes: { class: 'chat-composer min-h-[18px] max-h-48 overflow-y-auto text-[13px] leading-[1.4] text-ink outline-none', 'aria-label': 'Message' } },
+    onUpdate: ({ editor }) => setHasText(!editor.isEmpty),
     extensions: [
       StarterKit.configure({ heading: false, blockquote: false, codeBlock: false, horizontalRule: false, bulletList: false, orderedList: false, listItem: false }),
       Placeholder.configure({ placeholder }),
@@ -51,30 +52,48 @@ export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
           },
           render: () => {
             let renderer: ReactRenderer<MentionListHandle> | null = null
-            const place = (props: SuggestionProps<Candidate>) => {
-              const rect = props.clientRect?.()
+            let current: SuggestionProps<Candidate> | null = null
+            let stopPlacing: (() => void) | null = null
+            // The caret, as floating-ui's reference: where the "@" is now.
+            const caret = { getBoundingClientRect: () => current?.clientRect?.() ?? new DOMRect() }
+            // Placed above the caret (below when there is no room), kept inside the window, no taller than the room there.
+            const place = () => {
               const el = renderer?.element as HTMLElement | undefined
-              if (!rect || !el) return
-              void computePosition({ getBoundingClientRect: () => rect }, el, { placement: 'top-start', strategy: 'fixed', middleware: [offset(6), flip(), shift({ padding: 8 })] }).then(
-                ({ x, y }) => Object.assign(el.style, { left: `${x}px`, top: `${y}px` }),
-              )
+              if (!el || !current?.clientRect?.()) return
+              void computePosition(caret, el, {
+                placement: 'top-start',
+                strategy: 'fixed',
+                middleware: [
+                  offset(6),
+                  flip({ padding: 8 }),
+                  shift({ padding: 8 }),
+                  size({ padding: 8, apply: ({ availableHeight }) => {
+                    Object.assign(el.style, { maxHeight: `${Math.max(120, availableHeight)}px`, overflowY: 'auto' })
+                  } }),
+                ],
+              }).then(({ x, y }) => Object.assign(el.style, { left: `${x}px`, top: `${y}px` }))
             }
             return {
               onStart: (props: SuggestionProps<Candidate>) => {
                 listOpen.current = true
+                current = props
                 renderer = new ReactRenderer(MentionList, { props, editor: props.editor })
                 const el = renderer.element as HTMLElement
                 Object.assign(el.style, { position: 'fixed', zIndex: '60' })
                 document.body.appendChild(el)
-                place(props)
+                // React draws the list after this returns: placing it again whenever its size changes keeps it in the window.
+                stopPlacing = autoUpdate(caret, el, place, { elementResize: true })
               },
               onUpdate: (props: SuggestionProps<Candidate>) => {
+                current = props
                 renderer?.updateProps(props)
-                place(props)
+                place()
               },
               onKeyDown: (props: SuggestionKeyDownProps) => {
                 if (props.event.key === 'Escape') {
                   listOpen.current = false
+                  stopPlacing?.()
+                  stopPlacing = null
                   renderer?.destroy()
                   renderer?.element.remove()
                   renderer = null
@@ -84,6 +103,8 @@ export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
               },
               onExit: () => {
                 listOpen.current = false
+                stopPlacing?.()
+                stopPlacing = null
                 renderer?.destroy()
                 renderer?.element.remove()
                 renderer = null
@@ -138,16 +159,32 @@ export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
     editor?.setEditable(!disabled)
   }, [editor, disabled])
 
+  const canSend = hasText && !disabled
   return (
-    <div className="rounded-xl border bg-background shadow-xs transition-shadow focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
+    <div
+      role="presentation"
+      onClick={() => editor?.commands.focus()}
+      className="flex cursor-text flex-col gap-2 rounded-control border border-line bg-field p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.035)] transition-[border-color,box-shadow] duration-150 focus-within:border-line-strong focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.025)]"
+    >
       <EditorContent editor={editor} />
-      <div className="flex items-center justify-between px-2 pb-1.5">
-        <span className="pl-1 text-[11px] text-muted-foreground">
-          <kbd className="font-sans">@</kbd> to mention · <kbd className="font-sans">Enter</kbd> to send · <kbd className="font-sans">Shift+Enter</kbd> new line
-        </span>
-        <Button size="icon-xs" className="rounded-md" disabled={disabled} aria-label="Send" onClick={() => void send()}>
-          <ArrowUp />
-        </Button>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-[11.5px] text-ink-3">@ to mention · Shift+Enter for a new line</span>
+        <button
+          type="button"
+          aria-label="Send"
+          title="Send"
+          disabled={!canSend}
+          onClick={(e) => {
+            e.stopPropagation()
+            void send()
+          }}
+          className="flex size-7 shrink-0 items-center justify-center rounded-[8px] transition-[background-color,color,transform] duration-200 enabled:active:scale-[0.96]"
+          style={{ background: canSend ? 'var(--ink)' : 'var(--line-strong)', color: canSend ? 'var(--surface)' : 'var(--ink-2)' }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </button>
       </div>
     </div>
   )

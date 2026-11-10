@@ -105,7 +105,7 @@ export function MessageBody({ message, spaceId, items }: { message: ChatMessage;
     },
   }
   return (
-    <div className="text-sm leading-relaxed break-words">
+    <div className="text-[13px] leading-[1.625] text-ink break-words">
       <Markdown remarkPlugins={[remarkGfm, remarkMentions(message.mentions)]} components={components}>
         {message.body}
       </Markdown>

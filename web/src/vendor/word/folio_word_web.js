@@ -105,6 +105,16 @@ export class WordEditor {
         wasm.wordeditor_onSteps(this.__wbg_ptr, f);
     }
     /**
+     * `f(rect)` whenever the selected words (or figure) move on the canvas, for the page's ask box:
+     * `{ x, y, w, h }`, the part of the selection in view (as WordCraft places its mini toolbar) in
+     * CSS pixels from the canvas's top-left; null for a caret, while a menu or dialog is open and
+     * while the pointer is held down (words being selected).
+     * @param {Function} f
+     */
+    onTarget(f) {
+        wasm.wordeditor_onTarget(this.__wbg_ptr, f);
+    }
+    /**
      * Selects the figure `key` and `n` name, and scrolls to it.
      * @param {string} key
      * @param {number} n
@@ -3044,22 +3054,22 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 91, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_22);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_23);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 492, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_23);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_24);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 492, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_24);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_25);
             return ret;
         },
         __wbindgen_generic_0000000000000006: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 492, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_25);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_26);
             return ret;
         },
         __wbindgen_generic_0000000000000007: function(arg0, arg1) {
@@ -3150,19 +3160,12 @@ function wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70(arg0, arg
     wasm.wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70(arg0, arg1, arg2);
 }
 
-function wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_22(arg0, arg1, arg2) {
-    wasm.wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_22(arg0, arg1, arg2);
+function wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_23(arg0, arg1, arg2) {
+    wasm.wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_23(arg0, arg1, arg2);
 }
 
 function wasm_bindgen__convert__closures_____invoke__h376f209e406543f9(arg0, arg1, arg2) {
     const ret = wasm.wasm_bindgen__convert__closures_____invoke__h376f209e406543f9(arg0, arg1, arg2);
-    if (ret[1]) {
-        throw takeFromExternrefTable0(ret[0]);
-    }
-}
-
-function wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_23(arg0, arg1, arg2) {
-    const ret = wasm.wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_23(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
@@ -3177,6 +3180,13 @@ function wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_24(arg0, 
 
 function wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_25(arg0, arg1, arg2) {
     const ret = wasm.wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_25(arg0, arg1, arg2);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+function wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_26(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_26(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }

@@ -9,7 +9,7 @@ export function registerChatTools({ server, actor }: ToolContext) {
     'read_chat',
     {
       description:
-        'Read a chat, oldest first: the latest messages, or the ones before `before` (a time from an earlier read). Each document has its own chat (give its item_id); without item_id it is the space’s own chat. Each message has who wrote it (a person, or an agent and whose agent it is), the text and the people and agents it @mentions.',
+        'Read a chat, oldest first: the latest messages, or the ones before `before` (a time from an earlier read). Each document has its own chat (give its item_id); without item_id it is the space’s own chat. Each message has who wrote it (a person, or an agent and whose agent it is), the text and the people and agents it @mentions; a message sent from a selection in the document (the box over a selected shape, words or cells) has `selected`: what was selected when it was sent, in one line (`summary`, with the ids the document’s tools take) and in full (the element as the document’s read tool shows it, its slide, the selected words or cells).',
       inputSchema: { space_id: z.string(), item_id: z.string().optional(), limit: z.number().int().min(1).max(200).optional(), before: z.number().int().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -21,6 +21,7 @@ export function registerChatTools({ server, actor }: ToolContext) {
         text: m.body,
         mentions: m.mentions.map((x) => `${x.kind === 'agent' ? 'agent ' : ''}${x.name}`),
         reply_to: m.reply_to ?? undefined,
+        selected: m.selection ? (({ anchor: _anchor, ...s }) => s)(m.selection) : undefined,
         at: m.created_at,
       }))
     }),

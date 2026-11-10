@@ -44,6 +44,9 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
   const hasMap = withPins.length > 0
   const [view, setView] = useState<'map' | 'list'>('map')
   const [active, setActive] = useState(0)
+  // A place picked by the person (a pin, the cards moved, a comment opened), not the first card the
+  // map opens on: the page's ask box waits for one.
+  const [picked, setPicked] = useState(false)
   const mapBox = useRef<HTMLDivElement>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const markers = useRef(new Map<string, { marker: maplibregl.Marker; pin: HTMLButtonElement }>())
@@ -85,6 +88,7 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
       if (!pinned(p)) return
       // MapLibre owns the marker element's classes (they place it); the pin is the button inside.
       const el = document.createElement('div')
+      el.dataset.place = p.id
       const pin = document.createElement('button')
       pin.type = 'button'
       pin.textContent = p.price ?? String(i + 1)
@@ -139,6 +143,7 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
 
   function bringCard(i: number) {
     setActive(i)
+    setPicked(true)
     const card = row.current?.children[i] as HTMLElement | undefined
     card?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
   }
@@ -155,7 +160,10 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
       const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid)
       if (d < dist) [best, dist] = [k, d]
     }
-    if (best !== active) setActive(best)
+    if (best !== active) {
+      setActive(best)
+      setPicked(true)
+    }
   }
 
   if (!places.length) {
@@ -237,7 +245,7 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-muted/20">
+    <div data-place-picked={picked} className="flex h-full min-h-0 flex-col bg-muted/20">
       <div className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
         <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {item.data.subtitle ?? `${places.length} place${places.length === 1 ? '' : 's'}${hasMap && withPins.length < places.length ? `, ${withPins.length} on the map` : ''}`}

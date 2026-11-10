@@ -336,6 +336,7 @@ export function CodeWorkspace({ item, role, me, provider, threads, activeThreadI
               changes={showChanges ? attribution : null}
               onSelection={setSelection}
               onThread={onFocusThread}
+              select={activeThread?.resolved && activeThread.anchor.kind === 'lines' && activeThread.anchor.path === current ? { key: activeThread.id, from: activeThread.anchor.from, to: activeThread.anchor.to } : null}
             />
           ) : (
             <p className="py-16 text-center text-[13px] text-muted-foreground">There are no files yet.</p>

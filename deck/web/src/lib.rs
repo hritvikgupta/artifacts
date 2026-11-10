@@ -95,6 +95,7 @@ struct Shared {
     on_show: Option<js_sys::Function>,
     on_comments: Option<js_sys::Function>,
     on_file: Option<js_sys::Function>,
+    on_target: Option<js_sys::Function>,
     ctx: Option<egui::Context>,
 }
 
@@ -143,7 +144,7 @@ impl DeckEditor {
                         // Folio's pages are light; the editor matches them whatever the computer's setting.
                         app.ui.brightness = deckcraft_ui_egui::theme::Brightness::Light;
                         app.ui.qat.retain(|q| !file_command(&q.id));
-                        Ok(Box::new(Shell { app, inbox, shared, doc: None, mark: None, before: None, selection: None, blocked: false, showing: false, hidden: Vec::new() }))
+                        Ok(Box::new(Shell { app, inbox, shared, doc: None, mark: None, before: None, selection: None, target: None, blocked: false, showing: false, hidden: Vec::new() }))
                     }),
                 )
                 .await?;
@@ -282,6 +283,15 @@ impl DeckEditor {
         self.shared.borrow_mut().on_selection = Some(f);
     }
 
+    /// `f(rect)` whenever the selected shape moves on the canvas, for the page's ask box: `{ x, y,
+    /// w, h }`, the part of the shape in view in CSS pixels from the canvas's top-left; null when no
+    /// shape is selected or it is out of view, and while a menu is open, the pointer is held down
+    /// (a shape being dragged) or a slide show runs.
+    #[wasm_bindgen(js_name = onTarget)]
+    pub fn on_target(&self, f: js_sys::Function) {
+        self.shared.borrow_mut().on_target = Some(f);
+    }
+
     /// `f()` when the person asks DeckCraft for a new comment (Review tab, Insert tab, right-click):
     /// the page starts a Folio comment on the selection instead.
     #[wasm_bindgen(js_name = onComment)]
@@ -317,6 +327,8 @@ struct Shell {
     before: Option<Arc<Presentation>>,
     /// The selection last reported: slide id, shape id, text range, table cells.
     selection: Option<(u32, Option<u32>, Option<(sync::TextPos, sync::TextPos)>, Option<((usize, usize), (usize, usize))>)>,
+    /// Where the selected shape was last reported on the canvas (see `on_target`).
+    target: Option<[f32; 4]>,
     /// A read-only change was taken back and the page told, until the next frame without one.
     blocked: bool,
     /// The slide show was running at the end of the last frame.
@@ -581,6 +593,48 @@ impl Shell {
         }
     }
 
+    /// Reports where the selected shape is on the canvas when that changes (see `on_target`).
+    fn report_target(&mut self, ctx: &egui::Context) {
+        let now = (|| {
+            if self.app.show.is_some() || egui::Popup::is_any_open(ctx) || ctx.input(|i| i.pointer.any_down()) {
+                return None;
+            }
+            let rect = self.app.slide_rect?;
+            let d = self.app.session.active()?;
+            let slide = d.doc.slides.get(d.selection.slide)?;
+            let id = d.selection.shapes.first().copied().or_else(|| d.selection.text.as_ref().map(|t| t.shape))?;
+            let sh = slide.shape(id)?;
+            let c = deckcraft_engine::model::resolve::Ctx::for_slide(&d.doc, slide);
+            let x = c.as_ref().map(|c| deckcraft_engine::model::resolve::xfrm(c, sh)).or(sh.xfrm).unwrap_or_default();
+            let scale = self.app.canvas_scale;
+            let r = Rect::from_min_max(
+                pos2(rect.min.x + x.x as f32 * scale, rect.min.y + x.y as f32 * scale),
+                pos2(rect.min.x + (x.x + x.w) as f32 * scale, rect.min.y + (x.y + x.h) as f32 * scale),
+            );
+            let seen = r.intersect(self.app.canvas_region.unwrap_or(rect));
+            if !seen.is_positive() {
+                return None;
+            }
+            // egui points to CSS pixels (eframe draws at the device's pixel ratio times this).
+            let z = ctx.zoom_factor();
+            Some([seen.min.x, seen.min.y, seen.width(), seen.height()].map(|v| (v * z).round()))
+        })();
+        if now == self.target {
+            return;
+        }
+        self.target = now;
+        if let Some(f) = self.shared.borrow().on_target.clone() {
+            let arg = now.map_or(JsValue::NULL, |[x, y, w, h]| {
+                let o = js_sys::Object::new();
+                for (k, v) in [("x", x), ("y", y), ("w", w), ("h", h)] {
+                    let _ = js_sys::Reflect::set(&o, &JsValue::from_str(k), &JsValue::from(v));
+                }
+                o.into()
+            });
+            let _ = f.call1(&JsValue::NULL, &arg);
+        }
+    }
+
     /// Outlines the slide and the shapes that have a comment, on top of the slide DeckCraft just
     /// painted (in its layer, so its menus and dialogs still cover them).
     fn paint_marks(&self, ui: &egui::Ui) {
@@ -817,6 +871,7 @@ impl eframe::App for Shell {
         self.leave_file_page(ui.ctx());
         self.paint_marks(ui);
         self.after_frame();
+        self.report_target(ui.ctx());
     }
 }
 
