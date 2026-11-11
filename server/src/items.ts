@@ -27,6 +27,8 @@ import { newWeatherData } from './weather/weather.ts'
 import { newStockData } from './stocks/stocks.ts'
 import { type InvoiceChanges, type LineInput, newInvoice } from './invoices/invoice.ts'
 import { type BlockInput, createWikiState, wikiChannel } from './wiki/wiki.ts'
+import { boardChannel, createBoardState } from './whiteboards/board.ts'
+import type { ElementInput } from './whiteboards/elements.ts'
 import { syncRow } from './invoices/list.ts'
 import { cleanSources, type SourceInput } from './kanbans/kanban.ts'
 import type { PollData } from './polls/polls.ts'
@@ -286,6 +288,17 @@ export function filePath(fileId: string) {
   return path.join(FILES_DIR, `${fileId}.pdf`)
 }
 
+/** A whiteboard: its first elements, if any. */
+export function createWhiteboardItem(spaceId: string, actor: Actor, title: string, elements: ElementInput[] = []) {
+  const item = createItem(spaceId, 'whiteboard', title, actor, {})
+  try {
+    return { item, ...createBoardState(item, actor, elements) }
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+}
+
 /** A wiki page: its first blocks, and the page it sits under, if any. */
 export function createWikiItem(spaceId: string, actor: Actor, title: string, input: { blocks?: BlockInput[]; parent?: string } = {}) {
   const parent = input.parent ? getItem(input.parent) : null
@@ -376,6 +389,7 @@ export async function removeItem(item: Item) {
   if (item.type === 'sheet') hocuspocus.closeConnections(`sheet.${item.id}`)
   if (item.type === 'code' || item.type === 'page') hocuspocus.closeConnections(codeChannel(item.id))
   if (item.type === 'wiki') hocuspocus.closeConnections(wikiChannel(item.id))
+  if (item.type === 'whiteboard') hocuspocus.closeConnections(boardChannel(item.id))
   if (item.type === 'slides') {
     decks.drop(item.id)
     hocuspocus.closeConnections(`deck.${item.id}`)

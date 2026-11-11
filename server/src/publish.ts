@@ -36,6 +36,7 @@ import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
 import { createItem, getItem, type Item, requireItem, requireSpace, roleIn } from './spaces.ts'
 import { words } from './words/engine.ts'
+import { type BoardState, createBoardStateFrom, readBoard } from './whiteboards/board.ts'
 
 const suffix = customAlphabet('abcdefghijkmnopqrstuvwxyz23456789', 6)
 
@@ -107,6 +108,9 @@ export async function contentHash(item: Item): Promise<string> {
       break
     case 'wiki':
       h.update(JSON.stringify(readBlocks(item.id)))
+      break
+    case 'whiteboard':
+      h.update(JSON.stringify(readBoard(item.id)))
       break
     default:
       h.update(JSON.stringify(contentData(item)))
@@ -215,6 +219,8 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
       return json(publicResults(item))
     case 'wiki.wiki':
       return json({ blocks: readBlocks(item.id) })
+    case 'whiteboard.whiteboard':
+      return json(readBoard(item.id))
     case 'kanban.kanban':
       return json(publicBoard(resolveKanban(item)))
     case 'kanban.data-sources': {
@@ -271,6 +277,7 @@ function partNames(item: Item): string[] {
     stock: [],
     invoice: [],
     wiki: ['wiki'],
+    whiteboard: ['whiteboard'],
     report: ['report', 'data-sources'],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
@@ -486,6 +493,12 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
       return createItem(spaceId, 'invoice', title, actor, copyInvoice(data(meta.data), spaceId))
     case 'wiki':
       return createWikiItem(spaceId, actor, title, { blocks: copyableBlocks(data(publishedJson<{ blocks: WikiBlock[] }>(item.id, 'wiki')!.blocks)) })
+    case 'whiteboard': {
+      // Its elements as published; its pictures copied into the new space (data() does that).
+      const copy = createItem(spaceId, 'whiteboard', title, actor, {})
+      createBoardStateFrom(copy.id, data(publishedJson<BoardState>(item.id, 'whiteboard')!))
+      return copy
+    }
     case 'kanban': {
       // Its tables and sheets are copied too, so its cards come from somewhere the copier can open.
       const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }

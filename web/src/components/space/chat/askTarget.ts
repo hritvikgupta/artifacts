@@ -49,7 +49,8 @@ export function findAskRect(anchor: ChatAnchor, area: HTMLElement, viewRect: (()
       // The list's row, or the Gantt chart's bar (SVAR Gantt writes a text id with a colon before it).
       return box(q(`[data-entry="${id(anchor.id)}"]`) ?? q(`.wx-bar[data-id=":${id(anchor.id)}"]`) ?? q(`.wx-bar[data-id="${id(anchor.id)}"]`))
     case 'node':
-      return box(q(`.react-flow__node[data-id="${id(anchor.id)}"]`))
+      // A diagram's node; on a whiteboard (drawn on a canvas) the view says where its selection is.
+      return box(q(`.react-flow__node[data-id="${id(anchor.id)}"]`)) ?? viewRect?.() ?? null
     case 'record':
       return box(firstCell(anchor.id))
     case 'records': {

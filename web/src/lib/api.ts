@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice' | 'wiki' | 'report'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice' | 'wiki' | 'report' | 'whiteboard'
 
 export type User = { id: string; email: string; name: string; color: string }
 /** The person signed in, with the notices (lib/notices.ts) they have closed. */
@@ -558,7 +558,7 @@ export type Anchor =
   /** A question on a form, by its name; `label` is its title. */
   | { kind: 'question'; name: string; label: string }
   /** A node in a diagram, by its id; `label` is its label. */
-  | { kind: 'node'; id: string; label: string }
+  | { kind: 'node'; id: string; ids?: string[]; label: string }
   /** An entry on a timeline, by its id; `label` is its title. */
   | { kind: 'entry'; id: string; label: string }
   /** Lines `from`–`to` (from 1) of a file in a code item or a page; `quote` is what they said then. */

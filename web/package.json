@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/docs.mjs && node scripts/blog.mjs && node scripts/prerender.mjs && node scripts/agent-files.mjs",
+    "dev": "node scripts/excalidraw-assets.mjs && vite",
+    "build": "node scripts/excalidraw-assets.mjs && tsc -b && vite build && node scripts/docs.mjs && node scripts/blog.mjs && node scripts/prerender.mjs && node scripts/agent-files.mjs",
     "covers": "node scripts/blog-covers.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
@@ -29,6 +29,7 @@
     "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@floating-ui/react": "^0.27.20",
     "@fontsource-variable/doto": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",

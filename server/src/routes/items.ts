@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireActor } from '../auth.ts'
-import { createReportItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createReportItem, createWhiteboardItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { resolveReport } from '../reports/report.ts'
@@ -28,7 +28,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report']), title: z.string().max(200), parent: z.string().max(40).optional() }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report', 'whiteboard']), title: z.string().max(200), parent: z.string().max(40).optional() }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -78,6 +78,8 @@ items.post('/spaces/:id/items', async (c) => {
                                                 ? createWikiItem(spaceId, actor, b.title, { parent: b.parent })
                                                 : b.type === 'report'
                                                   ? createReportItem(spaceId, actor, b.title)
+                                                  : b.type === 'whiteboard'
+                                                    ? createWhiteboardItem(spaceId, actor, b.title).item
                               : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })

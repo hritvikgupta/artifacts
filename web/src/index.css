@@ -431,3 +431,14 @@
 @keyframes fade-up { 0% { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: translateY(0) } }
 @keyframes pixel-on { 0%, to { opacity: .15 } 18%, 42% { opacity: 1 } 62% { opacity: .15 } }
 @keyframes shimmer-text { 0% { background-position: 150% } to { background-position: -50% } }
+
+/*
+ * Whiteboards show the app's own controls (whiteboard/BoardBar.tsx); Excalidraw's menus, toolbar,
+ * panels, hints, collaborator list, footer and right-click menu are not shown.
+ */
+.whiteboard .layer-ui__wrapper,
+.whiteboard .App-bottom-bar,
+.whiteboard .context-menu,
+.whiteboard .HintViewer {
+  display: none !important;
+}

@@ -425,6 +425,8 @@ export function CommentsPanel(props: Props) {
                           ? 'Click a price line, then comment on it.'
                         : item.type === 'wiki'
                           ? 'Click in a block, then comment on it.'
+                        : item.type === 'whiteboard'
+                          ? 'Click an element on the board (or drag a box round several), then comment on it.'
                         : item.type === 'scene'
                           ? 'Click a point on an object, then comment on it.'
                         : item.type === 'media'

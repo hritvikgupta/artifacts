@@ -419,6 +419,14 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.json({ blocks: JSON.parse(JSON.stringify(blocks).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)), links: publicLinks(blocks) })
   })
 
+  /** A whiteboard as published: its elements, and its pictures at their public addresses. */
+  app.get('/whiteboard', async (c) => {
+    const o = await open(c)
+    kind(o, 'whiteboard')
+    const board = await partJson(o, 'whiteboard')
+    return c.json(JSON.parse(JSON.stringify(board).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)))
+  })
+
   /** A code item's files, to read. */
   app.get('/code', async (c) => {
     const o = await open(c)
@@ -444,7 +452,8 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     const file = storedFile(id)
     const { data } = await shown(o)
     // A scene's models and pictures are in its objects, published beside its settings.
-    const named = JSON.stringify(data) + (o.item.type === 'scene' ? JSON.stringify(await partJson(o, 'scene')) : o.item.type === 'wiki' ? JSON.stringify(await partJson(o, 'wiki')) : '')
+    const own = o.item.type === 'scene' || o.item.type === 'wiki' || o.item.type === 'whiteboard' ? JSON.stringify(await partJson(o, o.item.type)) : ''
+    const named = JSON.stringify(data) + own
     if (!file || file.space_id !== o.item.space_id || !named.includes(`/api/uploads/${id}`) || !fs.existsSync(uploadPath(id))) {
       throw new HTTPException(404, { message: 'No file.' })
     }

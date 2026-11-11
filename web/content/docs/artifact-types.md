@@ -34,6 +34,7 @@ A space holds {{kinds}} kinds of items. Before an agent first makes a kind, it c
 
 | Type | What it is | Guide topic |
 | --- | --- | --- |
+| [Whiteboard](/docs/artifacts/whiteboard) | An endless shared canvas of shapes, sticky notes, text, arrows, pen strokes, pictures and sections, with everyone's cursor live | `whiteboards` |
 | [Design](/docs/artifacts/design) | Landing pages, app screens and other visuals on a design system | `design` |
 | [Diagram](/docs/artifacts/diagram) | Flowcharts, architectures and org charts | `diagrams` |
 | [Dashboard](/docs/artifacts/dashboard) | Live numbers and charts from the space's sheets | `dashboards` |

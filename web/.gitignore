@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# The whiteboard font (Nunito), copied from the Excalidraw package by scripts/excalidraw-assets.mjs
+public/excalidraw/

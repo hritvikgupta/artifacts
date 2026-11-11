@@ -125,7 +125,7 @@ const REFERENCE = [
     kind('timelines', 'Timelines', 'timelines'), kind('compare', 'Comparisons', 'compare'), kind('products', 'Product catalogs', 'catalog'),
   ] },
   { group: 'Visual', pages: [
-    kind('designs', 'Designs', 'design'), kind('diagrams', 'Diagrams', 'diagrams'), kind('dashboards', 'Dashboards', 'dashboards'),
+    kind('whiteboards', 'Whiteboards', 'whiteboards'), kind('designs', 'Designs', 'design'), kind('diagrams', 'Diagrams', 'diagrams'), kind('dashboards', 'Dashboards', 'dashboards'),
     kind('stocks', 'Stock charts', 'stocks'), kind('media', 'Media', 'media'), kind('scenes', '3D scenes', 'scenes'),
   ] },
   { group: 'Maps', pages: [kind('maps', 'Maps', 'maps'), kind('weather', 'Weather maps', 'weather')] },
@@ -380,7 +380,7 @@ function sectionsOf(body) {
 const ARTIFACTS = [
   { group: 'Office', kinds: [['sheet', 'sheets', 'sheets'], ['doc', 'docs', 'docs'], ['wiki', 'wikis', 'wikis'], ['report', 'reports', 'reports'], ['slides', 'slides', 'slides'], ['invoice', 'invoices', 'invoices'], ['form', 'forms', 'forms'], ['poll', 'polls', 'polls'], ['pdf', 'pdfs', 'pdfs']] },
   { group: 'Daily use', kinds: [['calendar', 'calendar', 'calendars'], ['kanban', 'kanban', 'kanban'], ['database', 'databases', 'databases'], ['timeline', 'timelines', 'timelines'], ['compare', 'compare', 'compare'], ['catalog', 'catalog', 'products']] },
-  { group: 'Visual', kinds: [['design', 'design', 'designs'], ['diagram', 'diagrams', 'diagrams'], ['dashboard', 'dashboards', 'dashboards'], ['stock', 'stocks', 'stocks'], ['media', 'media', 'media'], ['scene', 'scenes', 'scenes']] },
+  { group: 'Visual', kinds: [['whiteboard', 'whiteboards', 'whiteboards'], ['design', 'design', 'designs'], ['diagram', 'diagrams', 'diagrams'], ['dashboard', 'dashboards', 'dashboards'], ['stock', 'stocks', 'stocks'], ['media', 'media', 'media'], ['scene', 'scenes', 'scenes']] },
   { group: 'Maps', kinds: [['map', 'maps', 'maps'], ['weather', 'weather', 'weather']] },
   { group: 'Build', kinds: [['page', 'pages', 'code'], ['code', 'code', 'code']] },
 ]

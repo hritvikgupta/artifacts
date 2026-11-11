@@ -35,6 +35,7 @@ const noop = () => {}
 
 // The block editor is large, so only a wiki page loads it.
 const WikiPublic = lazy(() => import('@/components/space/WikiView').then((m) => ({ default: m.WikiPublic })))
+const WhiteboardPublic = lazy(() => import('@/components/space/WhiteboardView').then((m) => ({ default: m.WhiteboardPublic })))
 
 /** /p/<slug>: a published item, for anyone. */
 export function PublishedPage() {
@@ -202,6 +203,12 @@ export function PublicBody({ item, source, base }: { item: Item; source?: string
       return (
         <Suspense fallback={<div className="h-full bg-background" />}>
           <WikiPublic source={source!} title={item.title} />
+        </Suspense>
+      )
+    case 'whiteboard':
+      return (
+        <Suspense fallback={<div className="h-full bg-background" />}>
+          <WhiteboardPublic source={source!} title={item.title} />
         </Suspense>
       )
   }

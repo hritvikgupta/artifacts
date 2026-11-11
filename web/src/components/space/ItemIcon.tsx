@@ -1,4 +1,4 @@
-import { AppWindow, BookOpenText, FileChartColumn, Box, CalendarDays, ChartCandlestick, CloudSun, Clapperboard, ClipboardList, Code2, Columns3, FileText, ReceiptText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
+import { AppWindow, BookOpenText, FileChartColumn, Box, CalendarDays, ChartCandlestick, CloudSun, Clapperboard, ClipboardList, Code2, Columns3, FileText, ReceiptText, GanttChart, Workflow, LayoutDashboard, FileType2, MapPinned, Palette, Presentation, Shapes, Sheet, ShoppingBag, SquareKanban, Table2, Vote } from 'lucide-react'
 import type { ItemType } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -28,6 +28,7 @@ const ICONS = {
   stock: { Icon: ChartCandlestick, className: 'text-green-600' },
   wiki: { Icon: BookOpenText, className: 'text-stone-600' },
   report: { Icon: FileChartColumn, className: 'text-blue-700' },
+  whiteboard: { Icon: Shapes, className: 'text-yellow-600' },
 } as const
 
 /** What each kind is called (lib/kinds.ts, which the site's build scripts read too). */

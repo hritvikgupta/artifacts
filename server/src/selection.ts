@@ -29,6 +29,8 @@ import { findTicker, stockData } from './stocks/stocks.ts'
 import { findEntry, timelineData } from './timelines/timeline.ts'
 import { findWeatherPlace, weatherData } from './weather/weather.ts'
 import { blockLabel, findBlock as findWikiBlock, readBlocks } from './wiki/wiki.ts'
+import { readBoard } from './whiteboards/board.ts'
+import { elementName, forAgent } from './whiteboards/elements.ts'
 import { words } from './words/engine.ts'
 import type { Item } from './spaces.ts'
 
@@ -192,6 +194,18 @@ async function lookUp(item: Item, a: ChatAnchor): Promise<Selection | null> {
       return { summary: `the question "${q.title}" (name ${q.name}) ${where}`, anchor: a, element: q }
     }
     case 'node': {
+      if (item.type === 'whiteboard') {
+        // The elements picked (one, or a box dragged round several), as read_whiteboard gives them, with the arrows between them.
+        const state = readBoard(item.id)
+        const ids = new Set([a.id, ...(a.ids ?? [])])
+        const all = new Map(state.elements.map((e) => [e.id, e]))
+        const out = forAgent(state.elements, state.files)
+        const picked = out.filter((e) => ids.has(e.id as string))
+        const joining = out.filter((e) => e.type === 'arrow' && !ids.has(e.id as string) && ids.has(e.from as string) && ids.has(e.to as string))
+        const names = [...ids].flatMap((id) => (all.get(id) ? [`"${clip(elementName(all.get(id)!, all), 60)}" (${id})`] : []))
+        const what = names.length === 1 ? `the element ${names[0]}` : `${names.length} elements: ${names.slice(0, 12).join(', ')}${names.length > 12 ? ', …' : ''}`
+        return { summary: `${what} ${where}`, anchor: a, elements: [...picked, ...joining] }
+      }
       const d = diagramData(item)
       const n = findNode(d, a.id)
       const edges = d.edges.filter((e) => e.from === n.id || e.to === n.id)

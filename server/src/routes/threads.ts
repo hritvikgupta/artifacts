@@ -45,7 +45,7 @@ export const anchorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ticker'), id: z.string().max(40), label: z.string().max(200) }),
   z.object({ kind: z.literal('entry'), id: z.string().max(40), label: z.string().max(200) }),
   z.object({ kind: z.literal('lines'), path: z.string().max(200), from: z.number().int().min(1), to: z.number().int().min(1), quote: z.string().max(2000).default('') }),
-  z.object({ kind: z.literal('node'), id: z.string().max(40), label: z.string().max(200) }),
+  z.object({ kind: z.literal('node'), id: z.string().max(40), ids: z.array(z.string().max(40)).max(200).optional(), label: z.string().max(200) }),
   z.object({ kind: z.literal('question'), name: z.string().max(40), label: z.string().max(300) }),
   z.object({ kind: z.literal('tile'), id: z.string().max(40), label: z.string().max(200) }),
   z.object({ kind: z.literal('record'), id: z.string().max(40), label: z.string().max(300) }),

@@ -24,6 +24,7 @@ import { type CalendarSelection, CalendarView } from '@/components/space/Calenda
 import { type InvoiceSelection, InvoiceView } from '@/components/space/InvoiceView'
 import { type KanbanSelection, KanbanView } from '@/components/space/KanbanView'
 import type { WikiSelection } from '@/components/space/WikiView'
+import type { WhiteboardSelection } from '@/components/space/WhiteboardView'
 import { type MediaSelection, MediaView, timeLabel } from '@/components/space/MediaView'
 import { type SceneSelection, SceneView } from '@/components/space/SceneView'
 import { WeatherView } from '@/components/space/WeatherView'
@@ -59,6 +60,8 @@ import { cn } from '@/lib/utils'
 
 // The block editor is large, so only a wiki page loads it.
 const WikiView = lazy(() => import('@/components/space/WikiView').then((m) => ({ default: m.WikiView })))
+// Excalidraw is large, so only a whiteboard loads it.
+const WhiteboardView = lazy(() => import('@/components/space/WhiteboardView').then((m) => ({ default: m.WhiteboardView })))
 
 export function SpacePage() {
   const { spaceId = '', itemId } = useParams()
@@ -119,6 +122,7 @@ export function SpacePage() {
   const [kanbanCard, setKanbanCard] = useState<KanbanSelection | null>(null)
   // The wiki's block the caret is in, and the words selected in it when the selection was made.
   const [wikiBlock, setWikiBlock] = useState<(WikiSelection & { quote?: string }) | null>(null)
+  const [boardPick, setBoardPick] = useState<WhiteboardSelection | null>(null)
   const onWikiSelection = useCallback((b: WikiSelection | null) => {
     const quote = window.getSelection()?.toString().trim().slice(0, 2000)
     setWikiBlock(b && { ...b, ...(quote ? { quote } : {}) })
@@ -222,6 +226,9 @@ export function SpacePage() {
           const quote = wikiBlock.quote
           return on({ kind: 'block', id: wikiBlock.id, label: wikiBlock.label, ...(quote ? { quote } : {}) }, quote ? quoted(quote) : wikiBlock.label, 'these words', 'bottom-start')
         }
+      case 'whiteboard':
+        if (!boardPick) return null
+        return on({ kind: 'node', id: boardPick.ids[0], ...(boardPick.ids.length > 1 ? { ids: boardPick.ids } : {}), label: boardPick.label }, boardPick.label, boardPick.ids.length > 1 ? `these ${boardPick.ids.length} elements` : 'this element', 'top')
       case 'stock':
         return stockTicker ? on({ kind: 'ticker', id: stockTicker.id, label: `${stockTicker.symbol} · ${stockTicker.name}` }, stockTicker.symbol, 'this ticker') : null
       case 'scene':
@@ -265,6 +272,7 @@ export function SpacePage() {
     setStockTicker(null)
     setInvoiceLine(null)
     setWikiBlock(null)
+    setBoardPick(null)
     setPdfSelection(null)
     setPagePart(null)
   }, [itemId])
@@ -580,6 +588,11 @@ export function SpacePage() {
                   <WikiView key={item.id} item={item} role={role} me={me} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={onWikiSelection} />
                 </Suspense>
               )}
+              {item.type === 'whiteboard' && (
+                <Suspense fallback={<div className="h-full bg-background" />}>
+                  <WhiteboardView key={item.id} item={item} role={role} me={me} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setBoardPick} onAskRect={onAskRect} />
+                </Suspense>
+              )}
               {item.type === 'calendar' && (
                 <CalendarView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setCalendarEvent} />
               )}
@@ -753,6 +766,8 @@ export function SpacePage() {
                                       ? { label: `Comment on ${invoiceLine.label}`, start: () => startComment({ anchor: { kind: 'clause', id: invoiceLine.id, label: invoiceLine.label } }) }
                                     : item.type === 'wiki' && wikiBlock
                                       ? { label: `Comment on ${wikiBlock.label}`, start: () => startComment({ anchor: { kind: 'block', id: wikiBlock.id, label: wikiBlock.label } }) }
+                                    : item.type === 'whiteboard' && boardPick
+                                      ? { label: `Comment on ${boardPick.label}`, start: () => startComment({ anchor: { kind: 'node', id: boardPick.ids[0], ...(boardPick.ids.length > 1 ? { ids: boardPick.ids } : {}), label: boardPick.label } }) }
                                     : item.type === 'calendar' && calendarEvent
                                       ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
                                     : item.type === 'page' && pagePart

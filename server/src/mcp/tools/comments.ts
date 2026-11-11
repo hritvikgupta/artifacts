@@ -1,6 +1,6 @@
 /** Comment threads on any item: what people asked, and the agent's replies. */
 import { z } from 'zod'
-import { type Anchor, createThread, invoiceAnchor, wikiAnchor, listThreads, optionAnchor, replyToThread, setThreadResolved, threadItem } from '../../comments.ts'
+import { type Anchor, createThread, invoiceAnchor, whiteboardAnchor, wikiAnchor, listThreads, optionAnchor, replyToThread, setThreadResolved, threadItem } from '../../comments.ts'
 import { elementIn, listFiles, readIndex } from '../../design/design.ts'
 import { dashboardData, findTile } from '../../dashboards/dashboard.ts'
 import { blockName, findBlock, reportData } from '../../reports/report.ts'
@@ -43,7 +43,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
   server.registerTool(
     'list_comments',
     {
-      description: 'Comment threads people left in a space (or one item), newest activity first. Each has an anchor (a sheet cell, range or object such as a chart; quoted text; a figure in a document (picture, chart, diagram, shape) with its index now, null when it is gone; a PDF page; a slide; a design element; a place on a map or a weather map; an option or one value in a comparison; a tile on a dashboard; a question on a form; a node in a diagram; an entry on a timeline; a record in a database; a block on a wiki page) and the full conversation. Open threads only unless include_resolved.',
+      description: 'Comment threads people left in a space (or one item), newest activity first. Each has an anchor (a sheet cell, range or object such as a chart; quoted text; a figure in a document (picture, chart, diagram, shape) with its index now, null when it is gone; a PDF page; a slide; a design element; a place on a map or a weather map; an option or one value in a comparison; a tile on a dashboard; a question on a form; a node in a diagram or an element of a whiteboard (ids when several); an entry on a timeline; a record in a database; a block on a wiki page) and the full conversation. Open threads only unless include_resolved.',
       inputSchema: { space_id: z.string(), item_id: z.string().optional(), include_resolved: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -82,7 +82,7 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         shape: z.number().int().min(0).optional().describe('Slide deck: with slide, one shape on it, by its id from read_slides.'),
         table_cell: z.object({ row: z.number().int().min(1), column: z.number().int().min(1) }).strict().optional().describe('Slide deck: with shape (a table), one cell of it (1 = first row or column).'),
         board: z.string().optional(),
-        element: z.string().optional(),
+        element: z.string().optional().describe('Design: with board, a CSS selector in it. Whiteboard: an element, by its id from read_whiteboard.'),
         place: z.union([z.string(), z.number().int().min(1)]).optional().describe('Map or weather map: a place, by its id from read_map or read_weather_map, or its number (1 = first).'),
         ticker: z.union([z.string(), z.number().int().min(1)]).optional().describe('Stock chart: a ticker, by its id or symbol from read_stock_chart, or its number (1 = first).'),
         option: z.union([z.string(), z.number().int().min(1)]).optional().describe('Comparison or poll: an option, by its id from read_compare or read_poll, or its number (1 = first).'),
@@ -191,6 +191,9 @@ export function registerCommentTools({ server, actor }: ToolContext) {
         if (a.question === undefined) throw new Error('Give question: its name from read_form, or its number.')
         const q = findQuestion(formData(item), a.question)
         anchor = { kind: 'question', name: q.name, label: q.title }
+      } else if (item.type === 'whiteboard') {
+        if (!a.element) throw new Error('Give element: its id from read_whiteboard.')
+        anchor = whiteboardAnchor(item, { kind: 'node', id: a.element, label: '' })
       } else if (item.type === 'diagram') {
         if (a.node === undefined) throw new Error('Give node: its id from read_diagram, or its number.')
         const n = findNode(diagramData(item), a.node)

@@ -7,6 +7,8 @@
 import { HTTPException } from 'hono/http-exception'
 import { invoiceData } from './invoices/invoice.ts'
 import { blockLabel, findBlock, readBlocks } from './wiki/wiki.ts'
+import { readBoard } from './whiteboards/board.ts'
+import { elementName } from './whiteboards/elements.ts'
 import { nanoid } from 'nanoid'
 import type { Actor } from './auth.ts'
 import { db, now } from './db.ts'
@@ -63,8 +65,8 @@ export type Anchor =
   | { kind: 'tile'; id: string; label: string }
   /** A question on a form, by its name; `label` is its title. */
   | { kind: 'question'; name: string; label: string }
-  /** A node in a diagram, by its id; `label` is its label. */
-  | { kind: 'node'; id: string; label: string }
+  /** A node in a diagram, by its id; `label` is its label. On a whiteboard: an element, or several (`ids`, the first is `id`). */
+  | { kind: 'node'; id: string; ids?: string[]; label: string }
   /** An entry on a timeline (phase, task or milestone), by its id; `label` is its title. */
   | { kind: 'entry'; id: string; label: string }
   /** A record in a database, by its id; `label` is its first field. */
@@ -222,6 +224,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
   }
   if (item.type === 'media') anchor = mediaAnchor(item, anchor)
   if (item.type === 'scene') anchor = sceneAnchor(item, anchor)
+  if (item.type === 'whiteboard') anchor = whiteboardAnchor(item, anchor)
   if (item.type === 'code' || item.type === 'page') anchor = await codeAnchor(item, anchor)
   const id = `t_${nanoid(10)}`
   const t = now()
@@ -254,6 +257,19 @@ export function wikiAnchor(item: Item, anchor: Anchor): Anchor {
   const block = findBlock(readBlocks(item.id), anchor.id)
   if (!block) throw new HTTPException(400, { message: `This page has no block ${anchor.id}; read_wiki lists their ids.` })
   return { kind: 'block', id: block.id, label: blockLabel(block, item) }
+}
+
+/** A comment on a whiteboard: on one of its elements, or on several picked together, by id. */
+export function whiteboardAnchor(item: Item, anchor: Anchor): Anchor {
+  if (anchor.kind !== 'node') throw new HTTPException(400, { message: 'A comment on a whiteboard is on one of its elements.' })
+  const { elements } = readBoard(item.id)
+  const all = new Map(elements.map((e) => [e.id, e]))
+  const ids = [...new Set([anchor.id, ...(anchor.ids ?? [])])]
+  const found = ids.map((id) => all.get(id)).filter((e) => !!e)
+  if (!found.length) throw new HTTPException(400, { message: `This board has no element ${anchor.id}; read_whiteboard lists their ids.` })
+  const first = elementName(found[0], all)
+  const label = found.length === 1 ? first : `${first} and ${found.length - 1} more`
+  return { kind: 'node', id: found[0].id, ...(found.length > 1 ? { ids: found.map((e) => e.id) } : {}), label }
 }
 
 /** A comment on an invoice: on one of its price lines, by id. */
