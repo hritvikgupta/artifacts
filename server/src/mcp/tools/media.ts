@@ -1,4 +1,5 @@
 /** Media: a video, sound or picture people review together, with comments at a moment or on a spot — add one, read it with its comments, change its words, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { listThreads } from '../../comments.ts'
 import { createMediaItem, itemUrl } from '../../items.ts'
@@ -149,7 +150,7 @@ export function registerMediaTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'media')
-        const r = await renderView(item, actor.user.id, { params: at !== undefined ? { at: String(at) } : {}, width: 1280, height: 860, max: 1 })
+        const r = await renderView(item, viewerOf(actor), { params: at !== undefined ? { at: String(at) } : {}, width: 1280, height: 860, max: 1 })
         const now = requireItem(item.id, actor).item
         return withImages({ ...view(now), checks: checks(now), page_errors: r.page_errors }, r.images.map((img) => ({ caption: `${now.title}${at !== undefined ? ` at ${at}` : ''}:`, jpeg: img.jpeg })))
       } catch (err) {

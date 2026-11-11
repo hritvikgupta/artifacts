@@ -32,6 +32,8 @@ interface DeckClass {
   /** DeckCraft's file, a .pptx, or an outline (.txt, .md): the format follows the name's extension when the bytes don't say. */
   fromBytes(bytes: Uint8Array, name: string, title: string): Deck
   toolDefinitions(): string
+  /** DeckCraft's own instructions to agents (its MCP server's). */
+  instructions(): string
 }
 
 const require = createRequire(import.meta.url)
@@ -64,6 +66,9 @@ export type ToolDefinition = {
 }
 
 export const toolDefinitions = JSON.parse(Deck.toolDefinitions()) as ToolDefinition[]
+
+/** DeckCraft's own instructions to agents, as its MCP server gives them. */
+export const instructions = Deck.instructions()
 
 export type SlideInfo = { index: number; id: number; title: string; hidden: boolean }
 export type SlideCheck = { slide: number; shape?: number; name?: string; issue: string }

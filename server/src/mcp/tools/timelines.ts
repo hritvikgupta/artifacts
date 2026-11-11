@@ -1,4 +1,5 @@
 /** Timelines and roadmaps: phases, tasks and milestones on dates — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { createTimelineItem, itemUrl } from '../../items.ts'
 import { renderView } from '../../render/view.ts'
@@ -134,7 +135,7 @@ export function registerTimelineTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'timeline')
-        const r = await renderView(item, actor.user.id, { params: { view: view ?? 'chart' }, width: 1440, height: 860, max: view === 'list' ? 3 : 1 })
+        const r = await renderView(item, viewerOf(actor), { params: { view: view ?? 'chart' }, width: 1440, height: 860, max: view === 'list' ? 3 : 1 })
         const d = timelineData(item)
         return withImages(
           { url: itemUrl(PUBLIC_URL, item), entries: d.entries.length, checks: timelineChecks(d), page_errors: r.page_errors },

@@ -45,6 +45,8 @@ fn start_module() {
 enum Incoming {
     Steps { steps: Vec<Step>, author: Option<String>, hash: Option<String> },
     Verify(String),
+    /// The steps that follow are an agent's: the swarm shows them, where the agent worked.
+    Agent,
 }
 
 /// A Folio comment's place: a slide, one shape on it (ids, which moving slides doesn't change), or
@@ -144,6 +146,9 @@ impl DeckEditor {
                         // Folio's pages are light; the editor matches them whatever the computer's setting.
                         app.ui.brightness = deckcraft_ui_egui::theme::Brightness::Light;
                         app.ui.qat.retain(|q| !file_command(&q.id));
+                        // The slide first: the ribbon is collapsed to its tabs; a tab shows its
+                        // groups over the slide, and the row's arrow pins them.
+                        app.ui.ribbon_collapsed = true;
                         Ok(Box::new(Shell { app, inbox, shared, doc: None, mark: None, before: None, selection: None, target: None, blocked: false, showing: false, hidden: Vec::new() }))
                     }),
                 )
@@ -157,6 +162,13 @@ impl DeckEditor {
         let mut s = self.shared.borrow_mut();
         s.load = Some((bytes, hash));
         s.incoming.clear();
+        s.repaint();
+    }
+
+    /// Applies steps someone else made (JSON array), in order after any queued before.
+    pub fn agent_step(&self) {
+        let mut s = self.shared.borrow_mut();
+        s.incoming.push_back(Incoming::Agent);
         s.repaint();
     }
 
@@ -399,6 +411,7 @@ impl Shell {
             }
         }
         if !self.busy() {
+            let mut by_agent = false;
             loop {
                 let next = self.shared.borrow_mut().incoming.pop_front();
                 match next {
@@ -408,17 +421,82 @@ impl Shell {
                             self.mismatch("after this person's change");
                         }
                     }
-                    Some(Incoming::Steps { steps, author, hash }) => {
+                    Some(Incoming::Agent) => by_agent = true,
+                    Some(Incoming::Steps { mut steps, author, mut hash }) => {
+                        // What the agent's last command put on the slide is still being built: this
+                        // one waits, so the slides are seen made one after another.
+                        if by_agent && self.shared.borrow().ctx.as_ref().is_some_and(deckcraft_ui_egui::agent_swarm::hold) {
+                            let mut s = self.shared.borrow_mut();
+                            s.incoming.push_front(Incoming::Steps { steps, author, hash });
+                            s.incoming.push_front(Incoming::Agent);
+                            break;
+                        }
+                        // An agent's tool call can hold several commands: they run one a frame, as
+                        // they would reach DeckCraft's own window, so each is seen landing. A
+                        // command starts at the step that carries its selection.
+                        let mut rest_follows = false;
+                        if by_agent && let Some(cut) = steps.iter().skip(1).position(|s| s.selection.is_some()) {
+                            let rest = steps.split_off(cut + 1);
+                            let mut s = self.shared.borrow_mut();
+                            s.incoming.push_front(Incoming::Steps { steps: rest, author: author.clone(), hash: hash.take() });
+                            s.incoming.push_front(Incoming::Agent);
+                            s.repaint();
+                            rest_follows = true;
+                        }
+                        let agent = std::mem::take(&mut by_agent);
+                        let ctx = self.shared.borrow().ctx.clone();
+                        // What the agent's slide holds is noted before its command runs, so what
+                        // the command puts there is seen landing.
+                        if agent
+                            && let Some(ctx) = &ctx
+                            && let Some(d) = self.app.session.active()
+                        {
+                            let at = steps.first().and_then(|s| s.selection.as_ref()).map_or(d.selection.slide, |sel| sel.slide);
+                            if let Some(slide) = d.doc.slides.get(at) {
+                                let shapes = slide.shapes.iter().map(|sh| (sh.id.0 as u64, sh.text.as_ref().map(|b| b.text()).unwrap_or_default())).collect();
+                                let slides = d.doc.slides.iter().map(|s| s.id.0 as u64).collect();
+                                deckcraft_ui_egui::agent_swarm::note_before(ctx, (d.uid, slide.id.0 as u64), d.revision, slides, shapes);
+                            }
+                        }
                         let place = sync::place(&self.app.session);
                         let result = sync::replay(&mut self.app.session, &steps, author.as_deref());
                         let got = sync::session_hash(&self.app.session);
+                        // Where the agent's command left it: its slide and the shapes it acted on.
+                        let landed = self.app.session.active().map(|d| (d.selection.slide, d.selection.shapes.iter().map(|id| id.0 as u64).collect::<Vec<u64>>()));
                         if let Some(p) = place {
                             sync::restore(&mut self.app.session, p);
+                        }
+                        if agent
+                            && let Some(ctx) = &ctx
+                            && let Some((slide, shapes)) = landed
+                        {
+                            // A command that changes the presentation is shown; one that only selects
+                            // or goes somewhere is the agent looking.
+                            let spec = steps.last().and_then(|s| deckcraft_engine::cmd::find_command(&s.id));
+                            if spec.is_some_and(|c| !c.undoable) {
+                                deckcraft_ui_egui::agent_swarm::note_quiet(ctx);
+                            } else {
+                                let did = steps.last().map_or("", |s| spec.map_or(s.id.as_str(), |c| c.label));
+                                deckcraft_ui_egui::agent_swarm::note_agent_at(ctx, did, shapes);
+                            }
+                            // The page goes to the slide the agent is on.
+                            if let Some(d) = self.app.session.active_mut()
+                                && d.selection.slide != slide
+                                && slide < d.doc.slides.len()
+                            {
+                                d.selection.slide = slide;
+                                d.selection.shapes.clear();
+                                d.selection.text = None;
+                                d.selection.cells = None;
+                            }
                         }
                         match result {
                             Err(e) => self.mismatch(&e),
                             Ok(()) if hash.as_ref().is_some_and(|h| *h != got) => self.mismatch("after someone else's change"),
                             Ok(()) => {}
+                        }
+                        if rest_follows {
+                            break;
                         }
                     }
                 }
@@ -596,7 +674,7 @@ impl Shell {
     /// Reports where the selected shape is on the canvas when that changes (see `on_target`).
     fn report_target(&mut self, ctx: &egui::Context) {
         let now = (|| {
-            if self.app.show.is_some() || egui::Popup::is_any_open(ctx) || ctx.input(|i| i.pointer.any_down()) {
+            if self.app.show.is_some() || egui::Popup::is_any_open(ctx) || deckcraft_ui_egui::ribbon::peek_open(ctx) || ctx.input(|i| i.pointer.any_down()) {
                 return None;
             }
             let rect = self.app.slide_rect?;

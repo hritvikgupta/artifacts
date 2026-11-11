@@ -91,7 +91,8 @@ export type ChatMessage = {
   created_at: number
 }
 /** A tool the built-in agent called on a request, and whether it worked (null while it runs). */
-export type AgentStep = { tool: string; ok: boolean | null }
+/** A tool call (`ok` null while it runs), or with `say` what the agent said it is doing next. */
+export type AgentStep = { tool: string; ok: boolean | null; say?: string }
 export type InboxEntry = { message_id: string; agent_id: string; status: 'waiting' | 'working' | 'done' | 'failed'; note: string | null; updated_at: number; steps: AgentStep[] }
 export type ChatPage = { messages: ChatMessage[]; inbox: InboxEntry[] }
 /** Each document has its own chat; the space's own chat (no document) is ''. */

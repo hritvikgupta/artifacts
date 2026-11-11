@@ -2,9 +2,21 @@
 import fs from 'node:fs'
 import { z } from 'zod'
 import { run, type ToolContext } from '../util.ts'
+import { instructions as wordcraftInstructions } from '../../words/craft.ts'
+import { instructions as gridcraftInstructions } from '../../sheets/grid.ts'
+import { instructions as deckcraftInstructions } from '../../slides/craft.ts'
 
 export const GUIDE_TOPICS = ['page-design', 'page-games', 'page-3d', 'page-simulations', 'page-art', 'design', 'sheets', 'docs', 'slides', 'maps', 'compare', 'dashboards', 'reports', 'forms', 'diagrams', 'timelines', 'databases', 'catalog', 'kanban', 'polls', 'calendar', 'media', 'scenes', 'weather', 'stocks', 'wikis', 'whiteboards', 'invoices', 'code', 'pages', 'pdfs', 'collaboration'] as const
 const GUIDES = Object.fromEntries(GUIDE_TOPICS.map((t) => [t, fs.readFileSync(new URL(`../../guides/${t}.md`, import.meta.url), 'utf8')]))
+
+// The document editor is WordCraft: its own instructions to agents, word for word, close the docs guide.
+GUIDES.docs += `\n## WordCraft's own instructions\n\nWhat WordCraft itself tells an agent, word for word. Here its tools carry the \`doc_\` prefix and take the document's \`item_id\` (\`execute\` is \`doc_execute\`, \`batch\` is \`doc_batch\`, \`page_layout\` is \`doc_page_layout\`), and Artifacts keeps the file: for \`new_document\` and \`open_document\` use \`create_doc\`, for \`render_page\` use \`render_doc\`, for \`save\` use \`export_doc\`.\n\n${wordcraftInstructions}\n`
+
+// The spreadsheet is GridCraft: its own instructions to agents, word for word, close the sheets guide.
+GUIDES.sheets += `\n## GridCraft's own instructions\n\nWhat GridCraft itself tells an agent, word for word. Here its tools carry the \`sheet_\` prefix and take the sheet's \`item_id\` (\`write_range\` is \`sheet_write_range\`, \`execute_command\` is \`sheet_execute_command\`), and Artifacts keeps the file: for \`open_workbook\` use \`create_sheet\`, for \`save_workbook\` use \`export_sheet\`, for \`undo\` use \`sheet_undo\` (there is no redo).\n\n${gridcraftInstructions}\n`
+
+// The slide editor is DeckCraft: its own instructions to agents, word for word, close the slides guide.
+GUIDES.slides += `\n## DeckCraft's own instructions\n\nWhat DeckCraft itself tells an agent, word for word. Here its tools carry the \`slides_\` prefix and take the deck's \`item_id\` (\`run_command\` is \`slides_run_command\`, \`add_slide\` is \`slides_add_slide\`), and Artifacts keeps the file: for \`new_presentation\` and \`open_presentation\` use \`create_slides\`, for \`save_presentation\` and \`export\` use \`export_slides\`, for \`render_slide\` and \`screenshot\` use \`render_slides\`.\n\n${deckcraftInstructions}\n`
 
 export function registerGuideTools({ server }: ToolContext) {
   server.registerTool(

@@ -31,6 +31,8 @@ interface BookClass {
   /** From a file someone brought; the format follows the name's extension. */
   fromFile(bytes: Uint8Array, name: string, title: string): Book
   toolDefinitions(): string
+  /** GridCraft's own instructions to agents (its MCP server's). */
+  instructions(): string
 }
 
 const require = createRequire(import.meta.url)
@@ -55,6 +57,9 @@ export type ToolDefinition = {
 }
 
 export const toolDefinitions = JSON.parse(Book.toolDefinitions()) as ToolDefinition[]
+
+/** GridCraft's own instructions to agents, as its MCP server gives them. */
+export const instructions = Book.instructions()
 
 /** A chart, picture, shape or slicer on a tab (grid/sync `Object`). */
 export type SheetObject = { tab: string; kind: 'chart' | 'picture' | 'shape' | 'slicer'; id: number; label: string; at: string }

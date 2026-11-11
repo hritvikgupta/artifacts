@@ -43,6 +43,11 @@ export class Deck {
     static fromBytes(bytes: Uint8Array, name: string, title: string): Deck;
     hash(): string;
     /**
+     * DeckCraft's MCP tool definitions (name, description, inputSchema), as JSON.
+     * DeckCraft's own instructions to agents: what its MCP server answers `initialize` with.
+     */
+    static instructions(): string;
+    /**
      * Runs a command that only reads (`document.inspect`, `slide.inspect`, `review.accessibility`…)
      * and returns its answer as JSON. The server's place stays put.
      */
@@ -59,9 +64,6 @@ export class Deck {
      * The slides in order: `[{ index, id, title, hidden }]`.
      */
     slides(): string;
-    /**
-     * DeckCraft's MCP tool definitions (name, description, inputSchema), as JSON.
-     */
     static toolDefinitions(): string;
 }
 

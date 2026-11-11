@@ -123,7 +123,7 @@ function actorFromTaskRow(row: TaskRow | undefined): Actor | null {
   if (!row || !agent || !owner) return null
   const requesterRole = roleIn(row.space_id, row.requester_id)
   if (!requesterRole) return null
-  return { user: owner, agent: agent.name, agentId: agent.id, task: { spaceId: row.space_id, cap: requesterRole, messageId: row.message_id } }
+  return { user: owner, agent: agent.name, agentId: agent.id, task: { spaceId: row.space_id, cap: requesterRole, messageId: row.message_id, requesterId: row.requester_id } }
 }
 
 // ---- inbox and the helper's stream ----
@@ -235,7 +235,8 @@ export function inboxFor(spaceId: string) {
 
 // ---- what the built-in agent is doing on a mention, step by step, while it works ----
 
-export type Step = { tool: string; ok: boolean | null }
+/** A tool call and whether it worked (`ok` null while it runs), or with `say` what the agent said it is doing next. */
+export type Step = { tool: string; ok: boolean | null; say?: string }
 const activity = new Map<string, Step[]>()
 
 /** The steps so far on a mention: shown under it in the chat as they happen. */

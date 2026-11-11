@@ -95,6 +95,7 @@ function DataGridRowImpl<TData extends RowData>({
     >
       {(rowState) => (
         <DataGridRowContent
+          data-row-id={row.id}
           virtualItem={virtualItem}
           rowState={rowState}
           {...props}

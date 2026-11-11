@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import type { HocuspocusProvider } from '@hocuspocus/provider'
 import { type AgentStep, type ChatMessage, type ChatPage, chatKey, type User } from '@/lib/api'
+import { announceAgentWrote } from '@/lib/agentSwarm'
 import { openChannel } from '@/lib/collab'
 
 export type Presence = { user: Pick<User, 'id' | 'name' | 'color'>; itemId: string | null; clientId: number }
 
 /** Refetches whatever another person or an agent just changed, from a channel's change notice. */
 function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
-  const event = JSON.parse(payload) as { type: string; itemId?: string; message?: ChatMessage; messageId?: string; agentId?: string; steps?: AgentStep[] }
+  const event = JSON.parse(payload) as { type: string; itemId?: string; message?: ChatMessage; messageId?: string; agentId?: string; steps?: AgentStep[]; agent?: string; records?: string[] }
   if (event.type === 'chat' && event.message) {
     // The message itself comes along: its chat, if open, adds it without asking the server.
     const message = event.message
@@ -41,6 +42,7 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
     return void queryClient.invalidateQueries({ queryKey: ['responses', event.itemId] })
   }
   if (event.type === 'database' && event.itemId) {
+    if (event.agent && event.records?.length) announceAgentWrote({ itemId: event.itemId, records: event.records })
     queryClient.invalidateQueries({ queryKey: ['database', event.itemId] })
     queryClient.invalidateQueries({ queryKey: ['report'] })
     queryClient.invalidateQueries({ queryKey: ['kanban'] })

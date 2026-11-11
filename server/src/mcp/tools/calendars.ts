@@ -1,4 +1,5 @@
 /** Calendars: events on their days and times — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { addEvents, type Calendar, type CalendarView, changeEvent, COLORS, deleteEvents, type EventInput, resolveCalendar, setView, VIEWS } from '../../calendars/calendar.ts'
 import { createCalendarItem, itemUrl } from '../../items.ts'
@@ -138,7 +139,7 @@ export function registerCalendarTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'calendar')
-        const r = await renderView(item, actor.user.id, { width: 1280, height: 900, max: 1, ...(date ? { params: { date } } : {}) })
+        const r = await renderView(item, viewerOf(actor), { width: 1280, height: 900, max: 1, ...(date ? { params: { date } } : {}) })
         const cal = resolveCalendar(item)
         return withImages({ ...readable(item, cal), checks: checks(cal), page_errors: r.page_errors }, r.images.map((img) => ({ caption: `${item.title}:`, jpeg: img.jpeg })))
       } catch (err) {

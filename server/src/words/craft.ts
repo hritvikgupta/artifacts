@@ -21,6 +21,8 @@ interface WordDocClass {
   /** A .docx, or what the name's extension says: .md, .html, .txt, .odt, .rtf, .doc. */
   fromBytes(bytes: Uint8Array, name: string): WordDoc
   toolDefinitions(): string
+  /** WordCraft's own instructions to agents (its MCP server's). */
+  instructions(): string
 }
 
 const require = createRequire(import.meta.url)
@@ -56,3 +58,6 @@ export type ToolDefinition = {
 }
 
 export const toolDefinitions = JSON.parse(WordDoc.toolDefinitions()) as ToolDefinition[]
+
+/** WordCraft's own instructions to agents, as its MCP server gives them. */
+export const instructions = WordDoc.instructions()

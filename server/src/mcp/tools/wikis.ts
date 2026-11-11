@@ -1,4 +1,5 @@
 /** Wiki pages: Notion-style pages of blocks — make one, read it, change it block by block, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { createWikiItem, itemUrl } from '../../items.ts'
 import { renderView } from '../../render/view.ts'
@@ -95,7 +96,7 @@ export function registerWikiTools({ server, actor }: ToolContext) {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'wiki')
         const height = 860
-        const r = await renderView(item, actor.user.id, { width: 1100, height, max: 3, fromY: ((from_screen ?? 1) - 1) * height })
+        const r = await renderView(item, viewerOf(actor), { width: 1100, height, max: 3, fromY: ((from_screen ?? 1) - 1) * height })
         return withImages(
           { item_id: item.id, title: item.title, url: itemUrl(PUBLIC_URL, item), screens: Math.ceil(r.height / height), page_errors: r.page_errors, ...(r.more_below !== undefined ? { more_below_from_screen: Math.floor(r.more_below / height) + 1 } : {}) },
           r.images.map((img) => ({ caption: `Screen ${Math.floor(img.y / height) + 1}:`, jpeg: img.jpeg })),

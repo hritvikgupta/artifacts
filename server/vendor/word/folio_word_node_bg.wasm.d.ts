@@ -8,6 +8,7 @@ export const doc_callTool: (a: number, b: number, c: number, d: number, e: numbe
 export const doc_figures: (a: number) => [number, number];
 export const doc_fromBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const doc_hash: (a: number) => [number, number];
+export const doc_instructions: () => [number, number];
 export const doc_save: (a: number, b: number, c: number) => [number, number, number, number];
 export const doc_text: (a: number) => [number, number, number, number];
 export const doc_toolDefinitions: () => [number, number];

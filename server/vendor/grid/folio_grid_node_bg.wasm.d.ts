@@ -10,6 +10,7 @@ export const book_fromBytes: (a: number, b: number, c: number, d: number) => [nu
 export const book_fromFile: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const book_fromXlsx: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const book_hash: (a: number) => [number, number];
+export const book_instructions: () => [number, number];
 export const book_objects: (a: number) => [number, number];
 export const book_tabs: (a: number) => [number, number];
 export const book_toCsv: (a: number, b: number, c: number) => [number, number, number, number];

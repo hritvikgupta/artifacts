@@ -21,6 +21,7 @@ import { WikiContext, type WikiLink, wikiSchema } from '@/components/space/wiki/
 import { LinkDialog } from '@/components/space/wiki/LinkDialog'
 import { SlashMenu } from '@/components/space/wiki/SlashMenu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { buildWithSwarm, SWARM_INK } from '@/lib/agentSwarm'
 import { api, atLeast, type Item, type ItemType, type Role, type SpaceDetail, type Thread } from '@/lib/api'
 import { openChannel } from '@/lib/collab'
 import { WIKI_FRAGMENT } from '@shared/wiki-blocks'
@@ -162,6 +163,117 @@ function Editor({ item, role, provider, me, items, threads, activeThreadId, onFo
     }),
     [provider],
   )
+
+  // What an agent writes on the page, shown being built. The server names the blocks a change will
+  // write (in its awareness state) just before it writes them: each is hidden as it arrives, then
+  // framed and typed in from a layer above the editor (which puts back anything else changes in
+  // its own text), and shown again once its build is done, one block after another.
+  useEffect(() => {
+    const awareness = provider.awareness
+    if (!awareness) return
+    const seen = new Map<number, number>()
+    const stops: Array<() => void> = []
+    const timers: number[] = []
+    const hidden = new Map<string, HTMLStyleElement>()
+    const show = (id: string) => {
+      hidden.get(id)?.remove()
+      hidden.delete(id)
+    }
+    const hide = (id: string) => {
+      if (hidden.has(id)) return
+      const rule = document.createElement('style')
+      rule.textContent = `.bn-block-outer[data-id="${CSS.escape(id)}"] > .bn-block { visibility: hidden }`
+      document.head.appendChild(rule)
+      hidden.set(id, rule)
+      // Never left hidden, whatever happens to the build.
+      timers.push(window.setTimeout(() => show(id), 60_000))
+    }
+    // Changes made before the page opened are shown already.
+    for (const [client, state] of awareness.getStates()) {
+      const change = (state as { change?: unknown }).change
+      if (typeof change === 'number') seen.set(client, change)
+    }
+    const kinds: Record<string, string> = { heading: 'Heading', paragraph: 'Text', bulletListItem: 'List item', numberedListItem: 'List item', checkListItem: 'To-do', quote: 'Quote', codeBlock: 'Code', table: 'Table', image: 'Picture', callout: 'Callout', subpage: 'Page' }
+    const build = (ids: string[], tries: number) => {
+      const root = frame.current
+      if (!root) return ids.forEach(show)
+      const found = ids.flatMap((id) => {
+        const el = root.querySelector<HTMLElement>(`.bn-block-outer[data-id="${CSS.escape(id)}"]`)
+        return el ? [el] : []
+      })
+      // The blocks arrive in their own message, just after the agent's state: wait for them.
+      if (found.length < ids.length && tries < 15) {
+        timers.push(window.setTimeout(() => build(ids, tries + 1), 120))
+        return
+      }
+      if (!found.length) return ids.forEach(show)
+      for (const id of ids) if (!found.some((el) => el.dataset.id === id)) show(id)
+      if (getComputedStyle(root).position === 'static') root.style.position = 'relative'
+      const base = root.getBoundingClientRect()
+      const made: HTMLElement[] = []
+      const parts = found.map((el) => {
+        const id = el.dataset.id ?? ''
+        const content = el.querySelector<HTMLElement>(':scope > .bn-block > .bn-block-content') ?? el
+        const words = content.querySelector<HTMLElement>('.bn-inline-content') ?? content
+        const r = content.getBoundingClientRect()
+        const at = words.getBoundingClientRect()
+        const look = getComputedStyle(words)
+        const box = document.createElement('div')
+        Object.assign(box.style, {
+          position: 'absolute',
+          left: `${r.left - base.left}px`,
+          top: `${r.top - base.top}px`,
+          width: `${r.width}px`,
+          height: `${r.height}px`,
+          fontFamily: look.fontFamily,
+          fontSize: look.fontSize,
+          fontWeight: look.fontWeight,
+          fontStyle: look.fontStyle,
+          color: look.color,
+          lineHeight: look.lineHeight,
+          letterSpacing: look.letterSpacing,
+          paddingLeft: `${at.left - r.left}px`,
+          paddingTop: `${Math.max(0, at.top - r.top)}px`,
+          pointerEvents: 'none',
+          zIndex: '5',
+        })
+        box.textContent = words.textContent ?? ''
+        root.appendChild(box)
+        made.push(box)
+        const kind = el.querySelector('[data-content-type]')?.getAttribute('data-content-type') ?? ''
+        // Built: the block itself takes its place, in its own look (bullets, pictures, colours).
+        const built = () => {
+          show(id)
+          box.remove()
+        }
+        return { el: box, label: kinds[kind] ?? 'Block', built }
+      })
+      stops.push(
+        buildWithSwarm(root, parts, SWARM_INK.wiki, () => {
+          for (const m of made) m.remove()
+          found.forEach((el) => show(el.dataset.id ?? ''))
+        }),
+      )
+    }
+    const onChange = () => {
+      for (const [client, state] of awareness.getStates()) {
+        const s = state as { user?: { agent?: boolean }; wrote?: unknown; change?: unknown }
+        if (!s.user?.agent || typeof s.change !== 'number' || !Array.isArray(s.wrote) || seen.get(client) === s.change) continue
+        seen.set(client, s.change)
+        const ids = s.wrote.filter((x): x is string => typeof x === 'string')
+        // Hidden before they arrive, so they are never seen all at once.
+        ids.forEach(hide)
+        timers.push(window.setTimeout(() => build(ids, 0), 80))
+      }
+    }
+    awareness.on('change', onChange)
+    return () => {
+      awareness.off('change', onChange)
+      for (const t of timers) clearTimeout(t)
+      for (const stop of stops) stop()
+      for (const id of [...hidden.keys()]) show(id)
+    }
+  }, [provider, frame])
 
   const addBlock = (block: PartialBlock<typeof wikiSchema.blockSchema>) => insertOrUpdateBlockForSlashMenu(editor, block as never)
 

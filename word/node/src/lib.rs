@@ -20,7 +20,7 @@ fn start() {
 
 /// WordCraft's MCP tools that work on Folio's document. The others open, list or save files, or
 /// need WordCraft's own window (screenshot, click, key): Folio keeps the document and shows it.
-const TOOLS: &[&str] = &["list_commands", "execute", "batch", "type_text", "select_text", "get_text", "inspect_document", "render_page"];
+const TOOLS: &[&str] = &["list_commands", "execute", "batch", "type_text", "select_text", "get_text", "inspect_document", "insert_table", "page_layout", "render_page"];
 
 #[wasm_bindgen]
 pub struct Doc {
@@ -151,6 +151,13 @@ impl Doc {
             .map(|a| a.iter().filter(|t| t.get("name").and_then(Value::as_str).is_some_and(|n| TOOLS.contains(&n))).cloned().collect())
             .unwrap_or_default();
         Value::Array(kept).to_string()
+    }
+
+    /// WordCraft's own instructions to agents: what its MCP server answers `initialize` with.
+    pub fn instructions() -> String {
+        let mut server = wordcraft_mcp::Server::new(Box::new(Headless::default()));
+        let reply = server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}));
+        reply.and_then(|r| r["result"]["instructions"].as_str().map(str::to_string)).unwrap_or_default()
     }
 
     /// The pictures, charts, diagrams, shapes, text boxes and groups in the body, in reading order

@@ -1,4 +1,5 @@
 /** Dashboards and reports: tiles reading the space's sheets — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { cleanDashboardLook, cleanTile, cleanTiles, COLS, dashboardData, type DashboardData, findTile, flow, pack, resolveDashboard, type ResolvedTile, fitNumbers, PALETTES, saveDashboard, SCALES, tableHeight, type Tile, TILE_KINDS } from '../../dashboards/dashboard.ts'
 import { createDashboardItem, itemUrl } from '../../items.ts'
@@ -224,7 +225,7 @@ export function registerDashboardTools({ server, actor }: ToolContext) {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'dashboard')
         const height = 900
-        const r = await renderView(item, actor.user.id, { width: 1280, height, max: 3, fromY: ((from_screen ?? 1) - 1) * height })
+        const r = await renderView(item, viewerOf(actor), { width: 1280, height, max: 3, fromY: ((from_screen ?? 1) - 1) * height })
         const all = resolveDashboard(item)
         const resolved = all.tiles
         return withImages(

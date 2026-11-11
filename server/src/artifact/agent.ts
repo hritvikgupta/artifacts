@@ -40,8 +40,8 @@ import { helperConnected } from '../presence.ts'
 import { selectionForPrompt } from '../selection.ts'
 import { webSearch } from './web.ts'
 
-const MODEL = 'deepseek/deepseek-v4.1-flash'
-// DeepSeek through OpenRouter. The key is read on each request (server/.env.local), not when this file loads.
+const MODEL = 'tencent/hy4'
+// Tencent HY4 through OpenRouter. The key is read on each request (server/.env.local), not when this file loads.
 const openrouter = createOpenAICompatible({
   name: 'openrouter',
   baseURL: 'https://openrouter.ai/api/v1',
@@ -214,6 +214,12 @@ function chatTurn(m: Mention, said: ChatMessage[]) {
   }
   const role = m.from.role === 'owner' ? 'edit' : m.from.role
   lines.push('', `${m.from.name} (${m.from.role} access) @mentioned you in the last message: work on it now. You can do only what ${m.from.name} may do here (${role}).`)
+  if (m.item) {
+    lines.push(
+      '',
+      `This was asked in the chat of "${m.item.title}" (item_id ${m.item.id}): that item is what the request is about. Change, restyle, reformat or convert it in place with its item_id, so ${m.from.name} watches it change. Do not make another item for it: create a new one only when the request asks for a new, separate or second item or a copy by name.`,
+    )
+  }
   if (m.selection && m.item) lines.push('', `${m.from.name} sent it with this selected in "${m.item.title}"; that is what "this" or "it" in the request means: ${selectionForPrompt(m.selection)}`)
   return lines.join('\n')
 }
@@ -310,8 +316,19 @@ async function turn(m: Mention) {
       },
     })
     // Every tool call shows under the request as it happens, then whether it worked.
+    // What it says before a round of tool calls ("The outline is in; now the introduction.") shows
+    // too, above those calls. The words of its last step are its answer, posted as the reply.
+    let saying = ''
     for await (const part of result.fullStream) {
-      if (part.type === 'tool-call') live.push({ tool: part.toolName, ok: null })
+      if (part.type === 'text-delta') {
+        saying += part.text
+        continue
+      }
+      if (part.type === 'tool-call') {
+        if (saying.trim()) live.push({ tool: '', ok: true, say: saying.trim().slice(0, 600) })
+        saying = ''
+        live.push({ tool: part.toolName, ok: null })
+      }
       else if (part.type === 'tool-result' || part.type === 'tool-error') {
         const step = live.findLast((s) => s.tool === part.toolName && s.ok === null)
         if (step) step.ok = part.type === 'tool-result'

@@ -8,7 +8,9 @@ everyone's open document at once.
 
 The tools: `create_doc`, `read_doc`, `render_doc`, `export_doc`, `doc_undo`, and WordCraft's own
 editing tools: `doc_select_text`, `doc_type_text`, `doc_execute` (any command), `doc_batch` (several
-commands in one call), `doc_get_text`, `doc_inspect_document`, `doc_list_commands`.
+commands in one call), `doc_insert_table`, `doc_get_text`, `doc_inspect_document`,
+`doc_list_commands`, and `doc_page_layout` (a page as WordCraft laid it out). WordCraft's own
+instructions for them are at the end of this guide: follow them.
 
 ## Order of work
 

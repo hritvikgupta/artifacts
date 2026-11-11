@@ -15,6 +15,10 @@ export class DeckEditor {
     /**
      * Applies steps someone else made (JSON array), in order after any queued before.
      */
+    agent_step(): void;
+    /**
+     * Applies steps someone else made (JSON array), in order after any queued before.
+     */
     apply(steps_json: string, author?: string | null, hash?: string | null): void;
     destroy(): void;
     /**
@@ -116,6 +120,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_deckeditor_free: (a: number, b: number) => void;
     readonly deckeditor_addFont: (a: number, b: number) => number;
+    readonly deckeditor_agent_step: (a: number) => void;
     readonly deckeditor_apply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly deckeditor_destroy: (a: number) => void;
     readonly deckeditor_fontsChanged: (a: number) => void;
@@ -142,11 +147,11 @@ export interface InitOutput {
     readonly start_module: () => void;
     readonly wasm_bindgen__convert__closures_____invoke__h476f441f9c01a34c: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_29: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_30: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_31: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h9c86a4cd8ca5bd5b_32: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h1e169506d23c5f22: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen__convert__closures_____invoke__h1e169506d23c5f22_28: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__h1e169506d23c5f22_29: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h793b902a921db632: (a: number, b: number) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__he8d981785af5cf71: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

@@ -1,4 +1,5 @@
 /** Polls: a question, options, people's votes kept in a sheet or a database table — make one, read its results, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { createPollItem, itemUrl } from '../../items.ts'
 import { applyPollOps, cleanOptions, cleanSettings, moveVotes, type OptionInput, type PollOp, pollData, pollResults, type Settings } from '../../polls/polls.ts'
@@ -170,7 +171,7 @@ export function registerPollTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'poll')
-        const r = await renderView(item, actor.user.id, { params: {}, width: 1280, height: 860, max: 2 })
+        const r = await renderView(item, viewerOf(actor), { params: {}, width: 1280, height: 860, max: 2 })
         const shots = r.images.map((img, i) => ({ caption: `The poll${r.images.length > 1 ? `, part ${i + 1}` : ''}:`, jpeg: img.jpeg }))
         return withImages({ url: itemUrl(PUBLIC_URL, item), checks: checks(item), page_errors: r.page_errors }, shots)
       } catch (err) {

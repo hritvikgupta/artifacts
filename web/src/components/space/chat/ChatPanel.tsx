@@ -9,7 +9,7 @@ import { AgentAvatar } from '@/components/space/AgentAvatar'
 import { ChatComposer, type Outgoing } from './ChatComposer'
 import { MessageBody, MessageLine } from './MessageBody'
 import type { Candidate } from './MentionList'
-import { AGENT_KIND_LABEL, type ChatAnchor, api, atLeast, type ChatMessage, type ChatPage, chatKey, type InboxEntry, type Item, type Role, type SpaceDetail } from '@/lib/api'
+import { AGENT_KIND_LABEL, type ChatAnchor, api, atLeast, type ChatMessage, type AgentStep, type ChatPage, chatKey, type InboxEntry, type Item, type Role, type SpaceDetail } from '@/lib/api'
 import { initials } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -57,6 +57,48 @@ const STEPS_ICON = (
   </svg>
 )
 
+/** "Used Read doc, Doc batch and 3 more": the tools of one round, each named once. */
+function usedLine(tools: AgentStep[]) {
+  const names = [...new Set(tools.map((t) => stepLabel(t.tool)))]
+  const shown = names.slice(0, 2).join(', ')
+  return names.length > 2 ? `Used ${shown} and ${names.length - 2} more` : `Used ${names.join(' and ')}`
+}
+
+/**
+ * An agent's work as it happens, the way a person follows it: each thing it says it is doing, and
+ * under it one line for the tools of that round, which opens to the full trace (Beautiful UI's Steps).
+ */
+function WorkTrace({ name, steps }: { name: string; steps: AgentStep[] }) {
+  const rounds: Array<{ say?: string; tools: AgentStep[] }> = []
+  for (const s of steps) {
+    if (s.say) rounds.push({ say: s.say, tools: [] })
+    else if (rounds.length) rounds[rounds.length - 1].tools.push(s)
+    else rounds.push({ tools: [s] })
+  }
+  return (
+    <div className="space-y-2">
+      {rounds.map((r, i) => {
+        const running = i === rounds.length - 1
+        return (
+          <div key={i} className="space-y-1">
+            {r.say && <p className="text-[13.5px] leading-relaxed text-ink">{r.say}</p>}
+            {r.tools.length > 0 && (
+              <ThinkingState
+                variant="Steps"
+                working={running}
+                active={running ? `${name} is working` : usedLine(r.tools)}
+                done={usedLine(r.tools)}
+                icon={STEPS_ICON}
+                rows={r.tools.map((s, j) => ({ id: String(j), primary: stepLabel(s.tool), state: s.ok === null ? 'running' : s.ok ? 'done' : 'error' }))}
+              />
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * Under a person's @mention: where each agent they asked stands, in Beautiful UI's pieces. Its loader (with the time since
  * the request) until the agent's first step, then its Steps trace: a spinner on the step it is on, a muted check on each
@@ -74,17 +116,7 @@ function MentionStatus({ message, inbox, agents }: { message: ChatMessage; inbox
         if (!entry || entry.status === 'done') return null
         if (entry.status === 'working') {
           if (!entry.steps.length) return <LoadingState key={m.id} label={`${m.name} is working`} since={since} />
-          return (
-            <ThinkingState
-              key={m.id}
-              variant="Steps"
-              working
-              active={`${m.name} is working`}
-              done={`${m.name} worked`}
-              icon={STEPS_ICON}
-              rows={entry.steps.map((s, i) => ({ id: String(i), primary: stepLabel(s.tool), state: s.ok === null ? 'running' : s.ok ? 'done' : 'error' }))}
-            />
-          )
+          return <WorkTrace key={m.id} name={m.name} steps={entry.steps} />
         }
         if (entry.status === 'failed') {
           return (

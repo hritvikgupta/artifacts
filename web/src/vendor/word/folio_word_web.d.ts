@@ -8,6 +8,11 @@ export class WordEditor {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * An agent is about to change the document (`what`: its name): the steps that follow are
+     * shown being built by the swarm of cursors.
+     */
+    agent_step(what: string): void;
+    /**
      * Applies steps someone else made (JSON array), in order after any queued before.
      */
     apply(steps_json: string, author?: string | null, hash?: string | null): void;
@@ -93,6 +98,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_wordeditor_free: (a: number, b: number) => void;
     readonly start_module: () => void;
+    readonly wordeditor_agent_step: (a: number, b: number, c: number) => void;
     readonly wordeditor_apply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly wordeditor_destroy: (a: number) => void;
     readonly wordeditor_load: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -114,12 +120,12 @@ export interface InitOutput {
     readonly wordeditor_verify: (a: number, b: number, c: number) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h00e84a97f109b819: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_24: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_25: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_26: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h376f209e406543f9_27: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h0d61e5639b3fb639: (a: number, b: number) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_23: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__hc6512892a71cca70_24: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h79bdddd1cb613d6d: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

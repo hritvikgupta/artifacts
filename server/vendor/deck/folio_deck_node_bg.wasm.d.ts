@@ -10,6 +10,7 @@ export const deck_checks: (a: number) => [number, number, number, number];
 export const deck_findText: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const deck_fromBytes: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const deck_hash: (a: number) => [number, number];
+export const deck_instructions: () => [number, number];
 export const deck_query: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const deck_renderSlide: (a: number, b: number, c: number) => [number, number, number, number];
 export const deck_save: (a: number, b: number, c: number) => [number, number, number, number];

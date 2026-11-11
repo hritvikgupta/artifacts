@@ -314,6 +314,8 @@ pub fn content_hash(wb: &Workbook) -> String {
     let mut top = wb.clone();
     top.sheets.clear();
     top.styles = Default::default();
+    // Which tab is showing is each copy's own (a person's, the agent's): not part of what was entered.
+    top.set_active_sheet(0);
     feed(&mut h, &top);
     for sheet in &wb.sheets {
         let mut props = Sheet::clone(sheet);

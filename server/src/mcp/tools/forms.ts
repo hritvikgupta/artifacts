@@ -1,4 +1,5 @@
 /** Forms and surveys: make one, read it, change it, read the answers, keep them in a sheet, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { checkQuestions, cleanLook, cleanQuestion, cleanQuestions, findQuestion, formData, type FormData, isAsked, QUESTION_TYPES, responseCount, responses, saveForm, storeMedia, summarize } from '../../forms/form.ts'
 import { linkSheet } from '../../forms/sheet.ts'
@@ -211,7 +212,7 @@ export function registerFormTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor, view === 'responses' ? 'edit' : 'view')
         expectKind(item, 'form')
-        const r = await renderView(item, actor.user.id, { params: { view: view ?? 'form' }, width: 1100, height: 900, max: 3 })
+        const r = await renderView(item, viewerOf(actor), { params: { view: view ?? 'form' }, width: 1100, height: 900, max: 3 })
         const data = formData(item)
         return withImages(
           { url: itemUrl(PUBLIC_URL, item), questions: data.questions.filter(isAsked).length, responses: responseCount(item.id), checks: checks(data), page_errors: r.page_errors, ...(r.more_below !== undefined ? { more_below: true } : {}) },

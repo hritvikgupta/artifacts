@@ -1,4 +1,5 @@
 /** Invoices: make one, read it, change it, mark it paid, see it; and where the space lists its invoices. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { createInvoiceItem, type InvoiceChanges, itemUrl, type LineInput } from '../../items.ts'
 import { invoiceData, markPaid, paymentOf, unmarkPaid, updateInvoice } from '../../invoices/invoice.ts'
@@ -190,7 +191,7 @@ export function registerInvoiceTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'invoice')
-        const r = await renderView(item, actor.user.id, { width: 1280, height: 900, max: 2 })
+        const r = await renderView(item, viewerOf(actor), { width: 1280, height: 900, max: 2 })
         return withImages({ ...(await readable(item)), page_errors: r.page_errors }, r.images.map((img, i) => ({ caption: `Screen ${i + 1}:`, jpeg: img.jpeg })))
       } catch (err) {
         return failure(err)

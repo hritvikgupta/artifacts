@@ -1,4 +1,5 @@
 /** 3D scenes: objects, models, lights and motion in space — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { requireSpace, requireItem, type Item, updateItem } from '../../spaces.ts'
 import { createSceneItem, itemUrl } from '../../items.ts'
@@ -223,7 +224,7 @@ export function registerSceneTools({ server, actor }: ToolContext) {
         const SIDES = ['camera', 'front', 'back', 'left', 'right', 'top']
         for (const s of sides) if (!SIDES.includes(s) && !findView(scene, s)) throw new Error(`"${s}" is not a side (${SIDES.join(', ')}) or a saved view (${scene.views.map((v) => v.name).join(', ') || 'none saved'}).`)
         // One page draws every side: its shaders compile once (slow when the CPU draws, as on the server).
-        const r = await renderView(item, actor.user.id, { width: 1280, height: 800, max: 1, params: { view: sides[0] }, more: sides.slice(1).map((view) => ({ view })), readyTimeout: 90_000 })
+        const r = await renderView(item, viewerOf(actor), { width: 1280, height: 800, max: 1, params: { view: sides[0] }, more: sides.slice(1).map((view) => ({ view })), readyTimeout: 90_000 })
         const shots = [{ side: sides[0], images: r.images, facts: r.facts }, ...(r.more ?? []).map((m) => ({ side: m.params.view, images: m.images, facts: m.facts }))]
         const seen = shots.flatMap(({ facts }) => ((facts?.checks as string[] | undefined) ?? []))
         return withImages(

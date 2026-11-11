@@ -15,7 +15,7 @@
 //! The document lives on Folio's server, so WordCraft's File page (New, Open, Save, Recent) is left
 //! out: whatever would open it opens Folio's menu instead, and Folio's document stays the one open.
 //! Folio's own bar shares the document and holds its comments, and a person's role decides whether
-//! they edit, so WordCraft's Share, Editing and Comments buttons are hidden.
+//! they edit, so WordCraft's strip leaves its Share, Editing and Comments buttons out (`strip_buttons`).
 //!
 //! The browser services (file pickers, dropped files, downloads) follow WordCraft's own web shell,
 //! `apps/wordcraft-web/src/web.rs`.
@@ -42,6 +42,8 @@ fn start_module() {
 /// later steps run.
 enum Incoming {
     Steps { steps: Vec<Step>, author: Option<String>, hash: Option<String> },
+    /// The steps that follow are an agent's: the swarm shows them, at the agent's caret.
+    Agent,
     Verify(String),
 }
 
@@ -134,8 +136,14 @@ impl WordEditor {
                         let mut app = WordApp::new(sync::blank(), services(inbox.clone(), cc.egui_ctx.clone()));
                         app.autosave = false;
                         app.ui.backstage = false;
+                        // The page first, as a reader sees it: the ribbon is collapsed to its tabs;
+                        // a tab shows its groups over the page, and the strip's arrow pins them.
+                        app.ui.ribbon_collapsed = true;
+                        // Artifacts shares, comments and sets the mode itself: the strip leaves those
+                        // buttons out, and its tabs get the whole row.
+                        app.strip_buttons = false;
                         folio_look(&mut app);
-                        Ok(Box::new(Shell { app, inbox, shared, loaded: false, doc: None, mark: None, before: None, input: false, blocked: false, marked: None, selection: None, target: None, start: None, hidden: Vec::new() }))
+                        Ok(Box::new(Shell { app, inbox, shared, loaded: false, doc: None, mark: None, before: None, input: false, blocked: false, marked: None, selection: None, target: None, start: None }))
                     }),
                 )
                 .await?;
@@ -148,6 +156,15 @@ impl WordEditor {
         let mut s = self.shared.borrow_mut();
         s.load = Some((bytes, hash));
         s.incoming.clear();
+        s.repaint();
+    }
+
+    /// An agent is about to change the document (`what`: its name): the steps that follow are
+    /// shown being built by the swarm of cursors.
+    pub fn agent_step(&self, what: String) {
+        let _ = what;
+        let mut s = self.shared.borrow_mut();
+        s.incoming.push_back(Incoming::Agent);
         s.repaint();
     }
 
@@ -295,8 +312,6 @@ struct Shell {
     target: Option<[f32; 4]>,
     /// The selection when this frame began, and whether WordCraft's Comments pane was open.
     start: Option<(wordcraft_engine::Selection, bool)>,
-    /// Where WordCraft's hidden buttons were in the last frame: the pointer is kept away from there.
-    hidden: Vec<egui::Rect>,
 }
 
 impl Shell {
@@ -343,6 +358,7 @@ impl Shell {
                 Err(e) => self.mismatch(&format!("could not open the document: {e}")),
             }
         }
+        let mut by_agent = false;
         loop {
             let next = self.shared.borrow_mut().incoming.pop_front();
             match next {
@@ -352,15 +368,47 @@ impl Shell {
                         self.mismatch("after this person's change");
                     }
                 }
-                Some(Incoming::Steps { steps, author, hash }) => {
+                Some(Incoming::Agent) => by_agent = true,
+                Some(Incoming::Steps { mut steps, author, mut hash }) => {
+                    // What the agent's last command wrote is still being built: this one waits,
+                    // so its work is seen landing one thing after another.
+                    if by_agent && self.shared.borrow().ctx.as_ref().is_some_and(wordcraft_ui_egui::swarm::hold) {
+                        let mut s = self.shared.borrow_mut();
+                        s.incoming.push_front(Incoming::Steps { steps, author, hash });
+                        s.incoming.push_front(Incoming::Agent);
+                        break;
+                    }
+                    // An agent's tool call can hold several commands (a batch): they run one a
+                    // frame, as they would reach WordCraft's own window, so each is seen landing.
+                    // A command starts at the step that carries its selection.
+                    let mut rest_follows = false;
+                    if by_agent && let Some(cut) = steps.iter().skip(1).position(|s| s.selection.is_some()) {
+                        let rest = steps.split_off(cut + 1);
+                        let mut s = self.shared.borrow_mut();
+                        s.incoming.push_front(Incoming::Steps { steps: rest, author: author.clone(), hash: hash.take() });
+                        s.incoming.push_front(Incoming::Agent);
+                        s.repaint();
+                        rest_follows = true;
+                    }
                     let place = sync::place(&self.app.session);
                     let result = sync::replay(&mut self.app.session, &steps, author.as_deref());
                     let got = sync::session_hash(&self.app.session);
+                    if std::mem::take(&mut by_agent)
+                        && let Some(ctx) = self.shared.borrow().ctx.clone()
+                    {
+                        // What WordCraft calls the command, and where it left the agent's caret
+                        // (before this person's own place is put back).
+                        let did = steps.last().map_or("", |s| self.app.session.registry.get(&s.id).map_or(s.id.as_str(), |c| c.label));
+                        wordcraft_ui_egui::swarm::note_agent_at(&ctx, did, self.app.session.sel.focus.clone());
+                    }
                     sync::restore(&mut self.app.session, place);
                     match result {
                         Err(e) => self.mismatch(&e),
                         Ok(()) if hash.as_ref().is_some_and(|h| *h != got) => self.mismatch("after someone else's change"),
                         Ok(()) => {}
+                    }
+                    if rest_follows {
+                        break;
                     }
                 }
             }
@@ -552,38 +600,6 @@ impl Shell {
         }
     }
 
-    /// WordCraft's Share, Editing (mode) and Comments buttons at the right end of its tab strip.
-    /// WordCraft has no setting for them, so once it has laid the frame out they are found (the
-    /// group of widgets furthest right in the strip), what they painted is taken back, keyboard
-    /// focus is moved off them, and `raw_input_hook` keeps the pointer away from where they are.
-    fn hide_buttons(&mut self, ctx: &egui::Context, full: egui::Rect) {
-        let strip = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), TAB_STRIP));
-        let widgets: Vec<egui::WidgetRect> = ctx.viewport(|v| {
-            v.this_pass.widgets.layers().flat_map(|(_, w)| w.iter().copied()).filter(|w| w.sense.senses_click() && strip.contains_rect(w.rect)).collect()
-        });
-        let last = widgets.iter().max_by(|a, b| a.rect.max.x.total_cmp(&b.rect.max.x));
-        let group: Vec<egui::WidgetRect> = last.map(|l| widgets.iter().filter(|w| w.parent_id == l.parent_id).copied().collect()).unwrap_or_default();
-        if group.len() != 3 {
-            // Not the three buttons as WordCraft draws them (another WordCraft, or nothing laid out):
-            // nothing is hidden rather than the wrong thing.
-            if !self.hidden.is_empty() {
-                log::warn!("WordCraft's Share, Editing and Comments buttons not found ({} in the group)", group.len());
-            }
-            self.hidden.clear();
-            return;
-        }
-        let rects: Vec<egui::Rect> = group.iter().map(|w| w.rect.union(w.interact_rect)).collect();
-        unpaint(ctx, group[0].layer_id, &rects);
-        ctx.memory_mut(|m| {
-            for w in &group {
-                if m.focused() == Some(w.id) {
-                    m.surrender_focus(w.id);
-                }
-            }
-        });
-        self.hidden = rects;
-    }
-
     /// WordCraft's File page is for files on a computer: whatever opened it opens Folio's menu
     /// instead, and the pass that drew it is discarded, so it never shows.
     fn leave_file_page(&mut self, ctx: &egui::Context) {
@@ -607,7 +623,6 @@ impl eframe::App for Shell {
     /// Dropped files are read asynchronously (browsers can't read them at once) and arrive through
     /// the inbox, as in WordCraft's own web shell.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        keep_pointer_away(raw, &self.hidden);
         self.input = !raw.events.is_empty() || !raw.dropped_files.is_empty();
         for f in std::mem::take(&mut raw.dropped_files) {
             let inbox = self.inbox.clone();
@@ -641,7 +656,6 @@ impl eframe::App for Shell {
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(laid_out));
         inner.set_clip_rect(full);
         self.app.ui(&mut inner);
-        self.hide_buttons(ui.ctx(), full);
         self.leave_file_page(ui.ctx());
         self.after_frame();
         self.report_target(ui.ctx());
@@ -651,7 +665,7 @@ impl eframe::App for Shell {
 impl Shell {
     /// Reports where the selection is on the canvas when that changes (see `on_target`).
     fn report_target(&mut self, ctx: &egui::Context) {
-        let busy = egui::Popup::is_any_open(ctx) || ctx.input(|i| i.pointer.any_down()) || self.app.dialog.is_some() || self.app.canvas.context_menu_open;
+        let busy = egui::Popup::is_any_open(ctx) || wordcraft_ui_egui::ribbon::peek_open(ctx) || ctx.input(|i| i.pointer.any_down()) || self.app.dialog.is_some() || self.app.canvas.context_menu_open;
         let now = if busy || self.app.session.sel.is_collapsed() {
             None
         } else {
@@ -683,44 +697,6 @@ fn figure_json(figure: Option<&sync::Figure>) -> String {
 
 /// The height of WordCraft's title bar in a browser (`chrome::title_bar`, not the macOS one).
 const TITLE_BAR: f32 = 38.0;
-/// The height of WordCraft's tab strip, below the title bar (`ribbon.rs`).
-const TAB_STRIP: f32 = 30.0;
-
-/// Takes back what was painted this frame on `layer` entirely inside one of `rects`.
-fn unpaint(ctx: &egui::Context, layer: egui::LayerId, rects: &[egui::Rect]) {
-    ctx.graphics_mut(|g| {
-        let list = g.entry(layer);
-        let inside: Vec<usize> = list
-            .all_entries()
-            .enumerate()
-            .filter(|(_, s)| {
-                let b = s.shape.visual_bounding_rect();
-                b.is_positive() && rects.iter().any(|r| r.expand(1.0).contains_rect(b))
-            })
-            .map(|(i, _)| i)
-            .collect();
-        for i in inside {
-            list.mutate_shape(egui::layers::ShapeIdx(i), |s| s.clip_rect = egui::Rect::NOTHING);
-        }
-    });
-}
-
-/// Keeps clicks, touches and hovering off `rects`: a press there is dropped, and the pointer
-/// moving there counts as leaving (so nothing there highlights or shows a tooltip).
-fn keep_pointer_away(raw: &mut egui::RawInput, rects: &[egui::Rect]) {
-    if rects.is_empty() {
-        return;
-    }
-    let hit = |p: egui::Pos2| rects.iter().any(|r| r.contains(p));
-    raw.events.retain_mut(|e| match e {
-        egui::Event::PointerButton { pos, .. } | egui::Event::Touch { pos, .. } => !hit(*pos),
-        egui::Event::PointerMoved(p) if hit(*p) => {
-            *e = egui::Event::PointerGone;
-            true
-        }
-        _ => true,
-    });
-}
 
 /// The ribbon tabs a Folio document shows; WordCraft's others (Draw, Design, Mailings, Developer,
 /// Zotero, Help) are hidden. File stays: it opens Folio's menu.

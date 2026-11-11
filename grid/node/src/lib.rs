@@ -154,6 +154,13 @@ impl Book {
     }
 
     /// GridCraft's MCP tool definitions (name, description, inputSchema), as JSON.
+    /// GridCraft's own instructions to agents: what its MCP server answers `initialize` with.
+    pub fn instructions() -> String {
+        let mut server = gridcraft_mcp::Server::new(Box::new(Headless::with_session(sync::blank("Sheet"))));
+        let reply = server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}));
+        reply.and_then(|r| r["result"]["instructions"].as_str().map(str::to_string)).unwrap_or_default()
+    }
+
     #[wasm_bindgen(js_name = toolDefinitions)]
     pub fn tool_definitions() -> String {
         Value::Array(tool_definitions()).to_string()

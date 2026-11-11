@@ -10,13 +10,15 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
+# WordCraft as the app outside runs it: the local clone ~/wordcraft (branch agent-first, with the
+# agent layout harness and the swarm effect). Not on GitHub yet, so this builds only here.
 [workspace.dependencies]
 folio-word-sync = { path = "sync" }
-wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "d522bfd8b19168aabcd9a64d588397c519c393f9" }
-wordcraft-ui-egui = { git = "https://github.com/storytold/wordcraft", rev = "d522bfd8b19168aabcd9a64d588397c519c393f9" }
-wordcraft-mcp = { git = "https://github.com/storytold/wordcraft", rev = "d522bfd8b19168aabcd9a64d588397c519c393f9" }
-wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "d522bfd8b19168aabcd9a64d588397c519c393f9" }
-wordcraft-fonts = { git = "https://github.com/storytold/wordcraft", rev = "d522bfd8b19168aabcd9a64d588397c519c393f9" }
+wordcraft-engine = { path = "../../wordcraft/crates/engine" }
+wordcraft-ui-egui = { path = "../../wordcraft/crates/ui-egui" }
+wordcraft-mcp = { path = "../../wordcraft/crates/mcp" }
+wordcraft-doc = { path = "../../wordcraft/crates/doc" }
+wordcraft-fonts = { path = "../../wordcraft/crates/fonts" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 log = "0.4"
@@ -36,9 +38,9 @@ codegen-units = 1
 debug = 0
 
 # WordCraft builds against its own forks of the egui family, winit and krilla; a dependent
-# workspace must carry the same patches (copied from WordCraft's Cargo.toml at the revision above).
+# workspace must carry the same patches (copied from WordCraft's Cargo.toml).
 [patch.crates-io]
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "1b34eba41e62138fc2438d2734523b302840b45d" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }

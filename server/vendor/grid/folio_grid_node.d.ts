@@ -42,6 +42,11 @@ export class Book {
     static fromXlsx(bytes: Uint8Array, title: string): Book;
     hash(): string;
     /**
+     * GridCraft's MCP tool definitions (name, description, inputSchema), as JSON.
+     * GridCraft's own instructions to agents: what its MCP server answers `initialize` with.
+     */
+    static instructions(): string;
+    /**
      * The charts, pictures, shapes and slicers: `[{ tab, kind, id, label, at }]`.
      */
     objects(): string;
@@ -63,9 +68,6 @@ export class Book {
      */
     toJson(): Uint8Array;
     toXlsx(): Uint8Array;
-    /**
-     * GridCraft's MCP tool definitions (name, description, inputSchema), as JSON.
-     */
     static toolDefinitions(): string;
 }
 

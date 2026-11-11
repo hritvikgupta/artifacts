@@ -186,6 +186,23 @@ class Book {
         }
     }
     /**
+     * GridCraft's MCP tool definitions (name, description, inputSchema), as JSON.
+     * GridCraft's own instructions to agents: what its MCP server answers `initialize` with.
+     * @returns {string}
+     */
+    static instructions() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.book_instructions();
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * The charts, pictures, shapes and slicers: `[{ tab, kind, id, label, at }]`.
      * @returns {string}
      */
@@ -285,7 +302,6 @@ class Book {
         return v1;
     }
     /**
-     * GridCraft's MCP tool definitions (name, description, inputSchema), as JSON.
      * @returns {string}
      */
     static toolDefinitions() {

@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import { MessageSquare } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, atLeast, type Item, type Role, type Thread } from '@/lib/api'
+import { buildWithSwarm, SWARM_INK } from '@/lib/agentSwarm'
 import { openChannel } from '@/lib/collab'
 import { BoardBar, StyleBar, useBoardView } from './whiteboard/BoardBar'
 import { shortcut } from './whiteboard/commands'
@@ -60,6 +61,97 @@ function nameOf(el: ExcalidrawElement, all: Map<string, ExcalidrawElement>) {
   if (el.customData?.note) return 'Note'
   const kinds: Record<string, string> = { rectangle: 'Box', ellipse: 'Ellipse', diamond: 'Diamond', arrow: 'Arrow', line: 'Line', freedraw: 'Drawing', image: 'Picture', frame: 'Section', text: 'Text', embeddable: 'Embed' }
   return kinds[el.type] ?? 'Element'
+}
+
+/** An element's own words: a text's, or the label on a box. */
+function wordsOf(el: ExcalidrawElement, all: Map<string, ExcalidrawElement>) {
+  if (el.type === 'text') return el.originalText
+  const labelId = el.boundElements?.find((b) => b.type === 'text')?.id
+  return labelId ? ((all.get(labelId) as { originalText?: string } | undefined)?.originalText ?? '') : ''
+}
+
+/**
+ * What an agent writes on the board, shown being built: the server names the elements each change
+ * wrote (in its awareness state, beside its cursor), and a frame is built over each of them, in the
+ * order written, with its words typed in.
+ */
+function BoardSwarm({ excalidraw, provider }: { excalidraw: ExcalidrawImperativeAPI; provider: HocuspocusProvider }) {
+  const layer = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const awareness = provider.awareness
+    if (!awareness) return
+    const seen = new Map<number, number>()
+    const stops: Array<() => void> = []
+    const timers: number[] = []
+    // Changes made before the board opened are drawn already.
+    for (const [client, state] of awareness.getStates()) {
+      const change = (state as { change?: unknown }).change
+      if (typeof change === 'number') seen.set(client, change)
+    }
+    const build = (ids: string[], tries: number, moved = false) => {
+      const root = layer.current
+      if (!root) return
+      const all = new Map(excalidraw.getSceneElements().map((e) => [e.id, e]))
+      // A label is built with the box it is on.
+      const wanted = [...new Set(ids.map((id) => all.get(id)).flatMap((e) => (e ? [e.type === 'text' && e.containerId ? e.containerId : e.id] : [])))]
+      const els = wanted.flatMap((id) => (all.get(id) ? [all.get(id)!] : []))
+      // The elements arrive in their own message, just after the agent's cursor: wait for them.
+      if (els.length < new Set(ids).size && tries < 10) {
+        timers.push(window.setTimeout(() => build(ids, tries + 1), 100))
+        return
+      }
+      if (!els.length) return
+      const st = excalidraw.getAppState()
+      const z = st.zoom.value
+      // Written out of view: the board goes there first, as it follows the agent's cursor.
+      const [x1, y1, x2, y2] = getCommonBounds(els)
+      const seen = (x1 + st.scrollX) * z >= 0 && (y1 + st.scrollY) * z >= 0 && (x2 + st.scrollX) * z <= st.width && (y2 + st.scrollY) * z <= st.height
+      if (!seen && !moved) {
+        excalidraw.scrollToContent(els, { fitToViewport: true, viewportZoomFactor: 0.8, animate: true, duration: 300 })
+        timers.push(window.setTimeout(() => build(ids, tries, true), 380))
+        return
+      }
+      const made: HTMLElement[] = []
+      const parts = els.map((el) => {
+        const box = document.createElement('div')
+        const fontSize = (el as { fontSize?: number }).fontSize ?? 20
+        Object.assign(box.style, {
+          position: 'absolute',
+          left: `${(el.x + st.scrollX) * z}px`,
+          top: `${(el.y + st.scrollY) * z}px`,
+          width: `${Math.max(el.width, 4) * z}px`,
+          height: `${Math.max(el.height, 4) * z}px`,
+          display: 'grid',
+          placeItems: 'center',
+          textAlign: 'center',
+          color: 'transparent',
+          font: `${fontSize * z}px Nunito, sans-serif`,
+          overflow: 'hidden',
+        })
+        box.textContent = wordsOf(el, all)
+        root.appendChild(box)
+        made.push(box)
+        return { el: box, label: nameOf(el, all) }
+      })
+      stops.push(buildWithSwarm(root, parts, SWARM_INK.whiteboard, () => made.forEach((m) => m.remove()), false))
+    }
+    const onChange = () => {
+      for (const [client, state] of awareness.getStates()) {
+        const s = state as { user?: { agent?: boolean }; wrote?: unknown; change?: unknown }
+        if (!s.user?.agent || typeof s.change !== 'number' || !Array.isArray(s.wrote) || seen.get(client) === s.change) continue
+        seen.set(client, s.change)
+        const ids = s.wrote.filter((x): x is string => typeof x === 'string')
+        timers.push(window.setTimeout(() => build(ids, 0), 60))
+      }
+    }
+    awareness.on('change', onChange)
+    return () => {
+      awareness.off('change', onChange)
+      for (const t of timers) clearTimeout(t)
+      for (const stop of stops) stop()
+    }
+  }, [excalidraw, provider])
+  return <div ref={layer} className="pointer-events-none absolute inset-0 z-[4] overflow-hidden" aria-hidden />
 }
 
 /** The selection as people mean it: a label picked means the box it is on. */
@@ -290,6 +382,7 @@ function LiveBoard({ item, role, me, provider, threads, activeThreadId, onFocusT
           name={item.title}
           UIOptions={UIOptions}
         />
+        {excalidraw && <BoardSwarm excalidraw={excalidraw} provider={provider} />}
         {excalidraw && <Pins excalidraw={excalidraw} threads={open} activeThreadId={activeThreadId} onFocusThread={onFocusThread} picked={canEdit ? [] : viewerPick} />}
         {view.empty && (
           <div className="pointer-events-none absolute inset-0 z-[3] grid place-items-center p-6 text-center">

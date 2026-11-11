@@ -6,6 +6,7 @@
  * notice and is patched into the grid cell by cell, so an edit in progress is kept.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SWARM_INK, useAgentWrote } from '@/lib/agentSwarm'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ColumnDef, Subscribe } from '@tanstack/react-table'
 import { ChevronDown, ChevronUp, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Table2, Trash2, X } from 'lucide-react'
@@ -445,6 +446,14 @@ function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, 
 
   // The grid fills the space under the toolbar.
   const box = useRef<HTMLDivElement>(null)
+  // Records an agent added or changed are built by the swarm, row by row (the rows on screen).
+  useAgentWrote(
+    useMemo(() => [itemId], [itemId]),
+    box,
+    (root, record) => root.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(record)}"]`),
+    (el) => el.querySelector('[role="gridcell"]:nth-child(2)')?.textContent?.trim().slice(0, 40) || 'Record',
+    SWARM_INK.database,
+  )
   const [height, setHeight] = useState(400)
   useEffect(() => {
     const el = box.current

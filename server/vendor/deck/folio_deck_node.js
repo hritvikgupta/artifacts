@@ -182,6 +182,23 @@ class Deck {
         }
     }
     /**
+     * DeckCraft's MCP tool definitions (name, description, inputSchema), as JSON.
+     * DeckCraft's own instructions to agents: what its MCP server answers `initialize` with.
+     * @returns {string}
+     */
+    static instructions() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.deck_instructions();
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * Runs a command that only reads (`document.inspect`, `slide.inspect`, `review.accessibility`…)
      * and returns its answer as JSON. The server's place stays put.
      * @param {string} command
@@ -258,7 +275,6 @@ class Deck {
         }
     }
     /**
-     * DeckCraft's MCP tool definitions (name, description, inputSchema), as JSON.
      * @returns {string}
      */
     static toolDefinitions() {

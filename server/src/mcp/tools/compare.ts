@@ -1,4 +1,5 @@
 /** Comparisons: options side by side on the same criteria — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import {
   addCriteria, addOptions, bestByCriterion, changeCriterion, changeOption, clearValue, compareData, type CompareData, CRITERION_TYPES,
@@ -238,7 +239,7 @@ export function registerCompareTools({ server, actor }: ToolContext) {
         const shots = []
         const errors: string[] = []
         for (const v of views) {
-          const r = await renderView(item, actor.user.id, { params: { view: v }, width: 1280, height: 860, max: 2 })
+          const r = await renderView(item, viewerOf(actor), { params: { view: v }, width: 1280, height: 860, max: 2 })
           errors.push(...r.page_errors)
           shots.push(...r.images.map((img, i) => ({ caption: `${v === 'cards' ? 'Cards' : 'Table'}${r.images.length > 1 ? `, part ${i + 1}` : ''} (${r.width}px wide${r.more_below !== undefined && i === r.images.length - 1 ? '; more below' : ''}):`, jpeg: img.jpeg })))
         }

@@ -22,7 +22,7 @@ export type SpaceEvent =
   /** A 3D scene's objects changed. */
   | { type: 'scene'; itemId: string }
   /** A database's tables, fields or records changed. */
-  | { type: 'database'; itemId: string }
+  | { type: 'database'; itemId: string; agent?: string; records?: string[] }
   /** An agent joined, left, came online, started or finished work. */
   | { type: 'agents' }
   /** A chat message, sent whole so open chats add it without asking. */

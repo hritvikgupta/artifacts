@@ -32,6 +32,10 @@ export class Doc {
     static fromBytes(bytes: Uint8Array, name: string): Doc;
     hash(): string;
     /**
+     * WordCraft's own instructions to agents: what its MCP server answers `initialize` with.
+     */
+    static instructions(): string;
+    /**
      * The document as a file: `docx` (what Folio stores and a browser loads), `pdf`, `odt`,
      * `rtf`, `html`, `md`, `txt`.
      */

@@ -41,6 +41,8 @@ fn start_module() {
 enum Incoming {
     Steps { steps: Vec<Step>, author: Option<String>, hash: Option<String> },
     Verify(String),
+    /// The steps that follow are an agent's: the swarm shows them, where the agent worked.
+    Agent,
 }
 
 /// A Folio comment's place on the grid: a cell or range, or an object, on a tab.
@@ -129,6 +131,9 @@ impl GridSheet {
                         app.ui.dark = false;
                         // Folio owns the file: no title bar (name, save, share) and no File tab.
                         app.chrome = Chrome { title_bar: false, file_tab: false };
+                        // The sheet first: the ribbon is collapsed to its tabs; a tab shows its
+                        // groups over the sheet, and the row's arrow pins them.
+                        app.ui.ribbon_collapsed = true;
                         SheetApp::setup_context_for_language(&cc.egui_ctx, false, app.ui.language);
                         Ok(Box::new(Shell { app, shared, doc: None, locked: None, wb_before: None, selection: None, target: None, held: Vec::new(), focus: None, waited: 0 }))
                     }),
@@ -143,6 +148,14 @@ impl GridSheet {
         let mut s = self.shared.borrow_mut();
         s.load = Some((bytes, hash));
         s.incoming.clear();
+        s.repaint();
+    }
+
+    /// An agent is about to change the sheet: the steps that follow are shown being built by the
+    /// swarm of cursors.
+    pub fn agent_step(&self) {
+        let mut s = self.shared.borrow_mut();
+        s.incoming.push_back(Incoming::Agent);
         s.repaint();
     }
 
@@ -364,6 +377,7 @@ impl Shell {
         }
         // Someone typing in a cell finishes first; others' steps wait until then.
         if self.app.session.mode == Mode::Ready {
+            let mut by_agent = false;
             loop {
                 let next = self.shared.borrow_mut().incoming.pop_front();
                 let Some(next) = next else { break };
@@ -374,10 +388,55 @@ impl Shell {
                             self.mismatch("after this person's change");
                         }
                     }
-                    Incoming::Steps { steps, author, hash } => {
+                    Incoming::Agent => by_agent = true,
+                    Incoming::Steps { mut steps, author, mut hash } => {
+                        // What the agent's last command wrote is still being built: this one waits,
+                        // so its work is seen landing one thing after another.
+                        if by_agent && gridcraft_ui_egui::agent_swarm::hold(ctx) {
+                            let mut s = self.shared.borrow_mut();
+                            s.incoming.push_front(Incoming::Steps { steps, author, hash });
+                            s.incoming.push_front(Incoming::Agent);
+                            break;
+                        }
+                        // An agent's tool call can hold several commands: they run one a frame, as
+                        // they would reach GridCraft's own window, so each is seen landing.
+                        let mut rest_follows = false;
+                        if by_agent && steps.len() > 1 {
+                            let rest = steps.split_off(1);
+                            let mut s = self.shared.borrow_mut();
+                            s.incoming.push_front(Incoming::Steps { steps: rest, author: author.clone(), hash: hash.take() });
+                            s.incoming.push_front(Incoming::Agent);
+                            s.repaint();
+                            rest_follows = true;
+                        }
+                        // The agent works on a tab: the page goes there, and what the tab holds is
+                        // noted before the command runs, so what it writes is seen landing.
+                        if by_agent
+                            && let Some(step) = steps.first()
+                            && let Some(d) = self.app.session.active_mut()
+                            && let Some(i) = d.wb.sheet_index(&step.sheet_name)
+                        {
+                            if d.wb.active_sheet() != i {
+                                d.wb.set_active_sheet(i);
+                                d.selection = d.sheet_selections.get(i).cloned().unwrap_or_default();
+                            }
+                            if let Some(sh) = d.wb.sheet(i) {
+                                gridcraft_ui_egui::agent_swarm::note_before(ctx, (d.uid, i), d.revision, sh);
+                            }
+                        }
                         let place = sync::place(&self.app.session);
                         let result = sync::replay(&mut self.app.session, &steps, author.as_deref());
                         let got = sync::session_hash(&self.app.session);
+                        if std::mem::take(&mut by_agent)
+                            && let Some(d) = self.app.session.active()
+                        {
+                            // What GridCraft calls the command, and the cells it acted on (before
+                            // this person's own place is put back).
+                            let did = steps.last().map_or(String::new(), |s| gridcraft_engine::cmd::find_command(&s.id).map_or(s.id.clone(), |c| c.label.to_string()));
+                            // A command given its cells (`range`) acted there; another acted on the selection.
+                            let named = steps.last().and_then(|s| s.params.get("range")).and_then(|r| r.as_str()).and_then(gridcraft_engine::core::RangeRef::parse);
+                            gridcraft_ui_egui::agent_swarm::note_agent_at(ctx, &did, named.unwrap_or(d.selection.current()));
+                        }
                         if let Some(p) = place {
                             sync::restore(&mut self.app.session, p);
                         }
@@ -385,6 +444,9 @@ impl Shell {
                             Err(e) => self.mismatch(&e),
                             Ok(()) if hash.as_ref().is_some_and(|h| *h != got) => self.mismatch("after someone else's change"),
                             Ok(()) => {}
+                        }
+                        if rest_follows {
+                            break;
                         }
                     }
                 }
@@ -490,7 +552,7 @@ impl Shell {
     /// Reports where the selection is on the canvas when that changes (see `on_target`).
     fn report_target(&mut self, ctx: &egui::Context) {
         let now = (|| {
-            if self.app.editor.is_some() || egui::Popup::is_any_open(ctx) || ctx.input(|i| i.pointer.any_down()) {
+            if self.app.editor.is_some() || egui::Popup::is_any_open(ctx) || gridcraft_ui_egui::ribbon::peek_open(ctx) || ctx.input(|i| i.pointer.any_down()) {
                 return None;
             }
             let (geo, d) = (self.app.grid.geo.as_ref()?, self.app.session.active()?);

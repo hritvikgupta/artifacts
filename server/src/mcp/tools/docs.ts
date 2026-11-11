@@ -20,7 +20,7 @@ import { expectKind, failure, itemRef, PUBLIC_URL, run, type ToolContext, withIm
  * (render_doc), and undo (doc_undo takes back the agent's own change, where WordCraft's would take
  * back whatever was done last, a person's typing included).
  */
-const DOC_TOOLS = ['list_commands', 'execute', 'batch', 'type_text', 'select_text', 'get_text', 'inspect_document']
+const DOC_TOOLS = toolDefinitions.map((d) => d.name).filter((n) => n !== 'render_page')
 
 /** A WordCraft tool's input schema (without `doc`: Folio's document is the one open) plus the document to work on. Strict. */
 function inputOf(def: ToolDefinition) {
@@ -53,9 +53,13 @@ export function registerDocTools({ server, actor }: ToolContext) {
     return item
   }
   const outcome = (out: { result: Array<{ type: string; text?: string }>; isError: boolean }) => {
-    const text = out.result.map((r) => r.text ?? '').join('\n')
-    if (out.isError) throw new Error(text)
-    return parsed(text)
+    const texts = out.result.map((r) => r.text ?? '')
+    if (out.isError) throw new Error(texts.join('\n'))
+    // A writing tool answers with its result and, as a second item, `layout`: the caret's page as it now stands.
+    const [first, second] = texts.map(parsed)
+    const layout = (second as { layout?: unknown } | undefined)?.layout
+    if (texts.length === 2 && layout !== undefined) return { result: first, layout }
+    return parsed(texts.join('\n'))
   }
   const read = (itemId: string, name: string, args: unknown = {}) => outcome(words.tool(itemId, by, author, name, args))
 
@@ -111,7 +115,7 @@ export function registerDocTools({ server, actor }: ToolContext) {
   )
 
   for (const def of toolDefinitions.filter((d) => DOC_TOOLS.includes(d.name))) {
-    const readOnly = def.annotations?.readOnlyHint === true || ['get_text', 'inspect_document', 'list_commands'].includes(def.name)
+    const readOnly = def.annotations?.readOnlyHint === true
     server.registerTool(
       `doc_${def.name}`,
       {

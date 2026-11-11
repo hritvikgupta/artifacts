@@ -7,6 +7,7 @@
  * the Dice UI Kanban (@dnd-kit).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SWARM_INK, useAgentWrote } from '@/lib/agentSwarm'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarDays, Cable, CheckSquare, GripVertical, MessageSquare, MoreHorizontal, Pencil, Plus, SquareKanban, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router'
@@ -53,6 +54,16 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
   })
   const board = query.data
   const canEdit = atLeast(role, 'edit') && !render && !source
+  // Cards an agent added or moved in a connected database are built by the swarm where they land.
+  const area = useRef<HTMLDivElement>(null)
+  const fromDatabases = useMemo(() => (board?.sources ?? []).filter((s) => s.kind === 'database').map((s) => s.item_id), [board?.sources])
+  useAgentWrote(
+    fromDatabases,
+    area,
+    (root, record) => root.querySelector<HTMLElement>(`[data-card-ref="${CSS.escape(record)}"]`),
+    (el) => el.querySelector('p, h3, h4, span')?.textContent?.trim().slice(0, 40) || 'Card',
+    SWARM_INK.kanban,
+  )
   const [connecting, setConnecting] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   /** The card asked to be deleted, waiting for its Delete to be confirmed. */
@@ -156,7 +167,7 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
   }
 
   return (
-    <div className={cn('flex flex-col bg-background', render ? 'min-h-svh' : 'h-full min-h-0')}>
+    <div ref={area} className={cn('flex flex-col bg-background', render ? 'min-h-svh' : 'h-full min-h-0')}>
       {/* Where the cards come from is the space's business: a public page shows only the description. */}
       {(!source || board.description) && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
@@ -245,6 +256,7 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
                         value={c.key}
                         asHandle={canEdit}
                         data-card={c.key}
+                        data-card-ref={c.ref}
                         onClick={() => !render && !source && setOpen(c.key)}
                         className={cn(!render && !source && 'cursor-pointer', 'rounded-md border bg-card p-3 shadow-xs transition-colors hover:border-foreground/20', c.key === open && 'border-ring ring-2 ring-ring/30', comments.has(c.key) && c.key !== open && 'border-amber-300')}
                       >

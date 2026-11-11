@@ -10,11 +10,13 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
+# GridCraft at the same revision (d8c5f588) with the agent swarm: the local clone ~/gridcraft
+# (branch agent-swarm). Not on GitHub yet, so this builds only here.
 [workspace.dependencies]
 folio-grid-sync = { path = "sync" }
-gridcraft-engine = { git = "https://github.com/storytold/gridcraft", rev = "d8c5f5885fc5320f8f1023d5fdc9f484a185ba86" }
-gridcraft-ui-egui = { git = "https://github.com/storytold/gridcraft", rev = "d8c5f5885fc5320f8f1023d5fdc9f484a185ba86" }
-gridcraft-mcp = { git = "https://github.com/storytold/gridcraft", rev = "d8c5f5885fc5320f8f1023d5fdc9f484a185ba86" }
+gridcraft-engine = { path = "../../gridcraft/crates/engine" }
+gridcraft-ui-egui = { path = "../../gridcraft/crates/ui-egui" }
+gridcraft-mcp = { path = "../../gridcraft/crates/mcp" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 log = "0.4"

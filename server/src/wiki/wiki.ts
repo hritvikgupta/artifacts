@@ -147,8 +147,22 @@ function checkBlocks(item: Pick<Item, 'space_id'>, who: Who | undefined, blocks:
 }
 
 /** Blocks going onto a page as new ones: the page gives them ids, so what read_wiki returned can go back in; a file shows its name. */
+/**
+ * New blocks get their ids here, one per block given: the same ids each time the same blocks are
+ * read (the trial copy and the page), so what is about to be written can be named before it is.
+ */
+const freshIds = new WeakMap<object, string>()
+function freshId(input: object) {
+  let id = freshIds.get(input)
+  if (!id) {
+    id = crypto.randomUUID()
+    freshIds.set(input, id)
+  }
+  return id
+}
+
 function asNew(blocks: BlockInput[]): BlockInput[] {
-  return blocks.map(({ id: _id, children, ...b }) => ({
+  return blocks.map((input) => ({ ...input, id: freshId(input) })).map(({ children, ...b }) => ({
     ...b,
     ...(b.type === 'file' && !b.props?.name && b.props?.url ? { props: { ...b.props, name: filenameFromURL(b.props.url as string) } } : {}),
     children: asNew(children ?? []),
@@ -290,6 +304,39 @@ function applyEdit(item: Pick<Item, 'space_id'>, who: Who, doc: Y.Doc, edit: Wik
   }
 }
 
+/** The page's blocks as ids, in reading order, each with whether its parent is in `within`. */
+function blockIds(doc: Y.Doc) {
+  const out: Array<{ id: string; parent: string | null }> = []
+  const visit = (blocks: Array<BlockInput | WikiBlock>, parent: string | null) => {
+    for (const b of blocks) {
+      if (b.id) out.push({ id: b.id, parent })
+      visit(b.children ?? [], b.id ?? null)
+    }
+  }
+  visit(editor.yDocToBlocks(doc, WIKI_FRAGMENT), null)
+  return out
+}
+
+/** Where an agent's changes show while it works: the blocks each change wrote, then nothing. */
+const AGENT_COLOR = '#c2255c'
+const shown = new Map<string, ReturnType<typeof setTimeout>>()
+let changes = 0
+function showAgent(itemId: string, name: string, wrote: string[]) {
+  const doc = hocuspocus.documents.get(wikiChannel(itemId)) as unknown as { awareness?: { setLocalState(s: unknown): void } } | undefined
+  if (!doc?.awareness || !wrote.length) return
+  // `wrote`: the blocks this change added or rewrote, for the open pages to show them being
+  // built; `change` tells one change from the next.
+  doc.awareness.setLocalState({ user: { name, color: AGENT_COLOR, agent: true }, wrote, change: ++changes })
+  clearTimeout(shown.get(itemId))
+  shown.set(
+    itemId,
+    setTimeout(() => {
+      shown.delete(itemId)
+      ;(hocuspocus.documents.get(wikiChannel(itemId)) as unknown as { awareness?: { setLocalState(s: unknown): void } } | undefined)?.awareness?.setLocalState(null)
+    }, 8000),
+  )
+}
+
 /** Applies an agent's edits to the live page in one change: all of them or, when one can't apply, none. */
 export async function editWiki(item: Item, edits: WikiEdit[], who: Who) {
   if (!edits.length) throw new HTTPException(400, { message: 'No edits given.' })
@@ -299,7 +346,17 @@ export async function editWiki(item: Item, edits: WikiEdit[], who: Who) {
     // Tried on a copy first, so a block that does not exist changes nothing.
     const trial = new Y.Doc()
     Y.applyUpdate(trial, Y.encodeStateAsUpdate(doc))
+    const before = new Set(blockIds(doc).map((b) => b.id))
     for (const edit of edits) applyEdit(item, who, trial, edit)
+    // What it will write, read off the trial copy (new blocks keep their ids on the page): the new
+    // blocks (not those inside another new one) and those it changes or moves. Named before the
+    // change is made, so the open pages hide each block as it arrives and show it built.
+    const touched = new Set(edits.flatMap((e) => (e.op === 'insert' || e.op === 'delete' ? [] : [e.block])))
+    const after = blockIds(trial)
+    const fresh = new Set(after.filter((b) => !before.has(b.id)).map((b) => b.id))
+    const wrote = after.filter((b) => (fresh.has(b.id) && !(b.parent && fresh.has(b.parent))) || touched.has(b.id)).map((b) => b.id)
+    const agent = 'agent' in who && typeof who.agent === 'string' ? who.agent : null
+    if (agent) showAgent(item.id, agent, wrote)
     doc.transact(() => {
       for (const edit of edits) applyEdit(item, who, doc, edit)
     })

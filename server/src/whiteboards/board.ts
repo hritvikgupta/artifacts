@@ -168,10 +168,13 @@ export function createBoardStateFrom(itemId: string, state: BoardState) {
 /** Where an agent's cursor shows on the board while it works, then goes. */
 const AGENT_COLOR = '#d97757'
 const presence = new Map<string, ReturnType<typeof setTimeout>>()
-function showAgent(itemId: string, name: string, at: { x: number; y: number } | null) {
+let changes = 0
+function showAgent(itemId: string, name: string, at: { x: number; y: number } | null, wrote: string[]) {
   const doc = hocuspocus.documents.get(boardChannel(itemId)) as unknown as { awareness?: { setLocalState(s: unknown): void } } | undefined
   if (!doc?.awareness || !at) return
-  doc.awareness.setLocalState({ user: { name, color: AGENT_COLOR, agent: true }, pointer: { x: at.x, y: at.y, tool: 'pointer' }, button: 'up' })
+  // `wrote`: the elements this change added or changed, for the open boards to show them being
+  // built; `change` tells one change from the next.
+  doc.awareness.setLocalState({ user: { name, color: AGENT_COLOR, agent: true }, pointer: { x: at.x, y: at.y, tool: 'pointer' }, button: 'up', wrote, change: ++changes })
   clearTimeout(presence.get(itemId))
   presence.set(
     itemId,
@@ -203,7 +206,7 @@ export async function editBoard(item: Item, actor: Actor, edits: Edits) {
     await conn.disconnect()
   }
   markItemEdited(item.id)
-  showAgent(item.id, actor.agent ?? actor.user.name, middleOf(result.draft))
+  showAgent(item.id, actor.agent ?? actor.user.name, middleOf(result.draft), [...result.draft.written])
   return { added: result.added, grown: result.draft.grown, removed: [...result.draft.removed] }
 }
 

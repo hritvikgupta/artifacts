@@ -1,4 +1,5 @@
 /** Product catalogs: things bought or wanted, from any store — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { addProducts, changeProduct, fillFromPages, hostOf, type ProductsData, productsData, readPages, removeProducts, saveProducts, totals } from '../../products/products.ts'
 import { createProductsItem, itemUrl } from '../../items.ts'
@@ -214,7 +215,7 @@ export function registerProductTools({ server, actor }: ToolContext) {
         const d = productsData(item)
         const p = productId ? d.products.find((x) => x.id === productId) : undefined
         if (productId && !p) throw new Error(`No product ${productId} in this catalog. read_catalog lists them with their ids.`)
-        const r = await renderView(item, actor.user.id, { params: p ? { product: p.id } : {}, width: 1280, height: 860, max: 2 })
+        const r = await renderView(item, viewerOf(actor), { params: p ? { product: p.id } : {}, width: 1280, height: 860, max: 2 })
         const shots = r.images.map((img, i) => ({ caption: `${p ? `${p.title}'s page` : 'The grid'}${r.images.length > 1 ? `, part ${i + 1}` : ''} (${r.width}px wide${r.more_below !== undefined && i === r.images.length - 1 ? '; more below' : ''}):`, jpeg: img.jpeg }))
         return withImages({ url: itemUrl(PUBLIC_URL, item), products: d.products.length, stores: [...new Set(d.products.map((x) => x.store ?? hostOf(x.url)).filter(Boolean))], checks: checks(d), page_errors: r.page_errors }, shots)
       } catch (err) {

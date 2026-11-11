@@ -1,4 +1,5 @@
 /** Reports: a free-form page of words, live numbers, charts, tables and the space's other items — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { PALETTES, SCALES } from '../../dashboards/dashboard.ts'
 import { createReportItem, itemUrl } from '../../items.ts'
@@ -195,7 +196,7 @@ export function registerReportTools({ server, actor }: ToolContext) {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'report')
         const height = 900
-        const r = await renderView(item, actor.user.id, { width: 1280, height, max: 3, fromY: ((from_screen ?? 1) - 1) * height })
+        const r = await renderView(item, viewerOf(actor), { width: 1280, height, max: 3, fromY: ((from_screen ?? 1) - 1) * height })
         const resolved = resolveReport(item)
         return withImages(
           { url: itemUrl(PUBLIC_URL, item), blocks: resolved.blocks.length, screens: Math.ceil(r.height / height), checks: checks(item, resolved.blocks), page_errors: r.page_errors, ...(r.more_below !== undefined ? { more_below_from_screen: Math.floor(r.more_below / height) + 1 } : {}) },

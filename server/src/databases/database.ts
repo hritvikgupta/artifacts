@@ -463,7 +463,8 @@ export function applyOps(item: Item, ops: Op[], actor: Actor | null): OpsResult 
     }
   })()
   markItemEdited(item.id)
-  emitSpace(item.space_id, { type: 'database', itemId: item.id })
+  // An agent's change names the records it wrote, so open pages show them being built.
+  emitSpace(item.space_id, actor?.agent ? { type: 'database', itemId: item.id, agent: actor.agent, records: [...new Set(result.records)] } : { type: 'database', itemId: item.id })
   return result
 }
 

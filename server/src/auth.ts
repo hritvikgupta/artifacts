@@ -20,7 +20,16 @@ export type Actor = {
   agent: string | null
   agentId?: string | null
   /** Working on one @mention: that space only, at most `cap` (the asker's role there). */
-  task?: { spaceId: string; cap: 'view' | 'comment' | 'edit' | 'owner'; messageId: string }
+  task?: { spaceId: string; cap: 'view' | 'comment' | 'edit' | 'owner'; messageId: string; requesterId: string }
+}
+
+/**
+ * Whose eyes a page is drawn with for an agent's picture of it: on an @mention, the person who
+ * asked (the agent holds what they hold there; its own account, the built-in agent's above all,
+ * may be in no space at all); otherwise the agent's owner.
+ */
+export function viewerOf(actor: Actor): string {
+  return actor.task?.requesterId ?? actor.user.id
 }
 
 export const SESSION_COOKIE = 'folio_session'

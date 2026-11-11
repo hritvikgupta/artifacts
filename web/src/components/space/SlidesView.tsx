@@ -157,6 +157,8 @@ export function SlidesView({ item, role, me, threads, activeThreadId, onSelectio
             if (!pending.size) editor.verify(msg.hash)
             return
           }
+          // An agent's change is shown being built (the swarm of cursors).
+          if (typeof msg.by === 'string' && msg.by.startsWith('agent:')) editor.agent_step()
           editor.apply(JSON.stringify(msg.steps), msg.author, pending.size ? undefined : msg.hash)
         }
 

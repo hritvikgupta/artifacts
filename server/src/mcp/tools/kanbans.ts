@@ -1,4 +1,5 @@
 /** Kanban boards: cards in columns from the space's databases and spreadsheets — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { createKanbanItem, itemUrl } from '../../items.ts'
 import { addCard, type Board, cleanSources, deleteCards, editCard, kanbanData, moveCard, renameColumn, resolveKanban, saveKanban, setColumns, type SourceInput } from '../../kanbans/kanban.ts'
@@ -161,7 +162,7 @@ export function registerKanbanTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'kanban')
-        const r = await renderView(item, actor.user.id, { width: 1280, height: 860, max: 2 })
+        const r = await renderView(item, viewerOf(actor), { width: 1280, height: 860, max: 2 })
         const board = resolveKanban(item)
         return withImages({ ...view(item, board), checks: checks(board), page_errors: r.page_errors }, r.images.map((img, i) => ({ caption: `${item.title}${i ? ` (part ${i + 1})` : ''}:`, jpeg: img.jpeg })))
       } catch (err) {

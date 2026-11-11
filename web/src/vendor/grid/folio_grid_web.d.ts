@@ -8,6 +8,11 @@ export class GridSheet {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * An agent is about to change the sheet: the steps that follow are shown being built by the
+     * swarm of cursors.
+     */
+    agent_step(): void;
+    /**
      * Applies steps someone else made (JSON array), in order after any queued before.
      */
     apply(steps_json: string, author?: string | null, hash?: string | null): void;
@@ -90,6 +95,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_gridsheet_free: (a: number, b: number) => void;
+    readonly gridsheet_agent_step: (a: number) => void;
     readonly gridsheet_apply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly gridsheet_clipped: (a: number) => [number, number];
     readonly gridsheet_destroy: (a: number) => void;
@@ -112,12 +118,12 @@ export interface InitOutput {
     readonly start_module: () => void;
     readonly wasm_bindgen__convert__closures_____invoke__h00e84a97f109b819: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_24: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_25: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_26: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_27: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__hac85eeb2dddfcddf: (a: number, b: number) => [number, number];
     readonly wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123_23: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123_24: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen__convert__closures_____invoke__h7d217596255b082c: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

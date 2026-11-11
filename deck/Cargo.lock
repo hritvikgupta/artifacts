@@ -859,7 +859,6 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 [[package]]
 name = "deckcraft-anim"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-geom",
  "deckcraft-model",
@@ -869,7 +868,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-av1"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-bitstream",
  "rayon",
@@ -879,7 +877,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-bitstream"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "craft-media",
 ]
@@ -887,7 +884,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-color"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "serde",
 ]
@@ -895,7 +891,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-engine"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "chrono",
  "deckcraft-color",
@@ -920,7 +915,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-fonts"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "epaint_default_fonts",
  "harfrust 0.13.3",
@@ -933,7 +927,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-format"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-model",
  "serde",
@@ -945,7 +938,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-geom"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "kurbo",
  "serde",
@@ -954,7 +946,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-h264"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-bitstream",
  "rayon",
@@ -964,7 +955,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-hevc"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-bitstream",
  "rayon",
@@ -974,7 +964,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-isobmff"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "craft-media",
 ]
@@ -982,7 +971,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-matroska"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "craft-media",
 ]
@@ -990,7 +978,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-mcp"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-engine",
  "deckcraft-render",
@@ -1001,7 +988,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-media"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-av1",
  "deckcraft-h264",
@@ -1020,7 +1006,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-metafile"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "image",
  "kurbo",
@@ -1030,7 +1015,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-model"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-color",
  "deckcraft-geom",
@@ -1043,17 +1027,14 @@ dependencies = [
 [[package]]
 name = "deckcraft-ogg"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 
 [[package]]
 name = "deckcraft-opus"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 
 [[package]]
 name = "deckcraft-pdf"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "craft-pdf",
  "deckcraft-fonts",
@@ -1070,7 +1051,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-pptx"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-color",
  "deckcraft-geom",
@@ -1084,7 +1064,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-render"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-anim",
  "deckcraft-color",
@@ -1104,7 +1083,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-text"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "chrono",
  "deckcraft-color",
@@ -1119,7 +1097,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-ui-egui"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "craft-ui",
  "craft-update",
@@ -1143,7 +1120,6 @@ dependencies = [
 [[package]]
 name = "deckcraft-vp9"
 version = "0.11.1"
-source = "git+https://github.com/storytold/deckcraft?rev=88c2ceff5fab9d34dd262a8184bbbd61ca369b97#88c2ceff5fab9d34dd262a8184bbbd61ca369b97"
 dependencies = [
  "deckcraft-bitstream",
  "rayon",

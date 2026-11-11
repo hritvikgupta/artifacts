@@ -1,4 +1,5 @@
 /** Whiteboards: an endless canvas people and agents arrange together — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { createWhiteboardItem, itemUrl } from '../../items.ts'
 import { renderView } from '../../render/view.ts'
@@ -123,7 +124,7 @@ export function registerWhiteboardTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'whiteboard')
-        const r = await renderView(item, actor.user.id, { width: 1600, height: 1000, max: 1, ...(area ? { params: { area: [area.x, area.y, area.w, area.h].join(',') } } : {}) })
+        const r = await renderView(item, viewerOf(actor), { width: 1600, height: 1000, max: 1, ...(area ? { params: { area: [area.x, area.y, area.w, area.h].join(',') } } : {}) })
         const state = readBoard(item.id)
         const page = (r.facts ?? {}) as { checks?: string[] }
         return withImages(

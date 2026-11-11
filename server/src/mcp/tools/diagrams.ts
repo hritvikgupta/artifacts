@@ -1,4 +1,5 @@
 /** Diagrams: nodes and edges laid out for people — make one, read it, change it, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { addEdges, addGroups, addNodes, changeEdge, changeNode, COLORS, type DiagramData, diagramData, DIRECTIONS, removeEdges, removeGroups, removeNodes, saveDiagram, SHAPES, tidy } from '../../diagrams/diagram.ts'
 import { createDiagramItem, itemUrl } from '../../items.ts'
@@ -165,7 +166,7 @@ export function registerDiagramTools({ server, actor }: ToolContext) {
       try {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'diagram')
-        const r = await renderView(item, actor.user.id, { width: wide ? 1920 : 1280, height: wide ? 1080 : 860, max: 1 })
+        const r = await renderView(item, viewerOf(actor), { width: wide ? 1920 : 1280, height: wide ? 1080 : 860, max: 1 })
         const d = diagramData(item)
         return withImages({ url: itemUrl(PUBLIC_URL, item), nodes: d.nodes.length, edges: d.edges.length, checks: checks(d), page_errors: r.page_errors }, r.images.map((img) => ({ caption: 'The diagram:', jpeg: img.jpeg })))
       } catch (err) {

@@ -1,4 +1,5 @@
 /** Databases: Airtable-style tables of typed records — make one, read it, query records, change records and fields, see it. */
+import { viewerOf } from '../../auth.ts'
 import { z } from 'zod'
 import { applyOps, asRecord, countRecords, FIELD_TYPES, type Filter, findTable, type Op, queryRecords, tablesOf } from '../../databases/database.ts'
 import { createDatabaseItem, itemUrl } from '../../items.ts'
@@ -270,7 +271,7 @@ export function registerDatabaseTools({ server, actor }: ToolContext) {
         const { item } = requireItem(item_id, actor)
         expectKind(item, 'database')
         const t = table ? findTable(tablesOf(item.id), table) : tablesOf(item.id)[0]
-        const r = await renderView(item, actor.user.id, { params: { table: t.id, ...(record ? { record } : {}) }, width: 1440, height: 860, max: 1 })
+        const r = await renderView(item, viewerOf(actor), { params: { table: t.id, ...(record ? { record } : {}) }, width: 1440, height: 860, max: 1 })
         return withImages({ url: itemUrl(PUBLIC_URL, item), table: t.name, page_errors: r.page_errors }, r.images.map((img) => ({ caption: `${t.name}:`, jpeg: img.jpeg })))
       } catch (err) {
         return failure(err)
