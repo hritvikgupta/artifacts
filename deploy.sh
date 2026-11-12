@@ -18,7 +18,7 @@ echo "== send =="
 # What the image does not need, as in .dockerignore (the engines' Rust sources and builds, the test
 # agents, local data and keys).
 rsync -az --delete \
-  --exclude node_modules --exclude /web/dist --exclude /word --exclude /deck --exclude /grid \
+  --exclude node_modules --exclude /web/dist --exclude /word --exclude /deck --exclude /grid --exclude /crafts \
   --exclude /artifact-agent --exclude /design-agent --exclude /server/data --exclude .git \
   --exclude '.env*' --exclude .DS_Store --exclude '*.log' --exclude target --exclude .tools \
   -e "${SSH[*]}" ./ "$HOST:/opt/artifacts/app/"

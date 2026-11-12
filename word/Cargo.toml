@@ -10,15 +10,15 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# WordCraft as the app outside runs it: the local clone ~/wordcraft (branch agent-first, with the
-# agent layout harness and the swarm effect). Not on GitHub yet, so this builds only here.
+# WordCraft from crafts/wordcraft in this repo: storytold/wordcraft (branch agent-first) with the agent
+# layout harness, the swarm effect and the collapsible ribbon (crafts/README.md).
 [workspace.dependencies]
 folio-word-sync = { path = "sync" }
-wordcraft-engine = { path = "../../wordcraft/crates/engine" }
-wordcraft-ui-egui = { path = "../../wordcraft/crates/ui-egui" }
-wordcraft-mcp = { path = "../../wordcraft/crates/mcp" }
-wordcraft-doc = { path = "../../wordcraft/crates/doc" }
-wordcraft-fonts = { path = "../../wordcraft/crates/fonts" }
+wordcraft-engine = { path = "../crafts/wordcraft/crates/engine" }
+wordcraft-ui-egui = { path = "../crafts/wordcraft/crates/ui-egui" }
+wordcraft-mcp = { path = "../crafts/wordcraft/crates/mcp" }
+wordcraft-doc = { path = "../crafts/wordcraft/crates/doc" }
+wordcraft-fonts = { path = "../crafts/wordcraft/crates/fonts" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 log = "0.4"

@@ -10,15 +10,15 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# DeckCraft at the same revision (88c2ceff) with the agent swarm: the local clone ~/deckcraft
-# (branch agent-swarm). Not on GitHub yet, so this builds only here.
+# DeckCraft from crafts/deckcraft in this repo: storytold/deckcraft at 88c2ceff with the agent swarm and the
+# collapsible ribbon (crafts/README.md).
 [workspace.dependencies]
 folio-deck-sync = { path = "sync" }
-deckcraft-engine = { path = "../../deckcraft/crates/engine" }
-deckcraft-ui-egui = { path = "../../deckcraft/crates/ui-egui" }
-deckcraft-mcp = { path = "../../deckcraft/crates/mcp" }
-deckcraft-fonts = { path = "../../deckcraft/crates/fonts" }
-deckcraft-text = { path = "../../deckcraft/crates/text" }
+deckcraft-engine = { path = "../crafts/deckcraft/crates/engine" }
+deckcraft-ui-egui = { path = "../crafts/deckcraft/crates/ui-egui" }
+deckcraft-mcp = { path = "../crafts/deckcraft/crates/mcp" }
+deckcraft-fonts = { path = "../crafts/deckcraft/crates/fonts" }
+deckcraft-text = { path = "../crafts/deckcraft/crates/text" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 log = "0.4"
