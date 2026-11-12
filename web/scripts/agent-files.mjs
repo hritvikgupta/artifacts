@@ -13,6 +13,8 @@ import { parse as parseYaml } from 'yaml'
 import { TYPE_LABEL } from '../src/lib/kinds.ts'
 import { TEAMS } from '../src/pages/examples-data.ts'
 import { PLANS } from '../src/pages/pricing-data.ts'
+import { CATEGORIES } from '../src/lib/roles/list.ts'
+import { WORK } from '../src/lib/roles/work/index.ts'
 
 const SITE = 'https://tryartifacts.com'
 const WEB = path.resolve(import.meta.dirname, '..')
@@ -91,6 +93,7 @@ const llms = [
   link('Home', `${SITE}/`, 'what Artifacts is, how agents and teams use it, and common questions'),
   link('Pricing', `${SITE}/pricing`, `the plans (also as Markdown: ${SITE}/pricing.md)`),
   link('Examples', `${SITE}/examples`, `${examples.length} real pages agents made and published for a made-up company, Northwind`),
+  link('Roles', `${SITE}/roles`, `${CATEGORIES.reduce((n, c) => n + c.roles.length, 0)} roles: what to ask an agent for in each one, what it makes in Artifacts, and the role's tasks (from O*NET) each is for`),
   link('Docs', `${SITE}/docs`, 'how to connect an agent and work in Artifacts, and every MCP tool'),
   link('Blog', `${SITE}/blog`, 'comparisons and guides for teams working with AI agents'),
   '',
@@ -109,6 +112,10 @@ const llms = [
   '## Examples',
   '',
   ...examples.map((e) => link(`${e.title} (${TYPE_LABEL[e.type]})`, `${SITE}/p/${e.slug}`, e.line)),
+  '',
+  '## Roles',
+  '',
+  ...CATEGORIES.flatMap((c) => c.roles.map((r) => link(`${r.name} (${c.name})`, `${SITE}/roles/${r.slug}`, WORK[r.slug].lede))),
   '',
   '## Articles',
   '',

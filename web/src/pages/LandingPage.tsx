@@ -10,6 +10,7 @@ import { DotField } from '@/components/landing/DotField'
 import { type Region, screenshotParts, useSwarmReveal } from '@/components/landing/SwarmReveal'
 import { DotMorph } from '@/components/landing/DotMorph'
 import { BrandShowcase } from '@/components/landing/BrandShowcase'
+import { RolesPicker } from '@/components/landing/RolesPicker'
 import { Band, copySetup, display, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { AskArt, BuildArt, DotStage, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
 import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, PresenceArt, ShareArt, TeamArt } from '@/components/landing/FeatureArt'
@@ -23,6 +24,7 @@ import type { ItemType } from '@/lib/api'
 import { hideUntilBuilt } from '@/lib/agentSwarm'
 import { addSheetFonts, fetchSheetFonts } from '@/lib/sheetFonts'
 import { useMe } from '@/lib/auth'
+import { ROLES } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 
 /** Every two-column section splits here (words left, picture right), so its line runs straight down the page. */
@@ -828,6 +830,27 @@ export function LandingPage() {
                 Start your own space <ArrowRight className="size-4" />
               </Link>
             </div>
+          </div>
+        </Band>
+
+        <Band id="roles">
+          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
+            <div className="max-w-3xl">
+              <Eyebrow>Roles</Eyebrow>
+              <h2 className={cn('mt-3 text-balance', h2)}>
+                Built for{' '}
+                <Serif>
+                  <em className="pr-[0.04em] italic">{ROLES.length}</em>
+                </Serif>{' '}
+                roles across your company.
+              </h2>
+              <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
+                <span className="font-medium text-foreground">From accounting to the public sector.</span> Each role has its own page: what to ask your agent for, what it makes, and the role’s tasks it’s for.
+              </p>
+            </div>
+          </div>
+          <div className="px-4 pt-10 pb-20 sm:px-6 lg:pb-24">
+            <RolesPicker />
           </div>
         </Band>
 

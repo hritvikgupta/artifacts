@@ -19,6 +19,7 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { parse as parseYaml } from 'yaml'
 import { TEAMS } from '../src/pages/examples-data.ts'
+import { CATEGORIES } from '../src/lib/roles/list.ts'
 import { withGoogleTag } from './google-tag.mjs'
 
 const SITE = 'https://tryartifacts.com'
@@ -291,6 +292,9 @@ function sitemap(all) {
     { loc: `${SITE}/examples`, lastmod: today },
     // The published page each card on /examples opens.
     ...TEAMS.flatMap((t) => t.examples).map((e) => ({ loc: `${SITE}/p/${e.slug}`, lastmod: today })),
+    { loc: `${SITE}/roles`, lastmod: today },
+    // Each role's page that /roles links.
+    ...CATEGORIES.flatMap((c) => c.roles).map((r) => ({ loc: `${SITE}/roles/${r.slug}`, lastmod: today })),
     // The docs' pages, which web/scripts/docs.mjs lists when it runs before this in the build.
     ...docsPages().map((d) => ({ loc: `${SITE}${d.url}`, lastmod: today })),
     { loc: `${SITE}/blog`, lastmod: all[0]?.updated ?? today },

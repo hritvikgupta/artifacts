@@ -35,7 +35,7 @@ app.get('/health', (c) => c.json({ ok: true }))
 // every other page, with a published page's link preview in its head as the Vite dev server adds it.
 const WEB_DIST = path.resolve(import.meta.dirname, '../../web/dist')
 /** The web app's own pages (web/src/App.tsx), besides published pages, the blog and the docs. */
-const APP_PAGE = /^\/(login|signup|pricing|examples|home|settings)?\/?$|^\/(s|render)\/[^/]+(\/[^/]+)?\/?$/
+const APP_PAGE = /^\/(login|signup|pricing|examples|roles|home|settings)?\/?$|^\/(s|render)\/[^/]+(\/[^/]+)?\/?$/
 if (fs.existsSync(WEB_DIST)) {
   const indexHtml = fs.readFileSync(path.join(WEB_DIST, 'index.html'), 'utf8')
   const built = (file: string) => (fs.existsSync(path.join(WEB_DIST, file)) ? fs.readFileSync(path.join(WEB_DIST, file), 'utf8') : null)
@@ -44,6 +44,13 @@ if (fs.existsSync(WEB_DIST)) {
   const landingHtml = built('landing.html')
   const pricingHtml = built('pricing.html')
   const examplesHtml = built('examples.html')
+  const rolesHtml = built('roles.html')
+  // Each role's page as the build rendered it (web/dist/roles/<slug>.html); any other /roles/<slug> is not one.
+  const rolePages = new Map<string, string>()
+  const rolesDir = path.join(WEB_DIST, 'roles')
+  for (const file of fs.existsSync(rolesDir) ? fs.readdirSync(rolesDir) : []) {
+    if (file.endsWith('.html')) rolePages.set(file.slice(0, -'.html'.length), fs.readFileSync(path.join(rolesDir, file), 'utf8'))
+  }
   const blogMissing = built('blog/404.html')
   const docsMissing = built('docs/404.html')
   // Each docs page as Markdown (web/scripts/docs.mjs), for Copy page and AI assistants: read once,
@@ -60,6 +67,11 @@ if (fs.existsSync(WEB_DIST)) {
   if (landingHtml) app.get('/', (c) => c.html(landingHtml))
   if (pricingHtml) app.get('/pricing', (c) => c.html(pricingHtml))
   if (examplesHtml) app.get('/examples', (c) => c.html(examplesHtml))
+  if (rolesHtml) app.get('/roles', (c) => c.html(rolesHtml))
+  app.get('/roles/:slug', async (c, next) => {
+    const html = rolePages.get(c.req.param('slug'))
+    return html ? c.html(html) : next()
+  })
   // The plans for AI agents (web/scripts/agent-files.mjs), as Markdown rather than a download.
   const pricingMd = built('pricing.md')
   if (pricingMd) app.get('/pricing.md', (c) => c.body(pricingMd, 200, { 'Content-Type': 'text/markdown; charset=utf-8' }))

@@ -28,6 +28,8 @@ export function DotWordmark({ className }: { className?: string }) {
       const mask = document.createElement('canvas')
       mask.width = Math.round(w)
       mask.height = Math.round(h)
+      // A canvas leaving the page (as the app moves to another page) measures 0 by 0: nothing to lay out.
+      if (!mask.width || !mask.height) return
       const m = mask.getContext('2d', { willReadFrequently: true })!
       m.font = font(100)
       const at100 = m.measureText(WORD)

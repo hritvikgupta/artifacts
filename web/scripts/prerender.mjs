@@ -12,6 +12,8 @@ import { chromium } from 'playwright-core'
 import { TYPE_LABEL } from '../src/lib/kinds.ts'
 import { TEAMS } from '../src/pages/examples-data.ts'
 import { PLANS } from '../src/pages/pricing-data.ts'
+import { CATEGORIES } from '../src/lib/roles/list.ts'
+import { WORK } from '../src/lib/roles/work/index.ts'
 
 const SITE = 'https://tryartifacts.com'
 const DIST = path.resolve(import.meta.dirname, '../dist')
@@ -188,6 +190,98 @@ try {
     .replace('<div id="root"></div>', () => `<div id="root">${examplesBody}</div>`)
   fs.writeFileSync(path.join(DIST, 'examples.html'), examplesHtml)
   console.log(`prerender: examples.html written (${Math.round(examplesHtml.length / 1024)} KB, ${examples.length} examples)`)
+
+  // /roles and every role's page the same way (served for /roles and /roles/<slug>). After the first
+  // page loads, each role opens in the same page as the app's own links do, which is much quicker.
+  const roles = CATEGORIES.flatMap((c) => c.roles.map((r) => ({ ...r, category: c })))
+  const staticPage = ({ url, title, description, body, ld }) => {
+    if (description.length > 160) throw new Error(`${url}: the description is ${description.length} characters`)
+    if (!body.includes('<h1')) throw new Error(`${url}: the rendered page has no heading`)
+    const head = [
+      `<link rel="canonical" href="${SITE}${url}" />`,
+      '<meta property="og:site_name" content="Artifacts" />',
+      '<meta property="og:type" content="website" />',
+      `<meta property="og:url" content="${SITE}${url}" />`,
+      `<meta property="og:title" content="${title}" />`,
+      `<meta property="og:description" content="${description}" />`,
+      `<meta property="og:image" content="${SITE}/og.png" />`,
+      '<meta property="og:image:width" content="1200" />',
+      '<meta property="og:image:height" content="630" />',
+      '<meta name="twitter:card" content="summary_large_image" />',
+      `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
+    ].join('\n    ')
+    return indexHtml
+      .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+      .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${description}" />`)
+      .replace('</head>', `  ${head}\n  </head>`)
+      .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
+  }
+  const escape = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+  await page.goto(`${origin}/roles`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(500)
+  if (errors.length) throw new Error(`the roles page threw while rendering:\n${errors.join('\n')}`)
+  const rolesBody = await page.evaluate(() => document.getElementById('root').innerHTML)
+  for (const r of roles) if (!rolesBody.includes(`/roles/${r.slug}"`)) throw new Error(`the roles page does not link ${r.slug}`)
+  const rolesPageTitle = await page.title()
+  const rolesDescription = `${roles.length} roles in ${CATEGORIES.length} areas, from accounting to the public sector: what to ask an AI agent for in each, what it makes, and the tasks it's for.`
+  fs.writeFileSync(
+    path.join(DIST, 'roles.html'),
+    staticPage({
+      url: '/roles',
+      title: rolesPageTitle,
+      description: rolesDescription,
+      body: rolesBody,
+      ld: {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/roles`,
+        url: `${SITE}/roles`,
+        name: rolesPageTitle,
+        description: rolesDescription,
+        isPartOf: { '@id': `${SITE}/#website` },
+        mainEntity: { '@type': 'ItemList', itemListElement: roles.map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: r.name, url: `${SITE}/roles/${r.slug}` })) },
+      },
+    }),
+  )
+
+  fs.mkdirSync(path.join(DIST, 'roles'), { recursive: true })
+  for (const [i, r] of roles.entries()) {
+    const url = `/roles/${r.slug}`
+    if (i === 0) await page.goto(`${origin}${url}`, { waitUntil: 'networkidle' })
+    else await page.evaluate((to) => (history.pushState({}, '', to), dispatchEvent(new PopStateEvent('popstate'))), url)
+    await page.waitForFunction(([slug, plural]) => document.querySelector('main [data-role]')?.getAttribute('data-role') === slug && document.title.toLowerCase().includes(plural.toLowerCase()), [r.slug, r.plural], { timeout: 15000 })
+    if (errors.length) throw new Error(`${url} threw while rendering:\n${errors.join('\n')}`)
+    const body = await page.evaluate(() => document.getElementById('root').innerHTML)
+    const title = escape(await page.title())
+    // What you give the agent (the first sentence of the page's lede), when it fits; otherwise the general line.
+    const give = WORK[r.slug].lede.split('. ')[0]
+    const description = escape([`AI for ${r.plural} in Artifacts. ${give}.`, `AI for ${r.plural} in Artifacts: what to ask your agent for, and what it makes for the role's tasks.`].find((d) => d.length <= 160))
+    fs.writeFileSync(
+      path.join(DIST, 'roles', `${r.slug}.html`),
+      staticPage({
+        url,
+        title,
+        description,
+        body,
+        ld: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            { '@type': 'WebPage', '@id': `${SITE}${url}`, url: `${SITE}${url}`, name: title, description, isPartOf: { '@id': `${SITE}/#website` }, about: { '@type': 'Occupation', name: r.name, occupationalCategory: r.code } },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Roles', item: `${SITE}/roles` },
+                { '@type': 'ListItem', position: 2, name: r.category.name, item: `${SITE}/roles#${r.category.id}` },
+                { '@type': 'ListItem', position: 3, name: r.name, item: `${SITE}${url}` },
+              ],
+            },
+          ],
+        },
+      }),
+    )
+  }
+  console.log(`prerender: roles.html and ${roles.length} role pages written`)
 } finally {
   await browser.close()
   server.close()

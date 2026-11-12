@@ -12,8 +12,9 @@ import { BrandFonts } from '@/components/brand/PublicFrame'
 import { TileChart } from '@/components/space/DashboardCharts'
 import { DashboardCustomize } from '@/components/space/DashboardLook'
 import { ItemIcon } from '@/components/space/ItemIcon'
+import { type Look, NumberTile } from '@/components/space/NumberTile'
 import { Button } from '@/components/ui/button'
-import { api, atLeast, type DashboardInfo, type DashboardLook, type Item, type ResolvedTile, type Role, type Thread, type TileData } from '@/lib/api'
+import { api, atLeast, type DashboardInfo, type Item, type ResolvedTile, type Role, type Thread, type TileData } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** What a new comment would be on: a tile. */
@@ -25,43 +26,6 @@ const GAP = 8
 /** The grid by the width it has: 12 columns, then 6 (headline numbers two to a row), then one. */
 const BREAKPOINTS = { lg: 760, md: 480, sm: 0 }
 const COLUMNS = { lg: 12, md: 6, sm: 1 }
-
-/** What every tile takes from the dashboard's look. */
-export type Look = { look: DashboardLook; fontReady: number; animate: boolean }
-
-export function NumberTile({ tile, data, look, figureClassName }: { tile: ResolvedTile; data: Extract<TileData, { kind: 'number' }>; look: Look; figureClassName?: string }) {
-  const c = data.compare
-  const delta = c && data.value !== null && c.value !== null && c.value !== 0 ? (data.value - c.value) / Math.abs(c.value) : null
-  const good = delta === null || delta === 0 || !tile.better ? null : delta > 0 === (tile.better === 'higher')
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <p className={cn('truncate text-[28px] leading-[34px] font-semibold tracking-[-0.02em] tabular-nums', figureClassName)}>{data.text || '—'}</p>
-      {c && (
-        <p className="mt-1 flex min-w-0 items-center gap-2 text-[12px] leading-5">
-          {delta !== null && (
-            <span
-              className={cn(
-                'shrink-0 px-1.5 font-medium tabular-nums',
-                good === true ? 'bg-emerald-50 text-emerald-700' : good === false ? 'bg-rose-50 text-rose-700' : 'bg-muted text-muted-foreground',
-              )}
-            >
-              {delta > 0 ? '▲' : delta < 0 ? '▼' : ''} {`${delta > 0 ? '+' : ''}${(delta * 100).toFixed(Math.abs(delta) < 0.1 ? 1 : 0)}%`}
-            </span>
-          )}
-          <span className="truncate text-muted-foreground" title={`${tile.compare_label ?? 'Compared with'}: ${c.text}`}>
-            {tile.compare_label ?? `vs ${c.text}`}
-          </span>
-        </p>
-      )}
-      {/* The trend line takes whatever height the tile has under the figure. */}
-      {data.trend && look.look.trends !== false && (
-        <div className="-mx-1 mt-1.5 min-h-9 flex-1">
-          <TileChart tile={tile} data={data} {...look} />
-        </div>
-      )}
-    </div>
-  )
-}
 
 /**
  * A table fills its tile: spare height is shared by the rows, more rows than fit scroll under a fixed

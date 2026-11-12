@@ -7,6 +7,8 @@ import { LandingPage } from '@/pages/LandingPage'
 // The landing page comes in the first download; the app's pages (and their editors) load when opened.
 const PricingPage = lazy(() => import('@/pages/PricingPage').then((m) => ({ default: m.PricingPage })))
 const ExamplesPage = lazy(() => import('@/pages/ExamplesPage').then((m) => ({ default: m.ExamplesPage })))
+const RolesPage = lazy(() => import('@/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
+const RolePage = lazy(() => import('@/pages/RolePage').then((m) => ({ default: m.RolePage })))
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
 const SpacesPage = lazy(() => import('@/pages/SpacesPage').then((m) => ({ default: m.SpacesPage })))
 const SpacePage = lazy(() => import('@/pages/SpacePage').then((m) => ({ default: m.SpacePage })))
@@ -51,6 +53,8 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/examples" element={<ExamplesPage />} />
+        <Route path="/roles" element={<RolesPage />} />
+        <Route path="/roles/:slug" element={<RolePage />} />
         <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
         <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
         <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
