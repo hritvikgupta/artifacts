@@ -91,7 +91,15 @@ export function LandingNotice() {
       // Storage off: closed for this visit only.
     }
   }
-  if (!open) return null
+  // It waits below the first screen, so it never covers the hero.
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    const check = () => setPast(window.scrollY > window.innerHeight * 0.8)
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [])
+  if (!open || !past) return null
   return <NoticeCard notice={LANDING_NOTICE} onClose={close} onAction={close} />
 }
 

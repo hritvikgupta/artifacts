@@ -545,8 +545,8 @@ export function ReportView({ item, role, threads, activeThreadId, onFocusThread,
                       <CommentBadge count={comments.length} onClick={() => onFocusThread(comments[0].id)} />
                     </div>
                   )}
-                  {/* A headline number's card: a line drawn over the box, inside the same 12 px as the words beside it. */}
-                  {b.kind === 'number' && <div aria-hidden className="pointer-events-none absolute inset-3 ring-1 ring-border ring-inset" />}
+                  {/* A headline number's card: close to its neighbours (4 px in from the block, 16 px between cards), as tall as the strip it is in. */}
+                  {b.kind === 'number' && <div aria-hidden className="pointer-events-none absolute inset-x-1 inset-y-3 rounded-xl border border-black/10 bg-black/[0.025]" />}
                   <div className={cn('h-full overflow-hidden', tall && !framed && 'p-3')}>
                     {/* As tall as what it shows, measured with its padding, or filling the height people gave it. */}
                     {tall ? shown : <div ref={measure} className={cn(!framed && 'p-3')}>{shown}</div>}

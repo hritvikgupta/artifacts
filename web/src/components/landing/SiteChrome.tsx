@@ -34,8 +34,6 @@ const NAV: Array<[string, string]> = [
   ['/#product', 'Product'],
   ['/#use-cases', 'Use cases'],
   ['/examples', 'Examples'],
-  ['/#publish', 'Publishing'],
-  ['/#agents', 'Agents'],
   ['/pricing', 'Pricing'],
   ['/#faq', 'FAQ'],
   ['/docs', 'Docs'],

@@ -1,23 +1,27 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, Check, ChevronsLeftRight, Copy, Play } from 'lucide-react'
+import { ArrowRight, Check, ChevronsLeftRight, Copy, LayoutGrid, LoaderCircle, MessagesSquare, Play } from 'lucide-react'
 import * as Slider from 'react-compare-slider/components'
 import { useReactCompareSlider } from 'react-compare-slider/hooks'
 import '@fontsource-variable/rethink-sans/wght.css'
 import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
 import { DotField } from '@/components/landing/DotField'
+import { type Region, screenshotParts, useSwarmReveal } from '@/components/landing/SwarmReveal'
 import { DotMorph } from '@/components/landing/DotMorph'
 import { BrandShowcase } from '@/components/landing/BrandShowcase'
 import { Band, copySetup, display, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { AskArt, BuildArt, DotStage, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
 import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, PresenceArt, ShareArt, TeamArt } from '@/components/landing/FeatureArt'
+import { AgentAvatar } from '@/components/space/AgentAvatar'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { buttonVariants } from '@/components/ui/button'
 import { LandingNotice } from '@/components/NoticeCard'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { ItemType } from '@/lib/api'
+import { hideUntilBuilt } from '@/lib/agentSwarm'
+import { addSheetFonts, fetchSheetFonts } from '@/lib/sheetFonts'
 import { useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
@@ -47,8 +51,17 @@ function Shot({ src, alt, width, height, className, eager }: { src: string; alt:
 const agentOutput =
   'Here is the Q4 marketing budget by channel, plan against actual. Paid search spent $21,350 of a $22,000 plan, $650 under (97.0% of plan); in Q3 it spent $18,400. Events spent $13,150 of $12,000, $1,150 over (109.6%), most of it the $1,000 venue deposit for 4 December; Q3 was $9,600. Content spent $7,420 of $8,000, $580 under (92.8%); Q3 was $6,200. Partnerships spent $6,100 of $6,500, $400 under (93.8%); Q3 was $4,800. Community spent $4,980 of $4,500, $480 over (110.7%); Q3 was $3,100. Design and brand spent $5,730 of $6,000, $270 under (95.5%); Q3 was $5,400. In total Q4 spent $58,730 of the $59,000 plan, $270 under (99.5%), against $47,500 in Q3. Two lines are over plan, Events and Community; everything else is under. I’ve put it in an Artifacts sheet with a variance column and a chart of plan against actual, and shared the link with the team.'
 
-/** The sheet's width in CSS pixels, from its row numbers to just past the chart. */
-const SHEET_WIDTH = 1225
+/** GridCraft's WebAssembly with its fonts, started once per page however often the hero mounts. */
+let gridModule: Promise<typeof import('@/vendor/grid/folio_grid_web.js')> | null = null
+const loadGrid = () =>
+  (gridModule ??= Promise.all([import('@/vendor/grid/folio_grid_web.js'), fetchSheetFonts()]).then(async ([grid]) => {
+    await grid.default()
+    await addSheetFonts((role, bytes) => grid.GridSheet.addFont(role, bytes))
+    return grid
+  }))
+
+/** The sheet's width in CSS pixels, from its row numbers to just past the chart (GridCraft's quiet look draws a sheet pixel as a CSS pixel). */
+const SHEET_WIDTH = 1540
 
 /**
  * The Q4 budget from the demo space, drawn by the same GridCraft engine as a sheet in Folio, read-only.
@@ -65,8 +78,7 @@ function LiveSheet() {
     let disposed = false
     let sheet: { destroy: () => void } | null = null
     void (async () => {
-      const [grid, book] = await Promise.all([import('@/vendor/grid/folio_grid_web.js'), fetch('/landing/q4-budget.json').then((r) => r.arrayBuffer())])
-      await grid.default()
+      const [grid, book] = await Promise.all([loadGrid(), fetch('/landing/q4-budget.json').then((r) => r.arrayBuffer())])
       if (disposed || !canvas.current) return
       const s = new grid.GridSheet()
       sheet = s
@@ -89,7 +101,7 @@ function LiveSheet() {
     return () => ro.disconnect()
   }, [])
   return (
-    <div ref={box} className="relative size-full overflow-hidden rounded-xl bg-background" style={{ '--zoom': zoom } as CSSProperties}>
+    <div ref={box} className="relative size-full overflow-hidden bg-white" style={{ '--zoom': zoom } as CSSProperties}>
       {/* Only to look at: inert, so the engine can't take the keyboard from the page. */}
       <div inert className="pointer-events-none absolute top-0 left-0 h-[calc(100%/var(--zoom))] w-[calc(100%/var(--zoom))] origin-top-left scale-(--zoom)">
         <canvas ref={canvas} tabIndex={-1} aria-hidden className="block size-full" />
@@ -107,11 +119,11 @@ function LiveSheet() {
 function CompareHandle() {
   return (
     <div className="pointer-events-auto relative h-full w-0.5 cursor-ew-resize bg-[#3764e0]">
-      <span className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#3764e0] bg-background" />
+      <span className="absolute top-1.5 left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#3764e0] bg-background" />
       <span className="absolute top-1/2 left-1/2 grid size-7 -translate-1/2 place-items-center rounded-full bg-[#c3d2fa] text-[#1d3fae] shadow-sm ring-4 ring-background/70">
         <ChevronsLeftRight className="size-4" />
       </span>
-      <span className="absolute -bottom-2 left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#3764e0] bg-background" />
+      <span className="absolute bottom-1.5 left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#3764e0] bg-background" />
     </div>
   )
 }
@@ -119,16 +131,18 @@ function CompareHandle() {
 /** The slider's halves without the GPU layer it gives them by default, which blurs text. */
 const flat: CSSProperties = { transform: 'none', willChange: 'auto', backfaceVisibility: 'visible', WebkitBackfaceVisibility: 'visible' }
 
-/** The hero: drag the line to compare an agent's raw output with the same work as a Folio sheet. */
-function Compare() {
+/**
+ * The hero's picture, in a card with the file's name: drag the line to compare an agent's raw output
+ * with the same work as an Artifacts sheet (the real engine, read-only).
+ */
+function HeroSheet() {
   const slider = useReactCompareSlider({ defaultPosition: 32 })
   return (
-    <div className="relative rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
+    <figure className="overflow-hidden rounded-2xl border bg-white text-left shadow-[0_1px_2px_rgb(0_0_0/0.04),0_28px_56px_-28px_rgb(0_0_0/0.25)]">
       <Slider.Provider {...slider}>
-        {/* 920 × 420, but never so tall the hero runs past one screen (the library sets max-height inline, so it goes here). */}
-        <Slider.Root className="aspect-[4/3] sm:aspect-[920/420]" style={{ overflow: 'visible', maxHeight: 'calc(100svh - 22rem)' }}>
+        <Slider.Root className="aspect-[4/3] sm:aspect-[980/450]" style={{ minHeight: '18rem' }}>
           <Slider.Item item="itemOne" style={flat}>
-            <div className="relative size-full overflow-hidden rounded-xl bg-[#141416] text-left font-mono text-[12px] leading-[1.35rem] text-zinc-300 sm:text-[13px] sm:leading-6">
+            <div className="relative size-full overflow-hidden bg-[#141416] text-left font-mono text-[12px] leading-[1.35rem] text-zinc-300 sm:text-[13px] sm:leading-6">
               <p className="h-full p-5 [mask-image:linear-gradient(to_bottom,black_70%,transparent_92%)] sm:p-6">
                 {agentOutput}
                 <span className="landing-anim ml-0.5 inline-block h-[1.15em] w-[0.6em] translate-y-[0.2em] bg-orange-500" style={{ animation: 'landing-blink 1s steps(1) infinite' }} />
@@ -137,7 +151,16 @@ function Compare() {
             </div>
           </Slider.Item>
           <Slider.Item item="itemTwo" style={flat}>
-            <LiveSheet />
+            {/* The Artifacts side has the file's name over the sheet; the terminal has none. */}
+            <div className="flex size-full flex-col">
+              <figcaption className="flex h-12 shrink-0 items-center justify-end gap-2.5 border-b bg-white px-4 text-[15px] text-foreground sm:px-5">
+                <ItemIcon type="sheet" className="size-4" />
+                <span className="truncate">Q4 marketing budget</span>
+              </figcaption>
+              <div className="relative min-h-0 flex-1">
+                <LiveSheet />
+              </div>
+            </div>
             <span className="absolute right-3 bottom-3 rounded-md border bg-background px-2 py-1 text-xs font-medium shadow-sm">The same work in Artifacts</span>
           </Slider.Item>
           <Slider.HandleRoot>
@@ -145,8 +168,7 @@ function Compare() {
           </Slider.HandleRoot>
         </Slider.Root>
       </Slider.Provider>
-      <div className="pointer-events-none absolute inset-0 rounded-xl border" />
-    </div>
+    </figure>
   )
 }
 
@@ -154,71 +176,234 @@ function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">{children}</p>
 }
 
-type Kind = { type: ItemType; label: string; shot: { src: string; width: number; height: number; alt: string } }
+type Shot = { src: string; width: number; height: number; alt: string }
+/** A kind of artifact: its screenshot, the parts of it the swarm builds, and the swarm's colour (the app's, where it has one). */
+type Kind = { type: ItemType; label: string; shot: Shot; ink: string; regions: Region[] }
 /** A screenshot from the demo space: the canvas editors (sheet, document, slides) at 1×, the rest at 2×. */
 const shot = (src: string, alt: string, x2 = true) => ({ src, alt, width: x2 ? 2880 : 1440, height: x2 ? 1800 : 900 })
 
 const kinds: Kind[] = [
+  {
+    type: 'doc',
+    label: 'Documents',
+    shot: shot('doc.webp', 'An Artifacts document with highlighted words and a comment thread between an agent and a teammate', false),
+    ink: '#1b3dff',
+    regions: [
+      { label: 'Heading', x: 0.2694, y: 0.2667, w: 0.1236, h: 0.04, bg: '#ffffff' },
+      { label: 'Details', x: 0.2694, y: 0.3156, w: 0.2847, h: 0.0256, bg: '#ffffff' },
+      { label: 'Paragraph', x: 0.2694, y: 0.3522, w: 0.4347, h: 0.0833, bg: '#ffffff' },
+      { label: 'Goals', x: 0.2694, y: 0.4478, w: 0.2875, h: 0.1222, bg: '#ffffff' },
+      { label: 'Audience', x: 0.2694, y: 0.5844, w: 0.4153, h: 0.0933, bg: '#ffffff' },
+      { label: 'Timeline', x: 0.2694, y: 0.6911, w: 0.4389, h: 0.24, bg: '#ffffff' },
+    ],
+  },
+  {
+    type: 'sheet',
+    label: 'Spreadsheets',
+    shot: shot('sheet.webp', 'An Artifacts spreadsheet with a budget table and a comment on a cell', false),
+    ink: '#129a4b',
+    regions: [
+      { label: 'Q4 budget', x: 0.1972, y: 0.1478, w: 0.4653, h: 0.1778, bg: '#ffffff' },
+      { label: 'Spend by month', x: 0.1972, y: 0.3478, w: 0.3931, h: 0.2, bg: '#ffffff' },
+      { label: 'Q4 plan vs actual', x: 0.1972, y: 0.57, w: 0.2431, h: 0.3222, bg: '#ffffff' },
+      { label: 'Q4 spend by month', x: 0.4458, y: 0.57, w: 0.2583, h: 0.3222, bg: '#ffffff' },
+    ],
+  },
+  {
+    type: 'database',
+    label: 'Databases',
+    shot: shot('database.webp', 'A database of launch teams in a grid with their websites and stages, one team open in a side panel with its fields, notes and a comment'),
+    ink: '#0c8599',
+    regions: [
+      { label: 'Teams', x: 0.3229, y: 0.1389, w: 0.4139, h: 0.4, bg: '#ffffff' },
+      { label: 'New teams', x: 0.3229, y: 0.5389, w: 0.4139, h: 0.4011, bg: '#ffffff' },
+    ],
+  },
+  {
+    type: 'slides',
+    label: 'Slides',
+    shot: shot('deck.webp', 'An Artifacts slide deck with a budget table on a slide and a comment on it', false),
+    ink: '#d9541e',
+    regions: [
+      { label: 'Title', x: 0.3833, y: 0.3467, w: 0.2, h: 0.0422, bg: '#ffffff' },
+      { label: 'Text', x: 0.3833, y: 0.4044, w: 0.1479, h: 0.0356, bg: '#ffffff' },
+      { label: 'Table', x: 0.5431, y: 0.4022, w: 0.1715, h: 0.1322, bg: '#ffffff' },
+    ],
+  },
+  {
+    type: 'pdf',
+    label: 'PDFs',
+    shot: shot('pdf.webp', 'A research paper open in Artifacts with a comment on a passage'),
+    ink: '#3764e0',
+    regions: [
+      { label: 'Title', x: 0.2882, y: 0.1867, w: 0.3576, h: 0.16, bg: '#ffffff' },
+      { label: 'Authors', x: 0.2951, y: 0.4167, w: 0.3472, h: 0.1833, bg: '#ffffff' },
+      { label: 'Abstract', x: 0.316, y: 0.6333, w: 0.3056, h: 0.28, bg: '#ffffff' },
+    ],
+  },
+  {
+    type: 'whiteboard',
+    label: 'Whiteboards',
+    shot: shot('whiteboard.webp', 'A launch whiteboard: how a team gets in as a flow, launch day as a timeline, the teams by stage as bars, with sources and a comment on one note'),
+    ink: '#7048e8',
+    regions: [
+      { label: 'Title', x: 0.2083, y: 0.28, w: 0.2708, h: 0.0811, bg: '#ffffff' },
+      { label: 'The goal', x: 0.5625, y: 0.28, w: 0.1611, h: 0.0589, bg: '#ffffff' },
+      { label: 'How a team gets in', x: 0.2083, y: 0.37, w: 0.2514, h: 0.2589, bg: '#ffffff' },
+      { label: 'Launch day', x: 0.4674, y: 0.37, w: 0.2576, h: 0.2589, bg: '#ffffff' },
+      { label: 'Launch teams, by stage', x: 0.2083, y: 0.6356, w: 0.5167, h: 0.1933, bg: '#ffffff' },
+    ],
+  },
+]
+
+/** The "100+ more" tab: more kinds, each a card the swarm builds in turn. */
+const moreKinds: Array<{ type: ItemType; label: string; shot: Shot }> = [
   { type: 'compare', label: 'Comparisons', shot: shot('compare.webp', 'A table comparing the four current AirPods, with their pictures, the pick marked and Apple as the source of every value') },
   { type: 'map', label: 'Maps', shot: shot('map.webp', 'A map of event venues in San Francisco with numbered pins, their cards and comments') },
-  { type: 'sheet', label: 'Spreadsheets', shot: shot('sheet.webp', 'An Artifacts spreadsheet with a budget table and a comment on a cell', false) },
-  { type: 'database', label: 'Databases', shot: shot('database.webp', 'A database of launch teams in a grid with their websites and stages, one team open in a side panel with its fields, notes and a comment') },
-  { type: 'doc', label: 'Documents', shot: shot('doc.webp', 'An Artifacts document with highlighted words and a comment thread between an agent and a teammate', false) },
-  { type: 'slides', label: 'Slides', shot: shot('deck.webp', 'An Artifacts slide deck with a budget table on a slide and a comment on it', false) },
-  { type: 'pdf', label: 'PDFs', shot: shot('pdf.webp', 'A research paper open in Artifacts with a comment on a passage') },
   { type: 'dashboard', label: 'Dashboards', shot: shot('dashboard.webp', 'A launch budget dashboard with four headline numbers, a bar chart and a comment on one number') },
   { type: 'form', label: 'Forms', shot: shot('form.webp', 'An RSVP form for a launch event with a comment on one question') },
   { type: 'timeline', label: 'Timelines', shot: shot('timeline.webp', 'A launch plan as a Gantt chart with phases, tasks and milestones, and a comment on one task') },
-  { type: 'diagram', label: 'Diagrams', shot: shot('diagram.webp', 'An onboarding flowchart with decisions and a comment on one step') },
   { type: 'design', label: 'Designs', shot: shot('design.webp', 'A web page design on a canvas, desktop and phone side by side, with a comment on the headline') },
   { type: 'code', label: 'Code', shot: shot('code.webp', 'A TypeScript script in Artifacts with a comment on one highlighted line') },
   { type: 'page', label: 'Pages', shot: shot('page.webp', 'A working page for booking onboarding sessions, with a comment on the list of sessions') },
 ]
 
-/** Use cases: a team's work as the artifacts its agent made, each a screenshot of a real space in the demo, without the app's sidebar. */
-type UseCase = { key: string; label: string; text: string; items: Array<{ type: ItemType; label: string; shot: Kind['shot'] }> }
+/** One kind's screenshot, built by the swarm whenever its tab is picked. */
+function KindShot({ kind, active }: { kind: Kind; active: boolean }) {
+  const frame = useRef<HTMLDivElement>(null)
+  useSwarmReveal(frame, active, kind.ink, screenshotParts(`/landing/${kind.shot.src}`, kind.regions))
+  return (
+    <div ref={frame} className="relative overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
+      <img src={`/landing/${kind.shot.src}`} alt={kind.shot.alt} width={kind.shot.width} height={kind.shot.height} loading={active ? 'eager' : 'lazy'} decoding="async" className="block h-auto w-full" />
+    </div>
+  )
+}
+
+/** The "100+ more" tab: a card for each of more kinds, built by the swarm one by one. */
+function MoreKinds({ active }: { active: boolean }) {
+  const grid = useRef<HTMLDivElement>(null)
+  useSwarmReveal(grid, active, '#3764e0', (root) => {
+    const cards = [...root.querySelectorAll<HTMLElement>('[data-kind-card]')]
+    for (const card of cards) hideUntilBuilt(card)
+    return { parts: cards.map((el) => ({ el, label: el.dataset.kindCard ?? '' })), undo: () => cards.forEach((c) => delete c.dataset.swarmWait) }
+  })
+  return (
+    <div>
+      <div ref={grid} className="relative grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        {moreKinds.map((m) => (
+          <div key={m.type} className="relative">
+            {/* Where the card will be, until the swarm builds it. */}
+            <div className="absolute inset-0 rounded-xl border border-dashed border-zinc-300" />
+            <figure data-kind-card={m.label} className="relative overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_28px_-14px_rgb(0_0_0/0.2)]">
+              <div className="aspect-[16/10] overflow-hidden">
+                {/* The work itself: the app's sidebar is cut off. */}
+                <img src={`/landing/${m.shot.src}`} alt={m.shot.alt} loading="lazy" decoding="async" className="block h-auto w-[122%] max-w-none -translate-x-[14.6%]" />
+              </div>
+              <figcaption className="flex items-center gap-2 border-t px-3 py-2 text-[13px] font-medium">
+                <ItemIcon type={m.type} className="size-3.5" />
+                {m.label}
+              </figcaption>
+            </figure>
+          </div>
+        ))}
+      </div>
+      <p className="mx-auto mt-6 max-w-2xl text-center text-[15px] text-pretty text-muted-foreground">
+        And diagrams, wikis, kanban boards, polls, calendars, invoices, reports, media, 3D scenes, weather and stock charts: 100+ more for real business use cases.
+      </p>
+    </div>
+  )
+}
+
+/** A use case: a real space in the demo; `items` what its agent made, each a screenshot of it in the app. */
+type UseCase = {
+  key: string
+  label: string
+  /** The space's chat: the team asking its agent, the agent's answer with what it made, and the team talking about it. */
+  thread: ChatLine[]
+  tint: string
+  items: Array<{ type: ItemType; label: string; shot: Shot }>
+}
+
+/** One message in a use case's chat: a person (with who they @mention) or the agent. */
+type ChatLine =
+  | { agent: true; time: string; text: string; made?: boolean }
+  | { agent?: false; name: string; initials: string; color: string; time: string; mention?: string; text: string; working?: boolean }
+
+/** What each kind of artifact is called in the use cases' "Made with" list. */
+const KIND_NAME: Partial<Record<ItemType, string>> = {
+  sheet: 'Spreadsheet', dashboard: 'Dashboard', database: 'Database', kanban: 'Kanban board', slides: 'Slides', timeline: 'Timeline',
+  form: 'Form', design: 'Design', pdf: 'PDF', compare: 'Comparison', doc: 'Document', report: 'Report', wiki: 'Wiki',
+}
+
 const useCases: UseCase[] = [
+  {
+    key: 'dashboards',
+    label: 'Dashboard',
+    thread: [
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '9:02 AM', mention: 'Claude Code', text: 'make a dashboard for each team from its own sheet.' },
+      { agent: true, time: '9:09 AM', text: 'Done. Each one reads its sheet live:', made: true },
+      { name: 'Theo Park', initials: 'TP', color: '#2563eb', time: '9:15 AM', mention: 'Alex Rivera', text: 'marketing now shows September, not the whole quarter.' },
+      { name: 'Alex Rivera', initials: 'AR', color: '#0d9488', time: '9:21 AM', mention: 'Claude Code', text: 'add Q2 to the leads and demos chart so we can compare.', working: true },
+    ],
+    tint: '#d9e5e0',
+    items: [
+      { type: 'dashboard', label: 'FY2026 board view', shot: shot('uc-dash-board.webp', 'A board dashboard: ARR, monthly revenue, closing cash and months of runway with trends, revenue against costs by month, where the money goes, revenue by segment, budget against actual and a budget table') },
+      { type: 'dashboard', label: 'Marketing performance', shot: shot('uc-dash-marketing.webp', 'A marketing dashboard: leads, demos, new customers and cost per customer with trends, leads and demos by month, spend by channel, cost per customer and customers by channel, spend by month and a table by channel') },
+      { type: 'dashboard', label: 'Weekly pipeline review', shot: shot('uc-dash-pipeline.webp', 'A sales dashboard: forecast, closed to date, open pipeline and attainment, forecast against quota by rep, pipeline by stage, bookings by quarter, attainment by rep, open pipeline by rep and a table by rep') },
+    ],
+  },
   {
     key: 'finance',
     label: 'Finance',
-    text: 'The budget in a real spreadsheet and a dashboard that reads it live, so a change in the sheet shows on the dashboard.',
+    thread: [
+      { name: 'Priya Shah', initials: 'PS', color: '#7c3aed', time: '10:12 AM', mention: 'Claude Code', text: 'build the FY2027 budget from last year’s numbers, and a cash and runway dashboard on it.' },
+      { agent: true, time: '10:20 AM', text: 'Done. The dashboard reads the budget sheet live:', made: true },
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '10:31 AM', mention: 'Priya Shah', text: 'can the board see this on Friday?' },
+      { name: 'Priya Shah', initials: 'PS', color: '#7c3aed', time: '10:42 AM', mention: 'Claude Code', text: 'add the budget by quarter as a chart for the board.', working: true },
+    ],
+    tint: '#dcdbea',
     items: [
       { type: 'sheet', label: 'Budget', shot: shot('uc-finance-budget.webp', 'A budget spreadsheet by department and quarter with last year, the change and each share, a headcount table, two charts and a comment on the total', false) },
       { type: 'dashboard', label: 'Cash and runway', shot: shot('uc-finance-cash.webp', 'A cash and runway dashboard with cash on hand, net burn, runway and revenue, and a comment on runway') },
     ],
   },
   {
-    key: 'markets',
-    label: 'Market watch',
-    text: 'Live prices for the companies you follow, compared over any range from a day to their whole history, with the team commenting on a ticker.',
-    items: [
-      { type: 'stock', label: 'Public comps', shot: shot('uc-finance-comps.webp', 'A stock chart comparing six public software companies and the S&P 500 over a year, with a table of their prices') },
-    ],
-  },
-  {
-    key: 'offsite',
-    label: 'Team offsite',
-    text: 'A poll to pick the city, live weather in each one, and a map of the venues on the shortlist, with the team commenting on each.',
-    items: [
-      { type: 'poll', label: 'City poll', shot: shot('uc-offsite-poll.webp', 'A poll on where to hold the Q1 offsite: Lisbon 4 votes, Barcelona 2, Mexico City 1, with a comment on Lisbon') },
-      { type: 'weather', label: 'Weather map', shot: shot('uc-offsite-weather.webp', 'A weather map of Lisbon, Barcelona and Mexico City over a temperature heat map, with ten days of forecast') },
-      { type: 'map', label: 'Venue map', shot: shot('uc-offsite-map.webp', 'A map of seven Lisbon venues with numbered pins and cards, and a comment on LX Factory') },
-    ],
-  },
-  {
     key: 'sales',
     label: 'Sales',
-    text: 'A CRM the agent keeps current, a pipeline board on its deals and the review deck. Moving a card changes the deal’s stage.',
-    items: [
-      { type: 'database', label: 'CRM', shot: shot('uc-sales-crm.webp', 'A sales CRM database of 14 deals in a grid: company, stage, value, owner, close date and next step') },
-      { type: 'kanban', label: 'Pipeline', shot: shot('uc-sales-pipeline.webp', 'A Kanban board of deals by stage, from Qualified to Won, with a comment on one deal') },
-      { type: 'slides', label: 'Review deck', shot: shot('uc-sales-review.webp', 'A pipeline review deck on the slide with open pipeline by stage, and a comment on its chart', false) },
+    thread: [
+      { name: 'Theo Park', initials: 'TP', color: '#2563eb', time: '3:40 PM', mention: 'Claude Code', text: 'keep a CRM of our deals and put the open ones on a board by stage.' },
+      { agent: true, time: '3:48 PM', text: 'Done. Moving a card on the board changes the deal:', made: true },
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '3:55 PM', mention: 'Theo Park', text: 'Redfern is still at Lead. Can you call them this week?' },
+      { name: 'Theo Park', initials: 'TP', color: '#2563eb', time: '4:05 PM', mention: 'Claude Code', text: 'move the deals that closed this week to Won.', working: true },
     ],
+    tint: '#dbe3ee',
+    items: [
+      { type: 'database', label: 'Sales CRM', shot: shot('uc-sales-crm.webp', 'A sales CRM database with companies, contacts and 47 deals in a grid: deal, company, stage, amount, probability, close date and owner', false) },
+      { type: 'kanban', label: 'Deal pipeline', shot: shot('uc-sales-pipeline.webp', 'A Kanban board of open deals by stage, from Lead to Negotiation, each card with its value, owner and close date', false) },
+    ],
+  },
+  {
+    key: 'pitch',
+    label: 'Pitch deck',
+    thread: [
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '8:50 AM', mention: 'Claude Code', text: 'make the FY2027 sales kickoff deck from the December operating model.' },
+      { agent: true, time: '9:02 AM', text: 'Done, ten slides. Every number is from the model:', made: true },
+      { name: 'Tom Reyes', initials: 'TR', color: '#db2777', time: '9:10 AM', mention: 'Maya Chen', text: 'slide 2 is great. Can we open with it?' },
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '9:18 AM', mention: 'Claude Code', text: 'add the win rate by segment after slide 4.', working: true },
+    ],
+    tint: '#d9e4dc',
+    items: [{ type: 'slides', label: 'FY2027 sales kickoff', shot: shot('uc-pitch-deck.webp', 'A ten-slide sales kickoff deck in dark green, on the slide with 2026’s ARR, customers, order accuracy and go-live time', false) }],
   },
   {
     key: 'launch',
     label: 'Event launch',
-    text: 'The launch plan, the RSVP form and the event page in one space, with the team’s comments on each.',
+    thread: [
+      { name: 'Theo Park', initials: 'TP', color: '#2563eb', time: '2:10 PM', mention: 'Claude Code', text: 'plan our launch event: a timeline, an RSVP form and the event page.' },
+      { agent: true, time: '2:24 PM', text: 'Done. All three are in this space:', made: true },
+      { name: 'Priya Shah', initials: 'PS', color: '#7c3aed', time: '2:40 PM', mention: 'Theo Park', text: 'the venue needs numbers by the 20th. Close RSVPs then?' },
+      { name: 'Priya Shah', initials: 'PS', color: '#7c3aed', time: '3:30 PM', mention: 'Claude Code', text: 'add a question about dietary needs to the RSVP form.', working: true },
+    ],
+    tint: '#eddcdc',
     items: [
       { type: 'timeline', label: 'Launch plan', shot: shot('uc-launch-plan.webp', 'A launch plan as a Gantt chart with phases, tasks and milestones, and a comment on one task') },
       { type: 'form', label: 'RSVP form', shot: shot('uc-launch-rsvp.webp', 'An RSVP form for a launch event with a comment on one question') },
@@ -226,23 +411,17 @@ const useCases: UseCase[] = [
     ],
   },
   {
-    key: 'research',
-    label: 'Research',
-    text: 'Papers read and compared, every value linked to the page it came from, and a review the team questions line by line.',
-    items: [
-      { type: 'pdf', label: 'Paper', shot: shot('uc-research-paper.webp', 'The ReAct paper open as a PDF, with the agent’s comment on the result it quotes') },
-      { type: 'compare', label: 'Comparison', shot: shot('uc-research-compare.webp', 'A table comparing four papers on language agents, every value linked to its arXiv page') },
-      { type: 'doc', label: 'Literature review', shot: shot('uc-research-review.webp', 'A literature review document with a comment thread on one sentence', false) },
+    key: 'report',
+    label: 'Report',
+    thread: [
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '11:05 AM', mention: 'Claude Code', text: 'write up this quarter’s customer research, with the numbers behind each finding.' },
+      { agent: true, time: '11:20 AM', text: 'Done. Every chart reads the research sheet:', made: true },
+      { name: 'Theo Park', initials: 'TP', color: '#2563eb', time: '11:34 AM', mention: 'Maya Chen', text: 'the go-live finding is the one for the board.' },
+      { name: 'Maya Chen', initials: 'MC', color: '#ea580c', time: '2:48 PM', mention: 'Claude Code', text: 'add a section on what our best-renewing segment does differently.', working: true },
     ],
-  },
-  {
-    key: 'onboarding',
-    label: 'Team onboarding',
-    text: 'The onboarding flow, a calendar of every session and a working page where each new team books its own.',
+    tint: '#ebe3d4',
     items: [
-      { type: 'diagram', label: 'Onboarding flow', shot: shot('uc-onboarding-flow.webp', 'An onboarding flowchart with decisions and a comment on one step') },
-      { type: 'calendar', label: 'Sessions calendar', shot: shot('uc-onboarding-calendar.webp', 'A month calendar of December with the launch event and an onboarding session for each team') },
-      { type: 'page', label: 'Booking page', shot: shot('uc-onboarding-page.webp', 'A working page for booking onboarding sessions, with a comment on the list of sessions') },
+      { type: 'report', label: 'Why customers stay', shot: shot('uc-report-research.webp', 'A customer research report in a serif type: its title and finding, four headline figures with their changes, a photo of a warehouse, then the summary and numbered findings with charts') },
     ],
   },
 ]
@@ -363,29 +542,21 @@ export function LandingPage() {
         <section className="relative overflow-hidden border-b">
           <DotMorph className="absolute inset-0" />
           <div className="relative mx-auto flex min-h-[calc(100svh-3.5rem-2px)] max-w-7xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-6">
-            <div data-hero-copy className={cn('mx-auto max-w-3xl text-center', display)}>
-              <h1 className="text-[2.6rem] leading-[1.08] font-normal tracking-[-0.035em] sm:text-[3.5rem]">
-                <Serif>
-                  <em className="pr-[0.04em] italic">Office</em> Artifact
-                </Serif>{' '}
-                for AI Agents
-              </h1>
-              <p className="mx-auto mt-4 max-w-[46rem] text-base leading-relaxed text-zinc-600 sm:text-lg">
-                Your agents publish real spreadsheets, documents, slides, dashboards, code and more to one link. Share them with your team and every artifact is multiplayer: people and agents edit, comment and chat in it live.
+            <div data-hero-copy className="mx-auto max-w-3xl text-center">
+              <h1 className="font-['Instrument_Serif',ui-serif,Georgia,serif] text-[3.1rem] leading-[1.02] font-normal tracking-[-0.02em] sm:text-[4.6rem]">The office for your AI agents.</h1>
+              <p className={cn('mx-auto mt-4 max-w-[40rem] text-base leading-relaxed text-zinc-600 sm:text-[17px]', display)}>
+                We rebuilt the office suite for AI agents: spreadsheets, documents, slides and 100 more artifacts. All multiplayer: your team and agents edit them together, live.
               </p>
-              <div className="mt-7 flex flex-wrap justify-center gap-2.5">
+              <p className={cn('mx-auto mt-2.5 max-w-[46rem] text-sm text-zinc-500 sm:text-[15px]', display)}>Works with Claude Code, Codex and any MCP agent.</p>
+              <div className={cn('mt-6 flex flex-wrap items-center justify-center gap-2.5', display)}>
                 <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
                   {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
                 </Link>
-                <button
-                  type="button"
-                  onClick={copySetup}
-                  className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: cn(pill, 'border-[#3764e0] text-[#3764e0] hover:bg-[#eef2fd] hover:text-[#1d3fae]') }))}
-                >
+                <button type="button" onClick={copySetup} className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: pill }))}>
                   Setup for agents <Copy />
                 </button>
-                <button type="button" onClick={() => setWatching(true)} className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: pill }))}>
-                  <Play /> Watch video
+                <button type="button" onClick={() => setWatching(true)} className="inline-flex h-10 items-center gap-1.5 px-2 text-[15px] text-zinc-500 underline-offset-4 hover:text-foreground hover:underline">
+                  <Play className="size-4" /> Watch the 1-minute video
                 </button>
               </div>
               <Dialog open={watching} onOpenChange={setWatching}>
@@ -395,8 +566,9 @@ export function LandingPage() {
                 </DialogContent>
               </Dialog>
             </div>
-            <div data-hero-demo className="mx-auto mt-9 w-full max-w-[920px]">
-              <Compare />
+            {/* Narrower on a short screen, so the whole split view shows with the words above it. */}
+            <div data-hero-demo className="mx-auto mt-6 w-full" style={{ maxWidth: 'min(980px, calc((100svh - 27rem) * 980 / 450))' }}>
+              <HeroSheet />
             </div>
           </div>
         </section>
@@ -450,7 +622,7 @@ export function LandingPage() {
                   aria-controls={`kind-${k.type}`}
                   onClick={() => setKind(i)}
                   className={cn(
-                    'flex min-w-[5.5rem] flex-1 flex-col items-center gap-1.5 px-2 py-3 text-[12px] font-medium whitespace-nowrap transition-colors lg:min-w-0 lg:px-0.5 lg:text-[11.5px] xl:px-2 xl:text-[13px]',
+                    'flex min-w-[6.5rem] flex-1 flex-col items-center gap-1.5 px-2 py-3 text-[12px] font-medium whitespace-nowrap transition-colors lg:min-w-0 xl:text-[13px]',
                     i === kind ? 'bg-foreground text-background' : 'text-foreground/70 hover:bg-muted/60 hover:text-foreground',
                   )}
                 >
@@ -458,86 +630,33 @@ export function LandingPage() {
                   {k.label}
                 </button>
               ))}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={kind === kinds.length}
+                aria-controls="kind-more"
+                onClick={() => setKind(kinds.length)}
+                className={cn(
+                  'flex min-w-[6.5rem] flex-1 flex-col items-center gap-1.5 px-2 py-3 text-[12px] font-medium whitespace-nowrap transition-colors lg:min-w-0 xl:text-[13px]',
+                  kind === kinds.length ? 'bg-foreground text-background' : 'text-foreground/70 hover:bg-muted/60 hover:text-foreground',
+                )}
+              >
+                <LayoutGrid className="size-4" />
+                100+ more
+              </button>
             </div>
             {kinds.map((k, i) => (
               <div key={k.type} id={`kind-${k.type}`} role="tabpanel" hidden={i !== kind} className="relative -mx-4 overflow-hidden px-3 py-8 sm:-mx-6 sm:px-10 sm:py-12">
                 <DotField className="absolute inset-0" />
                 <div className="relative mx-auto max-w-5xl">
-                  <Shot {...k.shot} eager={i === kind} />
+                  <KindShot kind={k} active={i === kind} />
                 </div>
               </div>
             ))}
-          </div>
-        </Band>
-
-        <Band id="use-cases">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>Use cases</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
-                Seven teams,{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">one</em>
-                </Serif>{' '}
-                office for their agents’ work.
-              </h2>
-              <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
-                Each is a real space in Artifacts: an agent made every item in it, and the team comments, approves and asks for the next pass.
-              </p>
-            </div>
-          </div>
-          {/* The use cases down the left (a row of tabs on phones), the open one's artifacts on the right, one tab each above the picture. */}
-          <div className="mt-12 grid border-t lg:grid-cols-[minmax(0,4fr)_minmax(0,9fr)]">
-            <div className="min-w-0 lg:border-r">
-              <div role="tablist" aria-label="Use cases" className="flex divide-x overflow-x-auto border-b [scrollbar-width:none] lg:block lg:divide-x-0 lg:border-b-0">
-                {useCases.map((u, i) => (
-                  <button
-                    key={u.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === useCase}
-                    aria-controls="use-case-panel"
-                    onClick={() => {
-                      setUseCase(i)
-                      setUseCaseItem(0)
-                    }}
-                    className={cn(
-                      'shrink-0 px-4 py-3 text-left text-[13px] font-medium whitespace-nowrap transition-colors lg:block lg:w-full lg:border-b lg:px-6 lg:py-5 lg:whitespace-normal',
-                      i === useCase ? 'bg-foreground text-background lg:bg-[#eef2fd] lg:text-foreground' : 'text-foreground/60 hover:bg-muted/60 hover:text-foreground',
-                    )}
-                  >
-                    <span className={cn('lg:text-[1.2rem] lg:font-normal lg:tracking-[-0.02em]', display)}>{u.label}</span>
-                    {i === useCase && <span className="mt-2 hidden text-sm leading-relaxed font-normal text-muted-foreground lg:block">{u.text}</span>}
-                  </button>
-                ))}
-              </div>
-              <p className="px-4 pt-5 text-sm leading-relaxed text-muted-foreground sm:px-6 lg:hidden">{picked.text}</p>
-              <Link to={start} className="hidden items-center gap-1.5 px-6 py-5 text-sm font-medium hover:underline lg:flex">
-                Start your own space <ArrowRight className="size-4" />
-              </Link>
-            </div>
-            <div id="use-case-panel" role="tabpanel" aria-label={picked.label} className="relative min-w-0 overflow-hidden px-3 py-8 sm:px-8 sm:py-10">
+            <div id="kind-more" role="tabpanel" hidden={kind !== kinds.length} className="relative -mx-4 overflow-hidden px-3 py-8 sm:-mx-6 sm:px-10 sm:py-12">
               <DotField className="absolute inset-0" />
-              <div className="relative">
-                <div role="tablist" aria-label={`${picked.label}: its artifacts`} className="mb-5 flex flex-wrap justify-center gap-2">
-                  {picked.items.map((it, j) => (
-                    <button
-                      key={it.label}
-                      type="button"
-                      role="tab"
-                      aria-selected={j === useCaseItem}
-                      onClick={() => setUseCaseItem(j)}
-                      className={cn(
-                        'inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[13px] font-medium transition-colors',
-                        j === useCaseItem ? 'border-foreground bg-foreground text-background' : 'bg-background text-foreground/70 hover:text-foreground',
-                      )}
-                    >
-                      <ItemIcon type={it.type} className={cn('size-4', j === useCaseItem && 'text-background')} />
-                      {it.label}
-                    </button>
-                  ))}
-                </div>
-                <Shot key={picked.items[useCaseItem].shot.src} {...picked.items[useCaseItem].shot} />
+              <div className="relative mx-auto max-w-5xl">
+                <MoreKinds active={kind === kinds.length} />
               </div>
             </div>
           </div>
@@ -591,6 +710,125 @@ export function LandingPage() {
               )
             })}
           </ol>
+        </Band>
+
+        <Band id="use-cases">
+          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
+            <div className="mx-auto max-w-3xl text-center">
+              <Eyebrow>Use cases</Eyebrow>
+              <h2 className={cn('mt-3 text-balance', h2)}>
+                Six use cases,{' '}
+                <Serif>
+                  <em className="pr-[0.04em] italic">one</em>
+                </Serif>{' '}
+                office for your agents’ work.
+              </h2>
+              <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
+                Each is a real space in Artifacts: an agent made every item in it, and the team comments, approves and asks for the next pass.
+              </p>
+            </div>
+          </div>
+          {/* A row of tabs, then the open use case: what was asked, the agent, what it made (pick one to see it) and the picture. */}
+          <div className="px-4 pt-10 pb-20 sm:px-6 lg:pb-24">
+            <div className="flex justify-center">
+              <div role="tablist" aria-label="Use cases" className="flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-[#f1f1ef] p-1.5 [scrollbar-width:none]">
+                {useCases.map((u, i) => (
+                  <button
+                    key={u.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === useCase}
+                    aria-controls="use-case-panel"
+                    onClick={() => {
+                      setUseCase(i)
+                      setUseCaseItem(0)
+                    }}
+                    className={cn(
+                      'h-10 shrink-0 rounded-xl px-4 text-[14px] whitespace-nowrap transition-colors sm:h-11 sm:px-5 sm:text-[15px]',
+                      display,
+                      i === useCase ? 'bg-white text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_6px_rgb(0_0_0/0.04)]' : 'text-foreground/60 hover:text-foreground',
+                    )}
+                  >
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* Every tab the same size: the picture's frame is fixed, and the cards beside it fit inside its height. */}
+            <div id="use-case-panel" role="tabpanel" aria-label={picked.label} className="mt-6 rounded-[28px] p-4 transition-colors duration-300 sm:p-8 lg:h-[570px] lg:p-10" style={{ background: picked.tint }}>
+              <div className="grid h-full items-center gap-5 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10">
+                {/* The space's chat, small: the team asks its agent, it answers with what it made (pick one to see it), and the team talks about it. */}
+                <div className={cn('flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_36px_-18px_rgb(0_0_0/0.3)] lg:h-[490px]', display)}>
+                  <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4 text-[13px]">
+                    <MessagesSquare className="size-4 text-muted-foreground" />
+                    <span className="font-medium">Chat</span>
+                    <span className="ml-auto truncate text-[12px] text-muted-foreground">{picked.label}</span>
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 py-3">
+                    {picked.thread.map((m, k) => (
+                      <div key={k} className="flex gap-2.5">
+                        {m.agent ? (
+                          <AgentAvatar className="size-7" />
+                        ) : (
+                          <span className="grid size-7 shrink-0 place-items-center rounded-full text-[10.5px] font-medium text-white" style={{ background: m.color }}>
+                            {m.initials}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-baseline gap-1.5 text-[12.5px] leading-tight">
+                            <span className="font-semibold">{m.agent ? 'Claude Code' : m.name}</span>
+                            {m.agent && <span className="text-[11px] text-muted-foreground">agent</span>}
+                            <span className="text-[11px] text-muted-foreground">{m.time}</span>
+                          </p>
+                          <p className="mt-0.5 text-[12.5px] leading-snug">
+                            {!m.agent && m.mention && <span className="mr-1 rounded-[4px] bg-[#ede9fe] px-1 text-[#6d28d9]">@{m.mention}</span>}
+                            {m.text}
+                          </p>
+                          {m.agent && m.made && (
+                            <div role="tablist" aria-label={`${picked.label}: what the agent made`} className="mt-1.5 flex flex-col gap-1">
+                              {picked.items.map((it, j) => (
+                                <button
+                                  key={it.label}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={j === useCaseItem}
+                                  onClick={() => setUseCaseItem(j)}
+                                  className={cn(
+                                    'flex items-center gap-2 rounded-lg border px-2 py-1 text-left text-[12.5px] transition-colors',
+                                    j === useCaseItem ? 'border-foreground/30 bg-muted/70' : 'hover:bg-muted/40',
+                                  )}
+                                >
+                                  <ItemIcon type={it.type} className="size-3.5" />
+                                  <span className="min-w-0 truncate">{it.label}</span>
+                                  <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{KIND_NAME[it.type] ?? ''}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {!m.agent && m.working && (
+                            <p className="mt-1 flex items-center gap-1.5 text-[12px] text-[#7c3aed]">
+                              <LoaderCircle className="size-3 animate-spin" /> Claude Code is working on it…
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="shrink-0 border-t p-2.5">
+                    <div className="rounded-lg border px-3 py-1.5 text-[12px] text-muted-foreground">Message about {picked.items[useCaseItem].label}</div>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <Shot key={picked.items[useCaseItem].shot.src} {...picked.items[useCaseItem].shot} />
+                </div>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-center">
+              <Link to={start} className={cn('inline-flex items-center gap-1.5 text-[15px] font-medium hover:underline', display)}>
+                Start your own space <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          </div>
         </Band>
 
         <Band id="publish">

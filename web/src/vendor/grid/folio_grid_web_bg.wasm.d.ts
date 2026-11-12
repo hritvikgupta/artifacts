@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_gridsheet_free: (a: number, b: number) => void;
+export const gridsheet_addFont: (a: number, b: number, c: number, d: number) => number;
 export const gridsheet_agent_step: (a: number) => void;
 export const gridsheet_apply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
 export const gridsheet_clipped: (a: number) => [number, number];
@@ -25,12 +26,12 @@ export const gridsheet_verify: (a: number, b: number, c: number) => void;
 export const start_module: () => void;
 export const wasm_bindgen__convert__closures_____invoke__h00e84a97f109b819: (a: number, b: number, c: any, d: any) => void;
 export const wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365: (a: number, b: number, c: any) => [number, number];
-export const wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_25: (a: number, b: number, c: any) => [number, number];
 export const wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_26: (a: number, b: number, c: any) => [number, number];
 export const wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_27: (a: number, b: number, c: any) => [number, number];
+export const wasm_bindgen__convert__closures_____invoke__h2e0918a0bada7365_28: (a: number, b: number, c: any) => [number, number];
 export const wasm_bindgen__convert__closures_____invoke__hac85eeb2dddfcddf: (a: number, b: number) => [number, number];
 export const wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123: (a: number, b: number, c: any) => void;
-export const wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123_24: (a: number, b: number, c: any) => void;
+export const wasm_bindgen__convert__closures_____invoke__hc1c713ec4f1c7123_25: (a: number, b: number, c: any) => void;
 export const wasm_bindgen__convert__closures_____invoke__h7d217596255b082c: (a: number, b: number) => void;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

@@ -11,3 +11,6 @@ They are what slides are drawn with, on the server (render_slides, PDF export) a
 Liberation Sans, Serif and Mono, Carlito and Caladea have the same metrics as Arial, Times New Roman,
 Courier New, Calibri and Cambria, so a deck made in PowerPoint breaks its lines in the same places.
 `deck/build.sh` copies them to `server/vendor/deck/fonts` and `web/public/deck-fonts`.
+
+Sheets use them too: GridCraft draws its ribbon and bars in Inter and its cells in Carlito
+(`web/src/components/space/SheetView.tsx` hands the faces over, as a page has no system fonts).

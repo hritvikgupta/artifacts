@@ -113,6 +113,14 @@ impl GridSheet {
         GridSheet { shared: Rc::default(), runner: eframe::WebRunner::new() }
     }
 
+    /// Gives GridCraft the font file for one of its roles ("ui", "ui-bold", "cell", "cell-bold",
+    /// "cell-italic", "cell-bold-italic", "serif", "mono"): a page has no system fonts for it to
+    /// find. Call it before `start`. False for another role or a file that is not a font.
+    #[wasm_bindgen(js_name = addFont)]
+    pub fn add_font(role: &str, bytes: Vec<u8>) -> bool {
+        gridcraft_ui_egui::theme::set_host_face(role, bytes)
+    }
+
     /// Starts GridCraft on `canvas`; resolves once it runs.
     pub fn start(&self, canvas: web_sys::HtmlCanvasElement) -> js_sys::Promise {
         let runner = self.runner.clone();
@@ -125,6 +133,9 @@ impl GridSheet {
                     options,
                     Box::new(move |cc| {
                         shared.borrow_mut().ctx = Some(cc.egui_ctx.clone());
+                        // The sheet as a page of Artifacts: warm paper, faint lines, one ink-blue
+                        // accent, at the page's own text size.
+                        gridcraft_ui_egui::theme::set_quiet_look(true);
                         let mut app = SheetApp::new(sync::blank("Book"), services());
                         // Folio's pages are light; the sheet matches them whatever the computer's setting.
                         app.ui.system_theme = false;

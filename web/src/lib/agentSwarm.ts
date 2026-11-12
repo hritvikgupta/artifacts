@@ -116,6 +116,12 @@ function waitStyle() {
   document.head.appendChild(style)
 }
 
+/** Hides an element the swarm will build until its turn comes ([`buildWithSwarm`] shows it). */
+export function hideUntilBuilt(el: HTMLElement) {
+  waitStyle()
+  el.dataset.swarmWait = ''
+}
+
 /** One thing the swarm builds: `built` runs once its frame is drawn and its text typed to the end. */
 export type SwarmPart = { el: HTMLElement; label: string; built?: () => void }
 

@@ -5,6 +5,7 @@ import type { AskTarget } from '@/components/space/chat/AskBox'
 import type { CommentDraft } from '@/components/space/CommentsPanel'
 import { atLeast, type Item, type Role, type Thread, type User } from '@/lib/api'
 import { openChannel } from '@/lib/collab'
+import { addSheetFonts, fetchSheetFonts } from '@/lib/sheetFonts'
 import { selectionAnchor, type SheetSelection, threadAt } from '@/lib/sheet'
 
 type ServerMessage =
@@ -12,9 +13,9 @@ type ServerMessage =
   | { t: 'steps'; rev: number; steps: unknown[]; hash: string; by: string; author: string; cid?: string }
   | { t: 'reject'; cid?: string; reason: string }
 
-/** GridCraft's WebAssembly, loaded once for every sheet on the page. */
+/** GridCraft's WebAssembly with its fonts, loaded once for every sheet on the page. */
 let ready: Promise<unknown> | null = null
-const loadGrid = () => (ready ??= init())
+const loadGrid = () => (ready ??= Promise.all([init(), fetchSheetFonts()]).then(() => addSheetFonts((role, bytes) => GridSheet.addFont(role, bytes))))
 
 const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 

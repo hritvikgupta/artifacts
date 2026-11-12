@@ -54,6 +54,11 @@ function place(blocks: ReportBlock[], measured: Record<string, number>): LayoutI
     bottom = Math.max(bottom, rowY + h)
     x += b.w
   }
+  // Headline numbers side by side are one strip: each as tall as the tallest of them.
+  const kind = new Map(blocks.map((b) => [b.id, b.kind]))
+  const strip = new Map<number, number>()
+  for (const l of out) if (kind.get(l.i) === 'number') strip.set(l.y, Math.max(strip.get(l.y) ?? 0, l.h))
+  for (const l of out) if (kind.get(l.i) === 'number') l.h = strip.get(l.y) ?? l.h
   return out
 }
 
