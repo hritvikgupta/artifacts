@@ -12,6 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { Actor } from '../src/auth.ts'
 import { INSTRUCTIONS, TOOL_GROUPS } from '../src/mcp/server.ts'
+import { GUIDE_TOPICS } from '../src/mcp/tools/guides.ts'
 
 // An agent on its own key, as Claude Code or Codex connects; registering a tool reads nothing of it.
 const actor = { user: { id: 'docs', email: 'docs@invalid', name: 'Docs', color: '#000000' }, agent: 'docs', agentId: 'docs' } as Actor
@@ -29,7 +30,7 @@ for (const [group, register] of Object.entries(TOOL_GROUPS)) {
   groups.push({ group, tools: tools.map((t) => ({ name: t.name, description: t.description ?? '', input: t.inputSchema })) })
   // Each guide, as the guide tool returns it to an agent, for the docs' page on that kind of item.
   const guide = tools.find((t) => t.name === 'guide')
-  const topics = (guide?.inputSchema.properties?.topic as { enum?: string[] } | undefined)?.enum ?? []
+  const topics = guide ? GUIDE_TOPICS : []
   for (const topic of topics) {
     const result = (await client.callTool({ name: 'guide', arguments: { topic } })) as { content: Array<{ type: string; text?: string }> }
     guides[topic] = result.content.map((c) => c.text ?? '').join('')

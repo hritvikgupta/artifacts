@@ -129,7 +129,7 @@ const REFERENCE = [
     kind('stocks', 'Stock charts', 'stocks'), kind('media', 'Media', 'media'), kind('scenes', '3D scenes', 'scenes'),
   ] },
   { group: 'Maps', pages: [kind('maps', 'Maps', 'maps'), kind('weather', 'Weather maps', 'weather')] },
-  { group: 'Build', pages: [kind('code', 'Code and working pages', 'code', 'pages')] },
+  { group: 'Build', pages: [kind('code', 'Code and working pages', 'code', 'pages'), kind('templates', 'Templates and design systems', 'prototype', 'website')] },
 ]
 
 // ---- Markdown ----
@@ -385,7 +385,7 @@ const ARTIFACTS = [
   { group: 'Build', kinds: [['page', 'pages', 'code'], ['code', 'code', 'code']] },
 ]
 /** The working page's guides for what it is, each a page after the Page page. */
-const PAGE_GUIDES = [['page-design', 'Page: design'], ['page-games', 'Page: games'], ['page-3d', 'Page: 3D'], ['page-simulations', 'Page: simulations'], ['page-art', 'Page: art']]
+const PAGE_GUIDES = [['prototype', 'Page: prototype'], ['website', 'Page: website'], ['page-design', 'Page: design'], ['page-games', 'Page: games'], ['page-3d', 'Page: 3D'], ['page-simulations', 'Page: simulations'], ['page-art', 'Page: art']]
 /**
  * Guides that stay out of the public docs. The dashboards guide says it was adapted from
  * NTCoding/claude-skillz, a repository that states no licence (GitHub lists none, and it has no
