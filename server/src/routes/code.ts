@@ -1,10 +1,11 @@
-/** Code items and working pages: their versions, a diff between two of them, restoring one; a page as one HTML file. */
+/** Code items, working pages and reports: their versions, a diff between two of them, restoring one; a page or a report as one HTML file. */
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { type Actor, requireActor } from '../auth.ts'
 import { readFiles, restoreFiles } from '../code/files.ts'
 import { composedPage } from '../code/page.ts'
+import { reportPage } from '../reports/report.ts'
 import { fileChanges, markSeen, unseenPaths } from '../code/seen.ts'
 import { comparePairs, type Files, listVersions, versionFiles } from '../code/versions.ts'
 import { requireItem, type Role } from '../spaces.ts'
@@ -14,7 +15,7 @@ export const codeRoutes = new Hono()
 
 const codeItem = (id: string, actor: Actor, role?: Role) => {
   const { item } = requireItem(id, actor, role)
-  if (item.type !== 'code' && item.type !== 'page') throw new HTTPException(404, { message: 'Not code or a page.' })
+  if (item.type !== 'code' && item.type !== 'page' && item.type !== 'report') throw new HTTPException(404, { message: 'Not code, a page or a report.' })
   return item
 }
 
@@ -44,7 +45,7 @@ codeRoutes.post('/items/:id/code/restore', async (c) => {
   const actor = requireActor(c)
   const item = codeItem(c.req.param('id'), actor, 'edit')
   const b = await body(c, z.object({ version: z.number().int().min(1) }))
-  const out = await restoreFiles(item, actor, b.version, item.type === 'page' ? ['index.html'] : [])
+  const out = await restoreFiles(item, actor, b.version, item.type === 'page' || item.type === 'report' ? ['index.html'] : [])
   return c.json({ version: out.version })
 })
 
@@ -73,12 +74,13 @@ codeRoutes.post('/items/:id/code/seen', async (c) => {
   return c.json({ ok: true })
 })
 
-/** The page as one HTML file that works on its own (its CSS, scripts and images written in). */
+/** The page as one HTML file that works on its own (its CSS, scripts and images written in; a report's data as it is now). */
 codeRoutes.get('/items/:id/page/export', async (c) => {
   const item = codeItem(c.req.param('id'), requireActor(c))
-  if (item.type !== 'page') throw new HTTPException(404, { message: 'Not a page.' })
-  const name = `${item.title.replace(/[^\w .-]+/g, '').trim().slice(0, 80) || 'page'}.html`
-  return c.body(composedPage(await readFiles(item.id), item.space_id), 200, {
+  if (item.type === 'code') throw new HTTPException(404, { message: 'Not a page or a report.' })
+  const name = `${item.title.replace(/[^\w .-]+/g, '').trim().slice(0, 80) || item.type}.html`
+  const html = item.type === 'report' ? (await reportPage(item)).html : composedPage(await readFiles(item.id), item.space_id)
+  return c.body(html, 200, {
     'content-type': 'text/html; charset=utf-8',
     'content-security-policy': 'sandbox allow-scripts',
     'content-disposition': `attachment; filename="${name}"`,

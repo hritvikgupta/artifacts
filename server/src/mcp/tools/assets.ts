@@ -19,7 +19,13 @@ export function registerAssetTools({ server, actor }: ToolContext) {
       annotations: { readOnlyHint: true },
     },
     run(async ({ query, shape, kind, limit }: { query: string; shape?: 'wide' | 'tall' | 'square'; kind?: 'photograph' | 'illustration'; limit?: number }) => {
-      const results = await findImages(query, { shape, kind, limit })
+      let results: Awaited<ReturnType<typeof findImages>>
+      try {
+        results = await findImages(query, { shape, kind, limit })
+      } catch (err) {
+        // The photo service is down or slow: said once, so the work goes on without waiting on it.
+        return { results: [], service_down: `${(err as Error).message}. The photo search is not answering now. Do not search again in this piece of work: use a picture the person gave you or one already in the space, or build the visual in HTML (a product screen, a diagram, a pattern from the design system's tokens).` }
+      }
       if (results.length) return { results }
       const words = query.trim().split(/\s+/)
       return {

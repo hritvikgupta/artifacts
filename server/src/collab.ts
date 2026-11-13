@@ -32,7 +32,7 @@ import { atLeast, getItem, markItemEdited, type Role, roleIn, roleOfItem } from 
 export type CollabContext = { user: User; role: Role; kind: 'space' | 'doc' | 'sheet' | 'deck' | 'word' | 'code' | 'wiki' | 'board'; id: string }
 
 /** Channel kind → the item types it carries. */
-const ITEM_KIND: Record<string, string[]> = { doc: ['doc'], sheet: ['sheet'], deck: ['slides'], word: ['doc'], code: ['code', 'page'], wiki: ['wiki'], board: ['whiteboard'] }
+const ITEM_KIND: Record<string, string[]> = { doc: ['doc'], sheet: ['sheet'], deck: ['slides'], word: ['doc'], code: ['code', 'page', 'report'], wiki: ['wiki'], board: ['whiteboard'] }
 const STORED_KINDS = new Set(['doc', 'code', 'wiki', 'board'])
 /** Who typed in each code document since it was last stored, for the version their edits go into. */
 const lastEditor = new Map<string, string>()

@@ -142,7 +142,27 @@ export async function editFiles(item: Item, actor: Actor, edits: CodeEdit[], mes
     return { before, after, version: saveVersion(item.id, after, message.trim() || 'Changed the files', authorOf(actor)) }
   })
   markItemEdited(item.id)
+  if (actor.agent && (item.type === 'page' || item.type === 'report')) showAgent(item.id, actor.agent, Object.keys({ ...result.before, ...result.after }).filter((p) => result.before[p] !== result.after[p]))
   return result
+}
+
+/** Where an agent's change shows while the open pages build it: the files it wrote, then nothing. */
+const AGENT_COLOR = '#1971c2'
+const shown = new Map<string, ReturnType<typeof setTimeout>>()
+let changes = 0
+function showAgent(itemId: string, name: string, wrote: string[]) {
+  const doc = hocuspocus.documents.get(codeChannel(itemId)) as unknown as { awareness?: { setLocalState(s: unknown): void } } | undefined
+  if (!doc?.awareness || !wrote.length) return
+  // `change` tells one change from the next; the open pages show the page being built once each.
+  doc.awareness.setLocalState({ user: { name, color: AGENT_COLOR, agent: true }, wrote, change: ++changes })
+  clearTimeout(shown.get(itemId))
+  shown.set(
+    itemId,
+    setTimeout(() => {
+      shown.delete(itemId)
+      doc.awareness?.setLocalState(null)
+    }, 8000),
+  )
 }
 
 /** Puts the files back as they were in `version`, as a new version. */
@@ -158,8 +178,7 @@ export async function restoreFiles(item: Item, actor: Actor, version: number, ke
   return editFiles(item, actor, edits, `Restored version ${version}`, keep)
 }
 
-/** The diff of an edit, cut to `max` characters for a tool's answer. */
-export function editDiff(before: Files, after: Files, max = 12_000) {
-  const diff = unifiedDiff(before, after, { from: 'before', to: 'after' })
-  return diff.length > max ? `${diff.slice(0, max)}\n… (${diff.length - max} more characters; code_diff shows all)` : diff
+/** The diff of an edit, for a tool's answer. */
+export function editDiff(before: Files, after: Files) {
+  return unifiedDiff(before, after, { from: 'before', to: 'after' })
 }

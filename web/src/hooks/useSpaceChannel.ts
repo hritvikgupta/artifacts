@@ -28,6 +28,8 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
   }
   if (event.type === 'inbox') return void queryClient.invalidateQueries({ queryKey: ['chat', spaceId] })
   if (event.type === 'agents') return void queryClient.invalidateQueries({ queryKey: ['space', spaceId] })
+  // Any item may be one an open report reads (a sheet, a table, a dashboard, a board, a poll…): it reads its data again.
+  if (event.type !== 'comments') void queryClient.invalidateQueries({ queryKey: ['report'], refetchType: 'active' })
   // A sheet's changes were saved: dashboards read their numbers again (they may read that sheet).
   if (event.type === 'sheet') {
     // Kanban boards read their cards from sheets and databases too, and polls their votes.

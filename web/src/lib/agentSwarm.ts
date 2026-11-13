@@ -14,6 +14,8 @@ export const SWARM_INK = {
   wiki: '#c2255c',
   database: '#0c8599',
   kanban: '#e67700',
+  page: '#1971c2',
+  report: '#1c7ed6',
 } as const
 
 let runs = 0

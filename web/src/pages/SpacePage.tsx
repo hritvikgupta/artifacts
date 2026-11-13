@@ -17,7 +17,7 @@ import { ChatPanel } from '@/components/space/chat/ChatPanel'
 import { CommentsPanel, type CommentDraft } from '@/components/space/CommentsPanel'
 import { type CompareSelection, CompareView } from '@/components/space/CompareView'
 import { type DashboardSelection, DashboardView } from '@/components/space/DashboardView'
-import { type ReportSelection, ReportView } from '@/components/space/ReportView'
+import { ReportView } from '@/components/space/ReportView'
 import { type DatabaseSelection, DatabaseView } from '@/components/space/DatabaseView'
 import { type ProductSelection, ProductsView } from '@/components/space/ProductsView'
 import { type CalendarSelection, CalendarView } from '@/components/space/CalendarView'
@@ -113,7 +113,6 @@ export function SpacePage() {
   const [mapPlace, setMapPlace] = useState<Place | null>(null)
   const [compareSelection, setCompareSelection] = useState<CompareSelection | null>(null)
   const [dashboardTile, setDashboardTile] = useState<DashboardSelection | null>(null)
-  const [reportBlock, setReportBlock] = useState<ReportSelection | null>(null)
   const [formQuestion, setFormQuestion] = useState<FormSelection | null>(null)
   const [diagramNode, setDiagramNode] = useState<DiagramSelection | null>(null)
   const [timelineEntry, setTimelineEntry] = useState<TimelineSelection | null>(null)
@@ -186,8 +185,6 @@ export function SpacePage() {
         return compareSelection ? on({ kind: 'option', id: compareSelection.option, criterion: compareSelection.criterion, label: compareSelection.label }, compareSelection.label, compareSelection.criterion ? 'this value' : 'this option') : null
       case 'dashboard':
         return dashboardTile ? on({ kind: 'tile', id: dashboardTile.id, label: dashboardTile.title }, dashboardTile.title, 'this tile') : null
-      case 'report':
-        return reportBlock ? on({ kind: 'tile', id: reportBlock.id, label: reportBlock.title }, reportBlock.title, 'this block') : null
       case 'form':
         return formQuestion ? on({ kind: 'question', name: formQuestion.name, label: formQuestion.title }, formQuestion.title, 'this question') : null
       case 'diagram':
@@ -241,6 +238,7 @@ export function SpacePage() {
       case 'pdf':
         return pdfSelection ? on({ kind: 'pdf', page: pdfSelection.page, quote: pdfSelection.quote, rects: pdfSelection.rects }, quoted(pdfSelection.quote), 'these words') : null
       case 'page':
+      case 'report':
         // A part picked on the running page, else lines selected in its code.
         if (pagePart) return on({ kind: 'element', board: 'index.html', path: pagePart.path, label: pagePart.label, ...(pagePart.html ? { html: pagePart.html } : {}) }, pagePart.label, 'this part')
         return codeSelection ? on({ kind: 'lines', path: codeSelection.path, from: codeSelection.from, to: codeSelection.to, quote: '' }, `${linesLabel(codeSelection)} of ${codeSelection.path}`, 'these lines') : null
@@ -394,7 +392,7 @@ export function SpacePage() {
                 <TooltipContent>{panel === tab ? 'Hide' : 'Show'} {tab === 'comments' ? 'comments' : 'chat'}</TooltipContent>
               </Tooltip>
             ))}
-            {item && (canEditItem || item.type === 'pdf' || item.type === 'doc' || item.type === 'sheet' || item.type === 'slides' || item.type === 'page') && (
+            {item && (canEditItem || item.type === 'pdf' || item.type === 'doc' || item.type === 'sheet' || item.type === 'slides' || item.type === 'page' || item.type === 'report') && (
               <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
                 <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label="More" />}>
                   <MoreHorizontal />
@@ -435,9 +433,9 @@ export function SpacePage() {
                       </DropdownMenuItem>
                     </>
                   )}
-                  {item.type === 'page' && (
+                  {(item.type === 'page' || item.type === 'report') && (
                     <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/page/export`, '_blank')}>
-                      <Download /> Download page (.html)
+                      <Download /> Download {item.type} (.html)
                     </DropdownMenuItem>
                   )}
                   {canEdit && (
@@ -558,7 +556,19 @@ export function SpacePage() {
                 <DashboardView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDashboardTile} />
               )}
               {item.type === 'report' && (
-                <ReportView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setReportBlock} />
+                <ReportView
+                  key={item.id}
+                  item={item}
+                  role={role}
+                  me={me}
+                  threads={viewThreads}
+                  activeThreadId={activeThreadId}
+                  onFocusThread={(id) => (id ? focusThread(id) : setActiveThreadId(null))}
+                  onStartComment={startComment}
+                  onSelection={setCodeSelection}
+                  onPart={setPagePart}
+                  onAskRect={onAskRect}
+                />
               )}
               {item.type === 'form' && (
                 <FormView key={item.id} item={item} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setFormQuestion} />
@@ -736,8 +746,6 @@ export function SpacePage() {
                               }
                             : item.type === 'dashboard' && dashboardTile
                               ? { label: `Comment on ${dashboardTile.title}`, start: () => startComment({ anchor: { kind: 'tile', id: dashboardTile.id, label: dashboardTile.title } }) }
-                              : item.type === 'report' && reportBlock
-                              ? { label: `Comment on ${reportBlock.title}`, start: () => startComment({ anchor: { kind: 'tile', id: reportBlock.id, label: reportBlock.title } }) }
                               : item.type === 'form' && formQuestion
                                 ? { label: `Comment on “${formQuestion.title}”`, start: () => startComment({ anchor: { kind: 'question', name: formQuestion.name, label: formQuestion.title } }) }
                                 : item.type === 'diagram' && diagramNode
@@ -770,15 +778,15 @@ export function SpacePage() {
                                       ? { label: `Comment on ${boardPick.label}`, start: () => startComment({ anchor: { kind: 'node', id: boardPick.ids[0], ...(boardPick.ids.length > 1 ? { ids: boardPick.ids } : {}), label: boardPick.label } }) }
                                     : item.type === 'calendar' && calendarEvent
                                       ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
-                                    : item.type === 'page' && pagePart
+                                    : (item.type === 'page' || item.type === 'report') && pagePart
                                       ? { label: `Comment on ${pagePart.label}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: pagePart.path, label: pagePart.label } }) }
-                                    : (item.type === 'code' || item.type === 'page') && codeSelection
+                                    : (item.type === 'code' || item.type === 'page' || item.type === 'report') && codeSelection
                                       ? {
                                           label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,
                                           start: () => startComment({ anchor: { kind: 'lines', path: codeSelection.path, from: codeSelection.from, to: codeSelection.to, quote: '' } }),
                                         }
-                                      : item.type === 'page'
-                                        ? { label: 'Comment on the whole page', start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: 'body', label: 'The page' } }) }
+                                      : item.type === 'page' || item.type === 'report'
+                                        ? { label: `Comment on the whole ${item.type}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: 'body', label: item.type === 'report' ? 'The report' : 'The page' } }) }
                                         : null
                 }
               />

@@ -16,7 +16,6 @@ import { words } from './words/engine.ts'
 import { emitSpace } from './events.ts'
 import { compareData, findCriterion, findOption } from './compare/compare.ts'
 import { dashboardData, findTile } from './dashboards/dashboard.ts'
-import { blockName, findBlock as findReportBlock, reportData } from './reports/report.ts'
 import { diagramData, findNode } from './diagrams/diagram.ts'
 import { findQuestion, formData } from './forms/form.ts'
 import { findEntry, timelineData } from './timelines/timeline.ts'
@@ -175,11 +174,6 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
     const tile = findTile(dashboardData(item), anchor.id)
     anchor = { kind: 'tile', id: tile.id, label: tile.title }
   }
-  if (item.type === 'report') {
-    if (anchor.kind !== 'tile') throw new HTTPException(400, { message: 'A comment on a report is on one of its blocks.' })
-    const b = findReportBlock(reportData(item), anchor.id)
-    anchor = { kind: 'tile', id: b.id, label: blockName(b) }
-  }
   if (item.type === 'form') {
     if (anchor.kind !== 'question') throw new HTTPException(400, { message: 'A comment on a form is on one of its questions.' })
     const q = findQuestion(formData(item), anchor.name)
@@ -225,7 +219,7 @@ export async function createThread(item: Item, actor: Actor, anchor: Anchor, bod
   if (item.type === 'media') anchor = mediaAnchor(item, anchor)
   if (item.type === 'scene') anchor = sceneAnchor(item, anchor)
   if (item.type === 'whiteboard') anchor = whiteboardAnchor(item, anchor)
-  if (item.type === 'code' || item.type === 'page') anchor = await codeAnchor(item, anchor)
+  if (item.type === 'code' || item.type === 'page' || item.type === 'report') anchor = await codeAnchor(item, anchor)
   const id = `t_${nanoid(10)}`
   const t = now()
   const quote =
@@ -328,13 +322,14 @@ function docAnchor(item: Item, anchor: Anchor): Anchor {
 
 /**
  * A comment on code: lines of one of its files, checked against the files now, with what those
- * lines say kept as the quote (it finds them again when lines above move). A page can also be
- * commented on one part of it (an element, by CSS selector) or as a whole ("body").
+ * lines say kept as the quote (it finds them again when lines above move). A page or a report can
+ * also be commented on one part of it (an element, by CSS selector) or as a whole ("body").
  */
 async function codeAnchor(item: Item, anchor: Anchor): Promise<Anchor> {
-  if (anchor.kind === 'element' && item.type === 'page') return { kind: 'element', board: 'index.html', path: anchor.path || 'body', label: anchor.label || 'The page' }
+  const pageLike = item.type === 'page' || item.type === 'report'
+  if (anchor.kind === 'element' && pageLike) return { kind: 'element', board: 'index.html', path: anchor.path || 'body', label: anchor.label || (item.type === 'report' ? 'The report' : 'The page') }
   if (anchor.kind !== 'lines') {
-    throw new HTTPException(400, { message: item.type === 'page' ? 'A comment on a page is on lines of one of its files, or on a part of the page.' : 'A comment on code is on lines of one of its files.' })
+    throw new HTTPException(400, { message: pageLike ? `A comment on a ${item.type} is on lines of one of its files, or on a part of the ${item.type}.` : 'A comment on code is on lines of one of its files.' })
   }
   const files = await readFiles(item.id)
   const text = files[anchor.path]

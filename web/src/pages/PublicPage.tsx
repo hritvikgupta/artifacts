@@ -15,7 +15,6 @@ import { MediaView } from '@/components/space/MediaView'
 import { KanbanView } from '@/components/space/KanbanView'
 import { PollView } from '@/components/space/PollView'
 import { DashboardView } from '@/components/space/DashboardView'
-import { ReportView } from '@/components/space/ReportView'
 import { DatabaseView } from '@/components/space/DatabaseView'
 import { DiagramView } from '@/components/space/DiagramView'
 import { FormView } from '@/components/space/FormView'
@@ -163,8 +162,6 @@ export function PublicBody({ item, source, base }: { item: Item; source?: string
       return <CompareView {...view} role="view" />
     case 'dashboard':
       return <DashboardView {...view} role="view" source={source} />
-    case 'report':
-      return <ReportView {...view} source={source} />
     case 'form':
       return <FormView {...view} source={source} />
     case 'diagram':
@@ -198,6 +195,7 @@ export function PublicBody({ item, source, base }: { item: Item; source?: string
     case 'code':
       return <PublicCode source={source!} />
     case 'page':
+    case 'report':
       return <PublicWorkingPage base={base} title={item.title} />
     case 'wiki':
       return (

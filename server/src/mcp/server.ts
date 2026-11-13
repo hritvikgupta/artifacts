@@ -38,14 +38,15 @@ import { registerInvoiceTools } from './tools/invoices.ts'
 import { registerPollTools } from './tools/polls.ts'
 import { registerWikiTools } from './tools/wikis.ts'
 import { registerWhiteboardTools } from './tools/whiteboards.ts'
+import { registerTemplateTools } from './tools/templates.ts'
 import { PUBLIC_URL } from './util.ts'
 
 export const INSTRUCTIONS = `Artifacts is a shared workspace where you publish work for a team as real files, not chat text.
 A space is one link. Inside it you add items: spreadsheets (real cells, formulas, formatting), Word-style documents,
 slide decks (presented live), designs (landing pages, app screens and other visuals on a design system), maps
 (places with a pin and a card each), comparisons (options side by side on the same criteria), dashboards (live numbers and charts from
-the space's sheets), reports (one free-form page of words, live numbers, charts and tables from the space's sheets and
-databases, and its other items), forms and surveys (questions people answer), diagrams
+the space's sheets), reports (documents people read and share, on one standard look with themes: briefings, explainers, specs, proposals and reviews,
+with headline numbers, charts, diagrams and pictures, drawing the live data of the space's sheets, databases, dashboards and other items when they show numbers), forms and surveys (questions people answer), diagrams
 (flowcharts, architectures, org charts), timelines and roadmaps (phases, tasks and milestones on dates), databases
 (Airtable-style tables of records with typed fields, links between tables and a page of notes per record: CRMs,
 trackers, inventories), product catalogs (things bought or wanted from any store — a shopping history, a wish list —
@@ -67,15 +68,16 @@ quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
-Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, reports, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, wikis, whiteboards, invoices, code, pages, pdfs) and follow it:
+Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, reports, prototype, website, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, wikis, whiteboards, invoices, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
 render_compare, render_dashboard, render_report, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_wiki, render_whiteboard, render_invoice, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
-A working page has guides for what it is: page-design, page-games, page-3d, page-simulations, page-art. For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.`
+A working page has guides for what it is: prototype, website, page-design, page-games, page-3d, page-simulations, page-art. For team work (sharing, comments, versions) read guide topic "collaboration". Always give the person the URL you get back.
+Pick the item by what the person asked for, in their words: "a design" (a visual to look at and refine on the design canvas) is a design (guide topic "design"); "a prototype" (a product or app people click through) is a working page made by guide topic "prototype"; "a website" or web page that sells or explains, by guide topic "website"; "a report" (a document people read and share), by guide topic "reports". A prototype and a website are never designed from your own head, however short or simple the request: each is designed from a template, the design rules and one design system that you read first, in the order its guide gives; the guide lists the templates, each template has its own guide (guide with the template's id), guide topic "design-systems" lists the design systems, and read_library reads their files. A report uses none of those: it is written on Artifacts's standard report look (theme.css, with themes for its fonts and colors), from the blocks its guide gives (headline numbers, charts, diagrams, cards, panels, pictures, tables). All three are built one part a call.`
 
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
   guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, stocks: registerStockTools, invoices: registerInvoiceTools, pdfs: registerPdfTools,
-  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools, whiteboards: registerWhiteboardTools, reports: registerReportTools,
+  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools, whiteboards: registerWhiteboardTools, reports: registerReportTools, templates: registerTemplateTools,
 }
 
 /** Folio's MCP server for one caller, with all its tools. */

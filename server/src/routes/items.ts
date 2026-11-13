@@ -28,7 +28,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report', 'whiteboard']), title: z.string().max(200), parent: z.string().max(40).optional() }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report', 'whiteboard']), title: z.string().max(200), parent: z.string().max(40).optional(), design_kind: z.enum(['prototype', 'website']).optional() }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -53,7 +53,7 @@ items.post('/spaces/:id/items', async (c) => {
                       : b.type === 'code'
                         ? createCodeItem(spaceId, actor, b.title)
                         : b.type === 'page'
-                          ? createPageItem(spaceId, actor, b.title)
+                          ? createPageItem(spaceId, actor, b.title, undefined, 'Created', b.design_kind ? { design: { kind: b.design_kind } } : {})
                           : b.type === 'database'
                             ? createDatabaseItem(spaceId, actor, b.title)
                             : b.type === 'catalog'
@@ -120,7 +120,7 @@ items.get('/items/:id/file', (c) => {
   })
 })
 
-/** A report's blocks with what they show now: numbers read from the sheets and databases as they are. */
+/** A report's data as its page gets it (window.ARTIFACTS): each source read as it is now, and the ones that can't be. */
 items.get('/items/:id/report', (c) => {
   const { item } = requireItem(c.req.param('id'), requireActor(c))
   if (item.type !== 'report') throw new HTTPException(400, { message: 'Not a report.' })

@@ -17,11 +17,16 @@ A page can be anything a browser can run. Read the guide for what you are making
 
 | Making | Read topic | Example |
 |---|---|---|
+| A product or app people try | `prototype` | An app flow, a web app, onboarding, checkout, a phone app |
+| A page that sells or explains | `website` | A landing page, a site, pricing, docs, an article |
 | Anything people will look at | `page-design` | A tool, a landing page, a game's menus |
 | A game | `page-games` | Arcade, puzzle, card, physics, platformer |
 | Custom 3D | `page-3d` | A physics playground, shaders, a 3D game |
 | A simulation or explainer | `page-simulations` | A pendulum, an orbit, an epidemic, a model people tune |
 | Generative art | `page-art` | Flow fields, particles, patterns from a seed |
+
+A prototype (a product or app people click through) and a website (a landing page, a site, pricing, docs, an
+article) have their own guides: read topic "prototype" or "website" instead of this one.
 
 ## Order of work
 
@@ -31,8 +36,8 @@ A page can be anything a browser can run. Read the guide for what you are making
    (`<link rel="stylesheet" href="style.css">`, `<script src="app.js"></script>`).
 3. `render_page`: it runs the page and shows it, with every JavaScript error, console error and
    failed request. Then `render_page` with `steps` that do what a person would — click the buttons,
-   type in the fields — and check the result after them. Fix each error and anything that does not
-   work, run it again, and only then hand it over with the link.
+   type in the fields — and check the result after them. `lint_page` for the anti-slop rules. Fix each
+   error and anything that does not work, run it again, and only then hand it over with the link.
 
 ## Where it runs
 
@@ -58,7 +63,7 @@ The page runs in a sandbox, in each person's browser:
 
 `read_page` first (people may have edited it), then `edit_page` with a message, the same edits as
 code: `replace` exact text (prefer it), `write` a whole file, `delete`, `rename`; index.html stays.
-Everyone with the page open gets the new one at once. `render_page` again after every change.
+Everyone with the page open gets the new one at once. After a change, `render_page` again only when the change could alter what it reported (`pictures: false` re-checks errors and layout without the pictures).
 
 ## Pages that work and read as professional
 
@@ -67,7 +72,7 @@ Everyone with the page open gets the new one at once. `render_page` again after 
 - Clear at a glance: a title that says what it is, one main action, results near what changes them.
 - Readable: body text 16 px or more, strong contrast, labels on every field (`<label for>`), buttons
   that are `<button>` elements, visible focus, usable by keyboard.
-- Fits the screen: check `render_page` at width 390 (a phone) as well as the default.
+- Fits the screen: `render_page` reports the layout at a phone's width (390) as well as the desktop's in the same call.
 - Real data only; invented numbers are placeholders the person can see (`[PRICE]`).
 
 ## Comments

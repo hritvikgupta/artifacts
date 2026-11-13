@@ -8,7 +8,9 @@ import { api, type Item } from '@/lib/api'
 import { ItemIcon, TYPE_LABEL } from './ItemIcon'
 
 const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene', weather: 'Untitled weather map', stock: 'Untitled stock chart', invoice: 'Untitled invoice', wiki: 'Untitled page', report: 'Untitled report', whiteboard: 'Untitled whiteboard' } as const
-type Kind = keyof typeof TITLES | 'pdf'
+/** A working page made as a prototype or a website: the agent designs it with OpenDesign's templates for that kind. */
+const DESIGNED = { prototype: 'Untitled prototype', website: 'Untitled website' } as const
+type Kind = keyof typeof TITLES | keyof typeof DESIGNED | 'pdf'
 
 /** The kinds, a tab each group, so the menu fits on a screen. */
 const GROUPS: Array<{ id: string; label: string; kinds: Kind[] }> = [
@@ -16,9 +18,9 @@ const GROUPS: Array<{ id: string; label: string; kinds: Kind[] }> = [
   { id: 'daily', label: 'Daily use', kinds: ['calendar', 'kanban', 'database', 'timeline', 'compare', 'catalog'] },
   { id: 'visual', label: 'Visual', kinds: ['whiteboard', 'design', 'diagram', 'dashboard', 'stock', 'media', 'scene'] },
   { id: 'maps', label: 'Maps', kinds: ['map', 'weather'] },
-  { id: 'build', label: 'Build', kinds: ['page', 'code'] },
+  { id: 'build', label: 'Build', kinds: ['prototype', 'website', 'page', 'code'] },
 ]
-const LABEL: Partial<Record<Kind, string>> = { media: 'Video, audio or picture', pdf: 'Upload PDF…' }
+const LABEL: Partial<Record<Kind, string>> = { media: 'Video, audio or picture', pdf: 'Upload PDF…', prototype: 'Prototype', website: 'Website' }
 
 const TAB_KEY = 'artifacts:new-item-tab'
 const lastTab = () => {
@@ -45,9 +47,10 @@ export function NewItemMenu({ spaceId, trigger, align = 'start' }: { spaceId: st
     navigate(`/s/${spaceId}/${item.id}`)
   }
 
-  async function create(type: keyof typeof TITLES) {
+  async function create(kind: keyof typeof TITLES | keyof typeof DESIGNED) {
     try {
-      await opened(await api.post<Item>(`/spaces/${spaceId}/items`, { type, title: TITLES[type] }))
+      const body = kind === 'prototype' || kind === 'website' ? { type: 'page', title: DESIGNED[kind], design_kind: kind } : { type: kind, title: TITLES[kind] }
+      await opened(await api.post<Item>(`/spaces/${spaceId}/items`, body))
     } catch (err) {
       toast.error((err as Error).message)
     }
@@ -94,7 +97,7 @@ export function NewItemMenu({ spaceId, trigger, align = 'start' }: { spaceId: st
           </Tabs>
           {GROUPS.find((g) => g.id === tab)!.kinds.map((kind) => (
             <DropdownMenuItem key={kind} onClick={() => (kind === 'pdf' ? fileInput.current?.click() : create(kind))}>
-              <ItemIcon type={kind} /> {LABEL[kind] ?? TYPE_LABEL[kind]}
+              <ItemIcon type={kind === 'prototype' || kind === 'website' ? 'page' : kind} /> {LABEL[kind] ?? TYPE_LABEL[kind as keyof typeof TYPE_LABEL]}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

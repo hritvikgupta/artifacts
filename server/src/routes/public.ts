@@ -28,7 +28,7 @@ import { filePath } from '../items.ts'
 import {
   chosenFrames, copyPublished, designFrames, type DesignFrame, ensureVersion, linkedItem, makePart, publish, publishedItem, publishedPart, publishState, setPublishOptions, unpublish,
 } from '../publish.ts'
-import { createSpace, getItem, getSpace, type Item, requireItem, requireSpace, type Role, roleOfItem } from '../spaces.ts'
+import { createSpace, getSpace, type Item, requireItem, requireSpace, type Role, roleOfItem } from '../spaces.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
 import { body } from './util.ts'
 
@@ -323,27 +323,6 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.json(publicDashboard(await partJson<Parameters<typeof publicDashboard>[0]>(o, 'dashboard')))
   })
 
-  /**
-   * A report as published: its words, numbers and pictures (pictures point at this page's copies), and for
-   * each item it shows, that item's own public page — or null when that item isn't published, so the page
-   * says nothing about it.
-   */
-  app.get('/report', async (c) => {
-    const o = await open(c)
-    kind(o, 'report')
-    const r = await partJson<{ blocks: Array<{ kind: string; item?: string; target?: unknown }> }>(o, 'report')
-    const links: Record<string, { title: string; type: string; slug: string } | null> = {}
-    for (const b of r.blocks) {
-      if (b.kind !== 'artifact' || !b.item || b.item in links) continue
-      const other = getItem(b.item)
-      const row = db.prepare('SELECT publish_slug, published_at FROM items WHERE id = ?').get(b.item) as { publish_slug: string | null; published_at: number | null } | undefined
-      links[b.item] = other && row?.publish_slug && row.published_at ? { title: other.title, type: other.type, slug: row.publish_slug } : null
-    }
-    // Only what a published item shows of itself: no title or kind for one that isn't published.
-    const blocks = r.blocks.map((b) => (b.kind === 'artifact' ? { ...b, target: null } : b))
-    return c.json({ ...JSON.parse(JSON.stringify({ ...r, blocks }).replace(UPLOAD, (_, id: string) => `${o.base}/uploads/${id}`)), links })
-  })
-
   /** An invoice's state on its page: paid (on which day, how much) or not; overdue is read from its due day. */
   app.get('/invoice', async (c) => {
     const o = await open(c)
@@ -434,10 +413,13 @@ function publicApp(open: (c: Context) => Promise<Opened>) {
     return c.json(await partJson(o, 'code'))
   })
 
-  /** A working page, as one self-contained page that runs in its own sandbox, never as Folio. */
+  /**
+   * A working page or a report, as one self-contained page that runs in its own sandbox, never as Folio. A
+   * report's page carries its data as it was read when it was published.
+   */
   app.get('/page', async (c) => {
     const o = await open(c)
-    kind(o, 'page')
+    kind(o, 'page', 'report')
     return c.body(new Uint8Array(await part(o, 'page')), 200, {
       'content-type': 'text/html; charset=utf-8',
       'content-security-policy': 'sandbox allow-scripts allow-forms allow-popups allow-modals',

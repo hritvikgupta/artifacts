@@ -63,6 +63,7 @@ const KINDS: Record<string, { name: string; tools: string }> = {
   pdf: { name: 'a PDF', tools: 'read_pdf' },
   code: { name: 'a code item', tools: 'read_code, edit_code, code_history and code_diff' },
   page: { name: 'a working page', tools: 'read_page, edit_page, render_page, code_history and code_diff' },
+  report: { name: 'a report', tools: 'read_report, update_report, render_report, code_history and code_diff' },
 }
 
 /** Throws unless `item` is of `type`, saying what the item is and which tools take it. */

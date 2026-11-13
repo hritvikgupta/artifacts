@@ -11,5 +11,6 @@
     "verbatimModuleSyntax": false,
     "esModuleInterop": true
   },
-  "include": ["src", "../shared"]
+  "include": ["src", "../shared"],
+  "exclude": ["src/code/templates", "src/code/skills", "src/code/examples", "src/code/atoms", "src/code/design-systems", "src/code/rules"]
 }

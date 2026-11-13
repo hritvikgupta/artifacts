@@ -21,7 +21,6 @@ import { mediaData } from './media/media.ts'
 import { readPdf } from './pdfs/text.ts'
 import { findOption as findPollOption, pollData } from './polls/polls.ts'
 import { findProduct, productsData } from './products/products.ts'
-import { blockName, findBlock as findReportBlock, reportData } from './reports/report.ts'
 import { findObject } from './scenes/scene.ts'
 import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
@@ -182,10 +181,6 @@ async function lookUp(item: Item, a: ChatAnchor): Promise<Selection | null> {
       return { summary: `the value of "${o.title}" for "${c.label}" (option id ${o.id}, criterion ${c.key}) ${where}`, anchor: a, element: o, criterion: c }
     }
     case 'tile': {
-      if (item.type === 'report') {
-        const b = findReportBlock(reportData(item), a.id)
-        return { summary: `the ${blockName(b)} block (block id ${b.id}) ${where}`, anchor: a, element: b }
-      }
       const t = findTile(dashboardData(item), a.id)
       return { summary: `the tile "${t.title}" (tile id ${t.id}) ${where}`, anchor: a, element: t }
     }
@@ -276,7 +271,7 @@ async function lookUp(item: Item, a: ChatAnchor): Promise<Selection | null> {
       return { summary: `${a.to > a.from ? `lines ${a.from}–${a.to}` : `line ${a.from}`} of ${a.path} ${where}`, anchor: a, path: a.path, from: a.from, to: a.to, ...(lines !== undefined ? { lines } : {}) }
     }
     case 'element': {
-      if (item.type === 'page') {
+      if (item.type === 'page' || item.type === 'report') {
         // A part of a working page: picked on the running page (its CSS selector, its HTML then),
         // and the same selector in index.html, where it is written (scripts may have changed it since).
         const source = (await readFiles(item.id))['index.html']
@@ -286,7 +281,7 @@ async function lookUp(item: Item, a: ChatAnchor): Promise<Selection | null> {
         } catch {
           /* not a selector JSDOM reads */
         }
-        return { summary: `the part ${a.label} (CSS selector ${a.path}) of the running page ${where}`, anchor: a, selector: a.path, ...(a.html ? { html: a.html } : {}), ...(written ? { in_index_html: written } : {}) }
+        return { summary: `the part ${a.label} (CSS selector ${a.path}) of the running ${item.type === 'report' ? 'report' : 'page'} ${where}`, anchor: a, selector: a.path, ...(a.html ? { html: a.html } : {}), ...(written ? { in_index_html: written } : {}) }
       }
       // A design's element: found by its child-index path from <body> in the artboard's file.
       const file = listFiles(item.id).find((f) => f.path === a.board || f.path === `${a.board}.html`)

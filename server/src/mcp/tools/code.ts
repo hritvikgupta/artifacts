@@ -5,30 +5,35 @@
  */
 import { z } from 'zod'
 import { type CodeEdit, editDiff, editFiles, readFiles, restoreFiles } from '../../code/files.ts'
-import { renderPage } from '../../code/page.ts'
+import { composedPage, renderPage } from '../../code/page.ts'
 import { type Files, latestVersion, listVersions, unifiedDiff, versionFiles } from '../../code/versions.ts'
 import { createCodeItem, createPageItem } from '../../items.ts'
+import { reportPage } from '../../reports/report.ts'
+import { designChecks, writeGuards } from '../../code/guards.ts'
 import { type Item, requireItem, requireSpace } from '../../spaces.ts'
 import { expectKind, failure, itemRef, run, type ToolContext, withImages } from '../util.ts'
 
-const file = z.object({ path: z.string().describe('Where it goes: "src/app.ts", "README.md" (folders with /).'), content: z.string() })
-const edit = z.object({
+export const file = z.object({ path: z.string().describe('Where it goes: "src/app.ts", "README.md" (folders with /).'), content: z.string() })
+export const edit = z.object({
   op: z.enum(['write', 'replace', 'delete', 'rename']).describe(
     'write (a whole file, made if new), replace (exact text in a file — prefer this for small changes, so people typing elsewhere in the file are untouched), delete, rename.',
   ),
-  path: z.string(),
+  path: z.string().optional().describe('The file. A page\'s or a report\'s edit without one is to index.html; a code item\'s edit needs it.'),
   content: z.string().optional().describe('write: the whole file.'),
   find: z.string().optional().describe('replace: the exact text now in the file (spaces and line breaks too); include enough lines that it matches once.'),
   replace: z.string().optional().describe('replace: what it becomes.'),
   all: z.boolean().optional().describe('replace: change every match, not just one.'),
   to: z.string().optional().describe('rename: the new path.'),
 })
-type EditInput = z.infer<typeof edit>
+export type EditInput = z.infer<typeof edit>
 
-const MAX_READ = 150_000
 
-function toEdits(edits: EditInput[]): CodeEdit[] {
-  return edits.map((e, i) => {
+export function toEdits(given: EditInput[], defaultPath?: string): CodeEdit[] {
+  // A page or a report is mostly its index.html: an edit that names no file is to that one.
+  const edits = defaultPath ? given.map((e) => (e.path ? e : { ...e, path: defaultPath })) : given
+  return edits.map((given, i) => {
+    if (!given.path) throw new Error(`Edit ${i + 1} (${given.op}) needs path: the file it is to.`)
+    const e = { ...given, path: given.path }
     const at = `Edit ${i + 1} (${e.op} ${e.path})`
     if (e.op === 'write') {
       if (e.content === undefined) throw new Error(`${at} needs content.`)
@@ -46,7 +51,7 @@ function toEdits(edits: EditInput[]): CodeEdit[] {
   })
 }
 
-const asFiles = (list: Array<{ path: string; content: string }>): Files => {
+export const asFiles = (list: Array<{ path: string; content: string }>): Files => {
   const out: Files = {}
   for (const f of list) {
     if (Object.hasOwn(out, f.path)) throw new Error(`${f.path} is given twice.`)
@@ -58,43 +63,38 @@ const asFiles = (list: Array<{ path: string; content: string }>): Files => {
 /** Line numbers as `cat -n` shows them: what comment's lines and a person's "line 12" refer to. */
 const numbered = (text: string) => text.split('\n').map((line, i) => `${String(i + 1).padStart(5)}| ${line}`).join('\n')
 
-async function readOut(item: Item, paths?: string[], withNumbers?: boolean) {
+export async function readOut(item: Item, paths?: string[], withNumbers?: boolean) {
   const files = await readFiles(item.id)
   const missing = (paths ?? []).filter((p) => !Object.hasOwn(files, p))
   if (missing.length) throw new Error(`No file ${missing.join(', ')}. Files: ${Object.keys(files).join(', ')}.`)
-  let budget = MAX_READ
-  const left: string[] = []
   const out = Object.entries(files)
     .filter(([p]) => !paths?.length || paths.includes(p))
-    .map(([path, content]) => {
-      const lines = content.split('\n').length
-      if (content.length > budget) {
-        left.push(path)
-        return { path, lines }
-      }
-      budget -= content.length
-      return { path, lines, content: withNumbers ? numbered(content) : content }
-    })
+    .map(([path, content]) => ({ path, lines: content.split('\n').length, content: withNumbers ? numbered(content) : content }))
   return {
     ...itemRef(item),
     version: latestVersion(item.id),
+    ...(item.type === 'report'
+      ? { guide: 'To build or change it: guide topic "reports" first (the standard look, and the HTML of each block).' }
+      : item.type === 'page' && (item.data.design as { kind?: string } | undefined)?.kind
+        ? { made_as: (item.data.design as { kind: string }).kind, guide: `To build or change it: guide topic "${(item.data.design as { kind: string }).kind}", and do its steps in order before the first write (a template, its rules, one design system, the template's example).` }
+        : {}),
     files: out,
-    ...(left.length ? { not_read: `Too long to read in one call: ${left.join(', ')}. Read them with paths.` } : {}),
   }
 }
 
-const editAnswer = (item: Item, out: { version: number | null; before: Files; after: Files }, extra: Record<string, unknown> = {}) => ({
+export const editAnswer = (item: Item, out: { version: number | null; before: Files; after: Files }, extra: Record<string, unknown> = {}) => ({
   ...itemRef(item),
   version: out.version,
   changed: Object.keys({ ...out.before, ...out.after }).filter((p) => out.before[p] !== out.after[p]),
   diff: editDiff(out.before, out.after),
+  ...(item.type === 'page' || item.type === 'report' ? writeGuards(out.before, out.after) : {}),
   ...extra,
 })
 
 export function registerCodeTools({ server, actor }: ToolContext) {
   const codeOrPage = (itemId: string, role?: Parameters<typeof requireItem>[2]) => {
     const { item } = requireItem(itemId, actor, role)
-    if (item.type !== 'code' && item.type !== 'page') expectKind(item, 'code')
+    if (item.type !== 'code' && item.type !== 'page' && item.type !== 'report') expectKind(item, 'code')
     return item
   }
   const ofKind = (itemId: string, kind: 'code' | 'page', role?: Parameters<typeof requireItem>[2]) => {
@@ -154,7 +154,7 @@ export function registerCodeTools({ server, actor }: ToolContext) {
     'code_history',
     {
       description:
-        'The versions of a code item or a page, newest first: number, message, who made it (a person or an agent), when, and which files it changed. People\'s typing is grouped into one version per person until they pause for five minutes.',
+        'The versions of a code item, a page or a report (its files), newest first: number, message, who made it (a person or an agent), when, and which files it changed. People\'s typing is grouped into one version per person until they pause for five minutes.',
       inputSchema: { item_id: z.string() },
       annotations: { readOnlyHint: true },
     },
@@ -168,7 +168,7 @@ export function registerCodeTools({ server, actor }: ToolContext) {
     'code_diff',
     {
       description:
-        'A unified diff (as git diff prints it) for a code item or a page: what one version changed (version), or between two versions (from, to; to "now" for the files as they are this moment, people\'s typing included). Pass path for one file.',
+        'A unified diff (as git diff prints it) for a code item, a page or a report: what one version changed (version), or between two versions (from, to; to "now" for the files as they are this moment, people\'s typing included). Pass path for one file.',
       inputSchema: {
         item_id: z.string(),
         version: z.number().int().min(1).optional().describe('What this version changed, against the one before it.'),
@@ -198,12 +198,12 @@ export function registerCodeTools({ server, actor }: ToolContext) {
   server.registerTool(
     'code_restore',
     {
-      description: 'Put a code item\'s or a page\'s files back as they were in a version. It becomes a new version ("Restored version N"); nothing is lost — the versions after it stay in the history.',
+      description: 'Put a code item\'s, a page\'s or a report\'s files back as they were in a version. It becomes a new version ("Restored version N"); nothing is lost — the versions after it stay in the history.',
       inputSchema: { item_id: z.string(), version: z.number().int().min(1) },
     },
     run(async ({ item_id, version }: { item_id: string; version: number }) => {
       const item = codeOrPage(item_id, 'edit')
-      const out = await restoreFiles(item, actor, version, item.type === 'page' ? ['index.html'] : [])
+      const out = await restoreFiles(item, actor, version, item.type === 'page' || item.type === 'report' ? ['index.html'] : [])
       return out.version === null ? { ...itemRef(item), note: `The files are already as they were in version ${version}.` } : editAnswer(item, out)
     }),
   )
@@ -216,20 +216,28 @@ export function registerCodeTools({ server, actor }: ToolContext) {
       description:
         'Make a working web page in a space: HTML, CSS and JavaScript that run when people open it — a calculator, a quiz, a tracker, an interactive chart, a game, a simulation, custom 3D, generative art. People use it live, see its code, comment on a part of it or a line, and see each version as a diff. ' +
         'Give index.html (where it starts); put CSS and JavaScript in it or in files beside it (style.css, app.js) that it links. It runs in a sandbox: no localStorage or cookies, and nothing from Artifacts; libraries load from a CDN by full URL. ' +
-        'Read guide topic "pages" first, and the one for what you are making: page-design, page-games, page-3d, page-simulations or page-art. Run it with render_page before you hand it over.',
+        'A prototype (a product or app people click through) or a website (a landing page, a site, pricing, docs, an article): before its first write, do the steps of guide topic "prototype" or "website" in order: a template\'s guide, its rules, one design system read whole, the template\'s example. It is never designed without them, however short or simple the request. Anything else: guide topic "pages", and page-design, page-games, page-3d, page-simulations or page-art for what it is. ' +
+        'A prototype or a website is built one part at a time: give its head, the design system\'s whole :root block, its styles and first finished part; edit_page adds the rest, a part a call. ' +
+        ' Run it with render_page and lint_page once it is whole.',
       inputSchema: {
         space_id: z.string(),
         title: z.string(),
-        html: z.string().describe('index.html: the whole document.'),
+        kind: z.enum(['prototype', 'website']).optional().describe('When it is one: kept on the page, so whoever changes it later reads the right guide.'),
+        html: z.string().describe('index.html: a whole document. For a large page, its head, styles and first finished part; edit_page adds the rest.'),
         files: z.array(file).max(50).optional().describe('Files beside it: CSS, JavaScript, JSON, SVG.'),
         message: z.string().optional(),
       },
     },
-    run((a: { space_id: string; title: string; html: string; files?: Array<{ path: string; content: string }>; message?: string }) => {
+    run((a: { space_id: string; title: string; kind?: 'prototype' | 'website'; html: string; files?: Array<{ path: string; content: string }>; message?: string }) => {
       requireSpace(a.space_id, actor, 'edit')
       const files = asFiles([{ path: 'index.html', content: a.html }, ...(a.files ?? [])])
-      const item = createPageItem(a.space_id, actor, a.title, files, a.message ?? 'Created')
-      return { ...itemRef(item), version: 1, files: Object.keys(files), next: 'Run it with render_page (it shows JavaScript errors), and click through it with steps.' }
+      const item = createPageItem(a.space_id, actor, a.title, files, a.message ?? 'Created', a.kind ? { design: { kind: a.kind } } : {})
+      return {
+        ...itemRef(item),
+        version: 1,
+        files: Object.keys(files),
+        next: 'Review it, then one render_page (errors, layout at both widths, the whole page) and lint_page.',
+      }
     }),
   )
 
@@ -247,12 +255,13 @@ export function registerCodeTools({ server, actor }: ToolContext) {
     'edit_page',
     {
       description:
-        'Change a working page\'s files while people may be using or editing it: everyone with it open gets the new page at once, and it becomes a new version with your message. Same edits as edit_code (replace exact text, write a whole file, delete, rename); index.html stays. Run it with render_page after.',
+        'Change a working page\'s files while people may be using or editing it (a prototype or a website, when it is still empty or is being redesigned: first the steps of guide topic "prototype" or "website", in order — a template\'s guide, its rules, one design system, the template\'s example — then one part a call): everyone with it open gets the new page at once, and it becomes a new version with your message. Same edits as edit_code (replace exact text, write a whole file, delete, rename); index.html stays. Run it with render_page after.',
       inputSchema: { item_id: z.string(), message: z.string().describe('What changed, as a commit message.'), edits: z.array(edit).min(1).max(100) },
     },
     run(async ({ item_id, message, edits }: { item_id: string; message: string; edits: EditInput[] }) => {
       const item = ofKind(item_id, 'page', 'edit')
-      return editAnswer(item, await editFiles(item, actor, toEdits(edits), message, ['index.html']), { next: 'Run it with render_page.' })
+      const list = toEdits(edits, 'index.html')
+      return editAnswer(item, await editFiles(item, actor, list, message, ['index.html']), {})
     }),
   )
 
@@ -260,12 +269,14 @@ export function registerCodeTools({ server, actor }: ToolContext) {
     'render_page',
     {
       description:
-        'Run a working page as people see it (scripts on) and look at it: screenshots, JavaScript errors, console errors and failed requests. steps clicks and types through it in order — { click: "#add" }, { type: { selector: "#email", text: "a@b.co" } }, { press: "Enter" }, { scroll: 800 }, { wait: 1000 } — and shows it after them. ' +
+        'Run a working page as people see it (scripts on) and check all of it in one call: JavaScript errors, console errors and failed requests; its layout at desktop and phone widths, in words (what sticks out of the frame, text cut off, images and fonts that did not load, small tap targets, leftover placeholders); and pictures of the whole page. For a prototype or a website it also gives the anti-slop findings and whether the page wears the space\'s brand or a design system: every must_fix is fixed before you hand over. Call it once the page is built, not after every edit. steps clicks and types through it in order — { click: "#add" }, { type: { selector: "#email", text: "a@b.co" } }, { press: "Enter" }, { scroll: 800 }, { wait: 1000 } — and shows it after them. ' +
         'Fix every JavaScript error before you hand a page over.',
       inputSchema: {
         item_id: z.string(),
-        width: z.number().int().min(320).max(1920).optional().describe('Default 1280; 390 for a phone.'),
+        width: z.number().int().min(320).max(1920).optional().describe('The width the pictures are taken at. Default 1280. The layout is checked at this width and at a phone\'s (390) either way.'),
         height: z.number().int().min(320).max(1600).optional().describe('Default 800.'),
+        from_y: z.number().int().min(0).optional().describe('Where the pictures start, in px from the top (default 0). A call shows the whole page, up to eight screens; a longer page says where to continue.'),
+        pictures: z.boolean().optional().describe('false: errors and layout findings only, no pictures. For re-checking after a fix.'),
         steps: z
           .array(
             z.object({
@@ -281,11 +292,14 @@ export function registerCodeTools({ server, actor }: ToolContext) {
       },
       annotations: { readOnlyHint: true },
     },
-    async (a: { item_id: string; width?: number; height?: number; steps?: Array<Record<string, unknown>> }) => {
+    async (a: { item_id: string; width?: number; height?: number; from_y?: number; pictures?: boolean; steps?: Array<Record<string, unknown>> }) => {
       try {
-        const item = ofKind(a.item_id, 'page')
-        const { images, ...facts } = await renderPage(item, a)
-        return withImages({ ...itemRef(item), ...facts }, images)
+        const { item: found } = requireItem(a.item_id, actor)
+        // A report is a page with its data: it runs here too, as render_report runs it.
+        const item = found.type === 'report' ? found : ofKind(a.item_id, 'page')
+        const html = item.type === 'report' ? (await reportPage(item, actor)).html : composedPage(await readFiles(item.id), item.space_id)
+        const { images, ...facts } = await renderPage(item, { ...a, html })
+        return withImages({ ...itemRef(item), ...facts, ...designChecks(item, html) }, images)
       } catch (err) {
         return failure(err)
       }

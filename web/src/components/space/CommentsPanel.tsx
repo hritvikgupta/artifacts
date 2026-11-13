@@ -405,8 +405,6 @@ export function CommentsPanel(props: Props) {
                 ? 'Select an option, or a value in the table, then comment on it.'
                 : item.type === 'dashboard'
                   ? 'Select a tile, then comment on it.'
-                  : item.type === 'report'
-                  ? 'Select a block, then comment on it.'
                   : item.type === 'form'
                     ? 'Select a question, then comment on it.'
                     : item.type === 'diagram'

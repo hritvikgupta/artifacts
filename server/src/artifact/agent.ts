@@ -40,8 +40,8 @@ import { helperConnected } from '../presence.ts'
 import { selectionForPrompt } from '../selection.ts'
 import { webSearch } from './web.ts'
 
-const MODEL = 'tencent/hy4'
-// Tencent HY4 through OpenRouter. The key is read on each request (server/.env.local), not when this file loads.
+const MODEL = 'thinkingmachines/inkling-2-small'
+// Inkling 2 Small through OpenRouter. The key is read on each request (server/.env.local), not when this file loads.
 const openrouter = createOpenAICompatible({
   name: 'openrouter',
   baseURL: 'https://openrouter.ai/api/v1',
@@ -64,8 +64,6 @@ const COMPACT_AT = Number(process.env.ARTIFACT_COMPACT_AT) || 900_000
 const KEEP_TOKENS = 100_000
 /** One turn stops at these. */
 const MAX_STEPS = 60
-const MAX_STEP_OUTPUT_TOKENS = 32_000
-const MAX_TURN_OUTPUT_TOKENS = 200_000
 const TIME_LIMIT_MS = 15 * 60_000
 
 const SYSTEM = `${fs.readFileSync(path.join(import.meta.dirname, 'instructions.md'), 'utf8')}\n## Artifacts, as its tools describe it\n\n${FOLIO_INSTRUCTIONS}`
@@ -281,7 +279,6 @@ async function turn(m: Mention) {
   let answer = ''
   let produced: ModelMessage[] = []
   let failure: string | undefined
-  const outputBudget: StopCondition<ToolSet> = ({ steps: done }) => done.reduce((n, s) => n + (s.usage.outputTokens ?? 0), 0) >= MAX_TURN_OUTPUT_TOKENS
 
   try {
     const result = streamText({
@@ -289,8 +286,7 @@ async function turn(m: Mention) {
       instructions: SYSTEM,
       messages: input,
       tools,
-      maxOutputTokens: MAX_STEP_OUTPUT_TOKENS,
-      stopWhen: [stepCountIs(MAX_STEPS), outputBudget],
+      stopWhen: [stepCountIs(MAX_STEPS)],
       abortSignal: AbortSignal.timeout(TIME_LIMIT_MS),
       prepareStep: async ({ steps: done, messages }) => {
         let next = messages

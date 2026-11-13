@@ -234,68 +234,16 @@ export type DashboardLook = { palette?: PaletteName; scale?: ScaleName; font?: s
 /** A dashboard as the page draws it: its tiles with their numbers, its look, the sheets it reads. */
 export type DashboardInfo = { subtitle?: string; look: DashboardLook; font_href: string | null; sources: Array<{ id: string; title: string }>; tiles: ResolvedTile[] }
 
-export type ReportBlockKind = 'text' | 'callout' | 'image' | 'artifact' | 'divider' | Exclude<DashboardTile['kind'], 'text'>
-/**
- * A report's block as the page draws it: words, a picture, another item of the space (target: what it is,
- * null when it is gone or, on a public page, always), or a data block with what it shows now.
- */
-export type ReportBlock = {
-  id: string
-  kind: ReportBlockKind
-  w: number
-  new_row?: boolean
-  text?: string
-  url?: string
-  caption?: string
-  item?: string
-  link?: boolean
-  title?: string
-  note?: string
-  compare_label?: string
-  better?: 'higher' | 'lower'
-  stacked?: boolean
-  horizontal?: boolean
-  /** Its place on the 12-column grid (x the column, y in 8 px rows), once people or an agent placed it. */
-  x?: number
-  y?: number
-  /** Its height in px (or, from before, in rows of 44 when 30 or less). */
-  h?: number
-  data?: TileData
-  error?: string
-  problems?: string[]
-  target?: { id: string; type: ItemType; title: string } | null
-  data_from?: { kind: 'sheet' | 'database'; id: string; title: string }
-  /** In the app: where a data block reads its numbers (a public page leaves these out). */
-  sheet?: string
-  range?: string
-  compare_range?: string
-  trend_range?: string
-  series_in?: 'columns' | 'rows'
-  bins?: number
-  database?: ReportDatabaseSource
-}
-export type ReportFilterOp = 'is' | 'is_not' | 'contains' | 'not_contains' | 'gt' | 'gte' | 'lt' | 'lte' | 'empty' | 'not_empty'
-/** A data block reading a database table: its fields in order, grouped and totalled, filtered, sorted. */
-export type ReportDatabaseSource = {
-  item: string
-  table: string
-  fields: string[]
-  group_by?: string
-  total?: 'sum' | 'avg' | 'min' | 'max' | 'count'
-  filters?: Array<{ field: string; op: ReportFilterOp; value?: string | number | boolean }>
-  sort?: Array<{ field: string; desc?: boolean }>
-  limit?: number
-}
-/** A report: its lines under the title, its look, its blocks; the sheets and databases its numbers come from. */
-export type ReportInfo = {
-  subtitle?: string
-  byline?: string
-  look: DashboardLook
-  font_href: string | null
-  sources: Array<{ id: string; title: string; type: 'sheet' | 'database' }>
-  blocks: ReportBlock[]
-  /** On a public page: each item an artifact block shows, by id — its own public page, or null when it isn't published. */
-  links?: Record<string, { title: string; type: ItemType; slug: string } | null>
+/** One source's data as a report's page gets it: a table (a sheet range or a database table), or another item's content. */
+export type ReportSourceData =
+  | { kind: 'sheet' | 'database'; from: string; range?: string; table?: string; columns: string[]; rows: unknown[][]; text: string[][]; records: Array<Record<string, unknown>>; total?: number | null; total_text?: string }
+  | { kind: ItemType; from: string; content: unknown }
+/** A report's data, as its page gets it in window.ARTIFACTS: each source by name, the ones that can't be read, and what each reads. */
+export type ReportData = {
+  read_at: string
+  data: Record<string, ReportSourceData>
+  errors: Record<string, string>
+  sources: Record<string, { reads: string; title: string; url?: string; note?: string }>
 }
 
 export type FieldType = 'text' | 'long_text' | 'number' | 'checkbox' | 'select' | 'multi_select' | 'date' | 'url' | 'email' | 'phone' | 'file' | 'person' | 'link'

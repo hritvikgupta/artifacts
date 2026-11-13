@@ -13,7 +13,8 @@ import { type Cell, sheets } from './sheets/engine.ts'
 import { createDesign, starterBoard } from './design/design.ts'
 import { addCriteria, addOptions } from './compare/compare.ts'
 import { cleanDashboardLook, cleanTiles, fitNumbers } from './dashboards/dashboard.ts'
-import { cleanBlocks, cleanReportLook } from './reports/report.ts'
+import { cleanSources as cleanReportSources, STARTER_REPORT } from './reports/report.ts'
+import { THEME_FILE, themeCss } from './reports/theme.ts'
 import { type FieldInput, seedTables } from './databases/database.ts'
 import { addEdges, addGroups, addNodes, checkDiagram, type DiagramData, DIRECTIONS } from './diagrams/diagram.ts'
 import { cleanLook, cleanQuestions, type FormData } from './forms/form.ts'
@@ -137,16 +138,23 @@ export function createDashboardItem(spaceId: string, actor: Actor, title: string
   return createItem(spaceId, 'dashboard', title, actor, { ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 300) } : {}), ...(look ? { look } : {}), tiles })
 }
 
-/** A report: its blocks, checked (what they read and show must be in this space), its lines under the title and its look. */
-export function createReportItem(spaceId: string, actor: Actor, title: string, input: { subtitle?: string; byline?: string; look?: Record<string, unknown>; blocks?: Array<Record<string, unknown>> } = {}) {
-  const look = cleanReportLook(input.look)
-  const blocks = cleanBlocks(input.blocks ?? [], spaceId, null)
-  return createItem(spaceId, 'report', title, actor, {
-    ...(input.subtitle?.trim() ? { subtitle: input.subtitle.trim().slice(0, 400) } : {}),
-    ...(input.byline?.trim() ? { byline: input.byline.trim().slice(0, 200) } : {}),
-    ...(look ? { look } : {}),
-    blocks,
-  })
+/**
+ * A report: its page (index.html and the files beside it, a live code item like a working page's) and its
+ * sources, checked (each must be in this space and read now). With no files, a starter that lists its sources.
+ */
+export function createReportItem(spaceId: string, actor: Actor, title: string, input: { files?: Files; sources?: Array<Record<string, unknown>>; message?: string; design?: Record<string, unknown>; theme?: string } = {}) {
+  if (input.files && !Object.hasOwn(input.files, 'index.html')) throw new HTTPException(400, { message: 'A report needs an index.html: the page starts there.' })
+  const sources = cleanReportSources(input.sources ?? [], spaceId, null)
+  const item = createItem(spaceId, 'report', title, actor, { sources, ...(input.design ? { design: input.design } : {}) })
+  try {
+    // Every report carries the standard look as theme.css; one that brings its own keeps it.
+    const files = input.files ?? { 'index.html': STARTER_REPORT(item.title) }
+    createCodeState(item.id, Object.hasOwn(files, THEME_FILE) ? files : { ...files, [THEME_FILE]: themeCss(input.theme) }, actor, input.message ?? 'Created')
+  } catch (err) {
+    deleteItem(item.id)
+    throw err
+  }
+  return item
 }
 
 /**
@@ -356,9 +364,9 @@ document.getElementById('add').addEventListener('click', () => {
 `
 
 /** A working page: index.html (where it starts) and any CSS, JavaScript or SVG files beside it. */
-export function createPageItem(spaceId: string, actor: Actor, title: string, files?: Files, message = 'Created') {
+export function createPageItem(spaceId: string, actor: Actor, title: string, files?: Files, message = 'Created', data: Record<string, unknown> = {}) {
   if (files && !Object.hasOwn(files, 'index.html')) throw new HTTPException(400, { message: 'A page needs an index.html: the page starts there.' })
-  const item = createItem(spaceId, 'page', title, actor)
+  const item = createItem(spaceId, 'page', title, actor, data)
   try {
     createCodeState(item.id, files ?? { 'index.html': STARTER_PAGE(item.title), 'style.css': STARTER_CSS, 'app.js': STARTER_JS }, actor, message)
   } catch (err) {
@@ -387,7 +395,7 @@ export async function removeItem(item: Item) {
     hocuspocus.closeConnections(`word.${item.id}`)
   }
   if (item.type === 'sheet') hocuspocus.closeConnections(`sheet.${item.id}`)
-  if (item.type === 'code' || item.type === 'page') hocuspocus.closeConnections(codeChannel(item.id))
+  if (item.type === 'code' || item.type === 'page' || item.type === 'report') hocuspocus.closeConnections(codeChannel(item.id))
   if (item.type === 'wiki') hocuspocus.closeConnections(wikiChannel(item.id))
   if (item.type === 'whiteboard') hocuspocus.closeConnections(boardChannel(item.id))
   if (item.type === 'slides') {

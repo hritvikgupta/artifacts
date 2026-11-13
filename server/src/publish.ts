@@ -18,7 +18,7 @@ import { readFiles } from './code/files.ts'
 import { composedPage as composedCode } from './code/page.ts'
 import type { Files } from './code/versions.ts'
 import { publicDashboard, resolveDashboard } from './dashboards/dashboard.ts'
-import { type Block as ReportBlock, publicReport, reportData, reportSources, resolveReport } from './reports/report.ts'
+import { composeReport, publicReportData, type ReportSource, reportData, reportSourceItems, resolveReport } from './reports/report.ts'
 import { restoreSnapshot, type Snapshot, snapshot, tablesOf } from './databases/database.ts'
 import { db, now } from './db.ts'
 import { composedPage as composedBoard, listFiles, readIndex, writeFiles } from './design/design.ts'
@@ -31,7 +31,7 @@ import { copyObjects, resolveScene, type Scene } from './scenes/scene.ts'
 import { type KanbanSource, kanbanData, publicBoard, resolveKanban } from './kanbans/kanban.ts'
 import { pollData, publicResults } from './polls/polls.ts'
 import { connectVotes } from './polls/target.ts'
-import { createCodeItem, createDocItem, createPageItem, createPdfItem, createSheetFromFile, createSlidesItem, filePath, createWikiItem } from './items.ts'
+import { createCodeItem, createDocItem, createPageItem, createReportItem, createPdfItem, createSheetFromFile, createSlidesItem, filePath, createWikiItem } from './items.ts'
 import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
 import { createItem, getItem, type Item, requireItem, requireSpace, roleIn } from './spaces.ts'
@@ -80,9 +80,12 @@ export async function contentHash(item: Item): Promise<string> {
     case 'dashboard':
       h.update(JSON.stringify(resolveDashboard(item)))
       break
-    case 'report':
-      h.update(JSON.stringify(resolveReport(item)))
+    case 'report': {
+      // Its page and the data the page is given: a report changes when its sheets and tables do.
+      const { read_at: _at, ...data } = publicReportData(resolveReport(item, { links: false }))
+      h.update(JSON.stringify(sortedFiles(await readFiles(item.id)))).update('\0').update(JSON.stringify(data))
       break
+    }
     case 'kanban':
       h.update(JSON.stringify(resolveKanban(item)))
       break
@@ -197,12 +200,15 @@ export async function makePart(item: Item, name: string): Promise<Buffer> {
       }
       return json(out)
     }
-    case 'report.report':
-      return json(publicReport(resolveReport(item)))
+    case 'report.code':
+      return json({ files: await readFiles(item.id) })
+    case 'report.page':
+      // The page as published: its data as it was read now, with no links into the space.
+      return Buffer.from(composeReport(await readFiles(item.id), item.space_id, publicReportData(resolveReport(item, { links: false }))))
     case 'report.data-sources': {
       // The sheets and tables its numbers come from, as they are, so a copy brings its numbers.
       const out: DataSources = { sheets: {}, databases: {} }
-      const { sheets: sheetIds, databases: dbIds } = reportSources(reportData(item))
+      const { sheets: sheetIds, databases: dbIds } = reportSourceItems(reportData(item))
       for (const id of sheetIds) {
         const s = getItem(id)
         if (s?.type === 'sheet' && s.space_id === item.space_id) out.sheets[s.id] = { title: s.title, book: sheets.snapshot(s.id).book }
@@ -278,7 +284,7 @@ function partNames(item: Item): string[] {
     invoice: [],
     wiki: ['wiki'],
     whiteboard: ['whiteboard'],
-    report: ['report', 'data-sources'],
+    report: ['code', 'page', 'data-sources'],
     poll: ['results'],
     design: ['design', ...new Set(chosenFrames(item.id).map((f) => `board:${f.path}`))],
     code: ['code'],
@@ -528,32 +534,32 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
       return createItem(spaceId, 'kanban', title, actor, { ...(d.description ? { description: d.description } : {}), sources, columns: d.columns })
     }
     case 'report': {
-      // Its sheets and tables are copied too, so its numbers come from somewhere the copier can open;
-      // the other items it shows stay behind, so those blocks go.
+      // Its page, and its sheets and tables copied too, so its numbers come from somewhere the copier can
+      // open; the other items it reads stay behind, so those sources go (the page shows them as missing).
       const parts = publishedJson<DataSources>(item.id, 'data-sources') ?? { sheets: {}, databases: {} }
+      const { files } = publishedJson<{ files: Files }>(item.id, 'code')!
       const made = new Map<string, string>()
-      const d = data(meta.data) as { subtitle?: string; byline?: string; look?: unknown; blocks?: ReportBlock[] }
-      const blocks: ReportBlock[] = []
-      for (const b of d.blocks ?? []) {
-        if (b.kind === 'artifact') continue
-        if (b.sheet) {
-          const got = parts.sheets[b.sheet]
+      const sources: ReportSource[] = []
+      for (const src of (data(meta.data) as { sources?: ReportSource[] }).sources ?? []) {
+        if ('sheet' in src) {
+          const got = parts.sheets[src.sheet]
           if (!got) continue
-          if (!made.has(b.sheet)) made.set(b.sheet, createSheetFromFile(spaceId, actor, got.title, Buffer.from(got.book, 'base64'), 'book.json').id)
-          blocks.push({ ...b, sheet: made.get(b.sheet)! })
-        } else if (b.database) {
-          const got = parts.databases[b.database.item]
+          if (!made.has(src.sheet)) made.set(src.sheet, createSheetFromFile(spaceId, actor, got.title, Buffer.from(got.book, 'base64'), 'book.json').id)
+          sources.push({ ...src, sheet: made.get(src.sheet)! })
+        } else if ('database' in src) {
+          const got = parts.databases[src.database.item]
           if (!got) continue
-          if (!made.has(b.database.item)) {
+          if (!made.has(src.database.item)) {
             const copy = createItem(spaceId, 'database', got.title, actor)
             restoreSnapshot(copy, data(got.snapshot))
-            made.set(b.database.item, copy.id)
+            made.set(src.database.item, copy.id)
           }
-          // A copied table keeps its name and fields, which is how the block names them.
-          blocks.push({ ...b, database: { ...b.database, item: made.get(b.database.item)! } })
-        } else blocks.push(b)
+          // A copied table keeps its name and fields, which is how the source names them.
+          sources.push({ ...src, database: { ...src.database, item: made.get(src.database.item)! } })
+        }
       }
-      return createItem(spaceId, 'report', title, actor, { ...(d.subtitle ? { subtitle: d.subtitle } : {}), ...(d.byline ? { byline: d.byline } : {}), ...(d.look ? { look: d.look } : {}), blocks })
+      const mine = Object.fromEntries(Object.entries(files).map(([p, text]) => [p, own(text)]))
+      return createReportItem(spaceId, actor, title, { files: mine, sources: sources as unknown as Array<Record<string, unknown>>, message: `Copied from “${title}”` })
     }
     case 'calendar': {
       // Its events, as published.
