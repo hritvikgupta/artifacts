@@ -41,6 +41,9 @@ const BRIDGE = `(() => {
   const attach = () => { if (!host.isConnected) document.documentElement.appendChild(host) }
 
   let picking = false
+  // A document (a report) is picked from with a plain click, as text is selected in a document; a working page
+  // only in picking mode, so its own buttons and links work.
+  let clickPicks = false
   let marks = []
   const place = () => {
     attach()
@@ -102,10 +105,20 @@ const BRIDGE = `(() => {
     const r = el.getBoundingClientRect()
     Object.assign(box.style, { display: 'block', left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 'px', height: r.height + 'px' })
   }, true)
+  const ACTIVE = 'a[href], button, input, select, textarea, label, summary, [role="button"], [onclick], [contenteditable=""], [contenteditable="true"]'
   addEventListener('click', (e) => {
-    if (!picking) return
-    stop(e)
+    if (!picking && !clickPicks) return
     const el = target(e)
+    if (!picking) {
+      // In a document a click picks the part under it; a link, a button or a field does its own work, and a
+      // click that ends a selection of text leaves the text selected.
+      if (!el || el.closest(ACTIVE) || String(getSelection() || '').trim()) return
+      if (el === document.body || el === document.documentElement || el.matches('main')) { if (selected) { selected = null; post({ type: 'unselected' }) } return }
+      selected = el
+      post({ type: 'picked', path: selectorOf(el), label: labelOf(el), html: el.outerHTML.slice(0, 4000) })
+      return
+    }
+    stop(e)
     if (!el) return
     selected = el
     post({ type: 'picked', path: selectorOf(el), label: labelOf(el), html: el.outerHTML.slice(0, 4000) })
@@ -215,6 +228,7 @@ const BRIDGE = `(() => {
     if (e.source !== parent || !d || d.folio !== true) return
     if (d.type === 'pick') {
       picking = !!d.on
+      clickPicks = !!d.click
       attach()
       box.style.display = 'none'
       document.documentElement.style.cursor = picking ? 'crosshair' : ''

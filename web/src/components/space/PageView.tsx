@@ -88,7 +88,7 @@ export function PageView(props: CodeViewProps & { report?: boolean }) {
   )
 }
 
-type FrameProps = CodeViewProps & { provider: HocuspocusProvider; prelude?: string }
+type FrameProps = CodeViewProps & { provider: HocuspocusProvider; prelude?: string; report?: boolean }
 
 /** A report's sources: what each one reads, what it gives the page now, and the ones that can't be read. */
 function ReportSources({ data }: { data: ReportData | null }) {
@@ -139,7 +139,7 @@ function ReportSources({ data }: { data: ReportData | null }) {
  * The page running in a sandboxed frame: scripts on, but an origin of its own, so it can't reach
  * Folio, the person's account or this window. It runs again a moment after any file changes.
  */
-function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThread, onPart, onAskRect, prelude }: FrameProps) {
+function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThread, onPart, onAskRect, prelude, report }: FrameProps) {
   const files = useMemo(() => provider.document.getMap<Y.Text>('files'), [provider])
   // Two frames: the page shown, and its next version loading behind it. The new one takes over once it has
   // loaded and gone to the same place, so an update never blanks the page or throws the person back to its top.
@@ -221,7 +221,7 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
   )
   const send = useCallback((msg: object) => frame.current?.contentWindow?.postMessage({ folio: true, ...msg }, '*'), [])
   useEffect(() => send({ type: 'marks', marks }), [marks, send])
-  useEffect(() => send({ type: 'pick', on: picking }), [picking, send])
+  useEffect(() => send({ type: 'pick', on: picking, click: !!report }), [picking, send, report])
 
   // A chat message's part (gone to from the chat, given as a closed comment): picked again.
   const asked = threads.find((t) => t.id === activeThreadId && t.resolved && t.anchor.kind === 'element')
@@ -340,7 +340,7 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
       // ---- the page shown ----
       if (m.type === 'ready') {
         send({ type: 'marks', marks: latest.current.marks })
-        send({ type: 'pick', on: latest.current.picking })
+        send({ type: 'pick', on: latest.current.picking, click: !!report })
       } else if (m.type === 'batch') {
         buildParts(m.parts)
       } else if (m.type === 'outline') {
@@ -362,19 +362,19 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
       else if (m.type === 'rect') partRect.current = m.rect
       else if (m.type === 'unselected') latest.current.onPart?.(null)
       // A part picked: selected, for the ask box over it and "Comment on …" in the comments.
-      else if (m.type === 'picked' && latest.current.picking) {
+      else if (m.type === 'picked' && (latest.current.picking || report)) {
         setPicking(false)
         latest.current.onPart?.({ path: m.path, label: m.label, html: m.html })
       }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [send, swap, buildParts])
+  }, [send, swap, buildParts, report])
   // The page that took over gets the open comments' pins and the picking state.
   useEffect(() => {
     send({ type: 'marks', marks: latest.current.marks })
-    send({ type: 'pick', on: latest.current.picking })
-  }, [shownVersion, send])
+    send({ type: 'pick', on: latest.current.picking, click: !!report })
+  }, [shownVersion, send, report])
 
   return (
     <div className="flex h-full min-h-0 flex-col">
