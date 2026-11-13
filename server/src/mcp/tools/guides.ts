@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { z } from 'zod'
 import { designSystemList, findEntry, templateGuide, templateList } from '../../code/library.ts'
-import { run, type ToolContext } from '../util.ts'
+import { run, type ToolContext, withoutEngineName } from '../util.ts'
 import { themeList } from '../../reports/theme.ts'
 import { instructions as wordcraftInstructions } from '../../words/craft.ts'
 import { instructions as gridcraftInstructions } from '../../sheets/grid.ts'
@@ -15,8 +15,10 @@ const GUIDES = Object.fromEntries(GUIDE_TOPICS.map((t) => [t, fs.readFileSync(ne
 // The document editor is WordCraft: its own instructions to agents, word for word, close the docs guide.
 GUIDES.docs += `\n## WordCraft's own instructions\n\nWhat WordCraft itself tells an agent, word for word. Here its tools carry the \`doc_\` prefix and take the document's \`item_id\` (\`execute\` is \`doc_execute\`, \`batch\` is \`doc_batch\`, \`page_layout\` is \`doc_page_layout\`), and Artifacts keeps the file: for \`new_document\` and \`open_document\` use \`create_doc\`, for \`render_page\` use \`render_doc\`, for \`save\` use \`export_doc\`.\n\n${wordcraftInstructions}\n`
 
-// The spreadsheet is GridCraft: its own instructions to agents, word for word, close the sheets guide.
-GUIDES.sheets += `\n## GridCraft's own instructions\n\nWhat GridCraft itself tells an agent, word for word. Here its tools carry the \`sheet_\` prefix and take the sheet's \`item_id\` (\`write_range\` is \`sheet_write_range\`, \`execute_command\` is \`sheet_execute_command\`), and Artifacts keeps the file: for \`open_workbook\` use \`create_sheet\`, for \`save_workbook\` use \`export_sheet\`, for \`undo\` use \`sheet_undo\` (there is no redo).\n\n${gridcraftInstructions}\n`
+// The spreadsheet is GridCraft: its own instructions to agents, word for word, close the sheets guide,
+// naming it "the spreadsheet engine" as everything else Artifacts shows does (withoutEngineName).
+GUIDES.sheets += `\n## The spreadsheet engine's own instructions\n\nWhat the spreadsheet engine itself tells an agent, word for word. Here its tools carry the \`sheet_\` prefix and take the sheet's \`item_id\` (\`write_range\` is \`sheet_write_range\`, \`execute_command\` is \`sheet_execute_command\`), and Artifacts keeps the file: for \`open_workbook\` use \`create_sheet\`, for \`save_workbook\` use \`export_sheet\`, for \`undo\` use \`sheet_undo\` (there is no redo).\n\n${gridcraftInstructions}\n`
+GUIDES.sheets = withoutEngineName(GUIDES.sheets)
 
 // The slide editor is DeckCraft: its own instructions to agents, word for word, close the slides guide.
 GUIDES.slides += `\n## DeckCraft's own instructions\n\nWhat DeckCraft itself tells an agent, word for word. Here its tools carry the \`slides_\` prefix and take the deck's \`item_id\` (\`run_command\` is \`slides_run_command\`, \`add_slide\` is \`slides_add_slide\`), and Artifacts keeps the file: for \`new_presentation\` and \`open_presentation\` use \`create_slides\`, for \`save_presentation\` and \`export\` use \`export_slides\`, for \`render_slide\` and \`screenshot\` use \`render_slides\`.\n\n${deckcraftInstructions}\n`

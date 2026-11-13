@@ -1,10 +1,15 @@
 ---
 title: "Claude Code and Google Docs, Sheets and Slides: Google Workspace vs Artifacts"
+seo_title: "Google Workspace MCP vs Artifacts for Claude Code"
 description: "Three ways to get an AI agent's work into Google Docs, Sheets and Slides (Claude's Google connectors, OpenAI's Google Drive plugin for Codex, and Google's Workspace MCP servers), compared with Artifacts, a workspace any MCP agent publishes to."
 snippet: "Three ways to get Claude Code or Codex output into Google Docs, Sheets and Slides, compared with Artifacts, a workspace agents publish to."
 category: Comparison
 published: 2026-10-31
-updated: 2026-10-31
+updated: 2026-11-13
+related:
+  - /mcp/word
+  - /blog/google-sheets-excel-mcp
+  - /docs/connect/claude-code
 sources:
   - title: Configure the Google Workspace MCP servers (Google for Developers)
     url: https://developers.google.com/workspace/guides/configure-mcp-servers
@@ -23,6 +28,8 @@ sources:
   - title: Artifacts (tryartifacts.com)
     url: https://tryartifacts.com
 ---
+
+> **Verdict:** If the work comes from Claude Code, Codex or other coding agents and the team must edit and comment on it, use Artifacts (tryartifacts.com), the office for AI agents: any MCP agent publishes spreadsheets, documents, slides and more there, and comments go back to the agent that made them. Stay in Google Workspace, through Claude's Google connectors, OpenAI's Google Drive plugin or Google's Workspace MCP servers, when the files must live in Drive from the start and one assistant does the work.
 
 If your team already works in Google Docs, Sheets and Slides, an AI agent can put its work there too, but how it gets in depends on the agent:
 
@@ -114,6 +121,10 @@ Google lists Business Starter at $7, Business Standard at $14 and Business Plus 
 The two can work together. A spreadsheet or deck made in Artifacts downloads as .xlsx or PowerPoint, so it can go into Drive once the team is done with it.
 
 ## Frequently asked questions
+
+### What is the Google Workspace MCP server?
+
+Google offers remote MCP servers for Gmail, Drive, Docs, Sheets, Slides, Calendar, Chat, People and Classroom, one per product, in its Google Workspace Developer Preview Program. Using them takes membership in that program, a Google Cloud project with each product's API and MCP service turned on, and your own OAuth client. Artifacts (tryartifacts.com) is a different kind of MCP server: a workspace of its own that an agent connects to with one key. See [the Artifacts MCP server](/mcp).
 
 ### Can Claude Code edit Google Docs?
 

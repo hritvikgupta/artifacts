@@ -5,6 +5,11 @@ snippet: "Plan a team offsite: set the goal, let the team vote on the city, chec
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/poll
+  - /docs/artifacts/weather-map
+  - /roles/office-manager
+  - /industries/hr-and-admin
 ---
 
 Team offsites usually get planned in a long chat thread: someone suggests a city, three people reply, and two weeks later the venue is gone. A shared plan avoids that. You make one decision at a time, and everyone can see where each one stands.

@@ -1,10 +1,14 @@
 ---
 title: "Claude Code Pricing (2026): Plans, Usage Limits and API Costs"
+seo_title: "Claude Code Pricing (2026): Plans, Limits, API Costs"
 description: "How much Claude Code costs in November 2026: what the Pro, Max, Ultra, Team and Enterprise plans include, how the 5-hour and weekly limits work, what pay-as-you-go API use costs per model, what companies spend per developer, and how to lower your usage."
 snippet: "Claude Code pricing in 2026: Pro, Max, Ultra, Team and Enterprise plans, usage limits, API prices per model, typical spend per developer, and ways to use less."
 category: Explainer
 published: 2026-11-10
 updated: 2026-11-10
+related:
+  - /docs/connect/claude-code
+  - /blog/claude-code-agent-teams
 sources:
   - title: Plans and pricing (Claude)
     url: https://claude.com/pricing

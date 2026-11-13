@@ -5,6 +5,9 @@ snippet: "Gemini Canvas vs Claude artifacts: what each makes, how editing, shari
 category: Comparison
 published: 2026-11-05
 updated: 2026-11-09
+related:
+  - /what-is-artifacts
+  - /blog/claude-artifacts-alternatives
 sources:
   - title: Create docs, apps and more with Canvas (Gemini Apps Help)
     url: https://support.google.com/gemini/answer/16047321

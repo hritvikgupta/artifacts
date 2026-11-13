@@ -1,10 +1,15 @@
 ---
 title: "What Are Claude Artifacts? How to Create, Share and Publish Them"
+seo_title: "What Are Claude Artifacts? Create, Share, Publish"
 description: "Claude artifacts explained for 2026: what they are, the Docs, Slides, Design, Dashboards and Motion templates, legacy artifacts, apps that use Claude, sharing by plan, who can open a link, publishing, and fixes when sharing is greyed out."
 snippet: "What Claude artifacts are, how to create them, who can open a shared link on each plan, how publishing works, and fixes when sharing is greyed out."
 category: Explainer
 published: 2026-10-28
 updated: 2026-11-09
+related:
+  - /blog/claude-artifacts-vs-artifacts
+  - /what-is-artifacts
+  - /docs/publishing
 sources:
   - title: What are artifacts and how do I use them? (Claude Help Center)
     url: https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them

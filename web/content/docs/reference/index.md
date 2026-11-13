@@ -1,5 +1,6 @@
 ---
 title: MCP server
+seo_title: "Artifacts MCP server reference: all {{tools}} tools"
 description: Artifacts is an MCP server at tryartifacts.com/mcp. This reference lists every tool it gives an agent, as the server registers them.
 ---
 

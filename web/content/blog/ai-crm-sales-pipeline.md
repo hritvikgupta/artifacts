@@ -5,6 +5,11 @@ snippet: "What an AI CRM is and how a small sales team can have an agent keep de
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/database
+  - /docs/artifacts/kanban
+  - /industries/sales
+  - /roles/sales-manager
 sources:
   - title: What are the Stages of a Sales Pipeline? (Salesforce)
     url: https://www.salesforce.com/sales/pipeline/stages/

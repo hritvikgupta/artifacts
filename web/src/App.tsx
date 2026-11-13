@@ -9,10 +9,12 @@ const PricingPage = lazy(() => import('@/pages/PricingPage').then((m) => ({ defa
 const ExamplesPage = lazy(() => import('@/pages/ExamplesPage').then((m) => ({ default: m.ExamplesPage })))
 const RolesPage = lazy(() => import('@/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
 const RolePage = lazy(() => import('@/pages/RolePage').then((m) => ({ default: m.RolePage })))
+const IndustryPage = lazy(() => import('@/pages/IndustryPage').then((m) => ({ default: m.IndustryPage })))
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
 const SpacesPage = lazy(() => import('@/pages/SpacesPage').then((m) => ({ default: m.SpacesPage })))
 const SpacePage = lazy(() => import('@/pages/SpacePage').then((m) => ({ default: m.SpacePage })))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const ToolkitPage = lazy(() => import('@/pages/ToolkitPage').then((m) => ({ default: m.ToolkitPage })))
 const RenderPage = lazy(() => import('@/pages/RenderPage').then((m) => ({ default: m.RenderPage })))
 const PublishedPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.PublishedPage })))
 const SharedLinkPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.SharedLinkPage })))
@@ -55,8 +57,10 @@ export function App() {
         <Route path="/examples" element={<ExamplesPage />} />
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/roles/:slug" element={<RolePage />} />
+        <Route path="/industries/:slug" element={<IndustryPage />} />
         <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
         <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
+        <Route path="/toolkit" element={<RequireUser><ToolkitPage /></RequireUser>} />
         <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
         <Route path="/p/:slug" element={<PublishedPage />} />
         <Route path="/render/:spaceId/:itemId" element={<RequireUser><RenderPage /></RequireUser>} />

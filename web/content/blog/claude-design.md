@@ -1,10 +1,14 @@
 ---
 title: "What Is Claude Design? Features, Pricing and How to Use It (2026)"
+seo_title: "What Is Claude Design? Features and Pricing (2026)"
 description: "Claude Design explained: what it makes, where to find it in Claude, Claude Code and the mobile apps, how design systems work, what it costs on each plan, how to export and share, its limits, and what changes when the standalone site closes on December 14, 2026."
 snippet: "Claude Design explained: what it makes, where to find it, design systems, pricing by plan, exports, limits, and the December 14 move from claude.ai/design."
 category: Explainer
 published: 2026-11-13
 updated: 2026-11-13
+related:
+  - /docs/artifacts/design
+  - /roles/graphic-designer
 sources:
   - title: Get started with Claude Design (Claude Help Center)
     url: https://support.claude.com/en/articles/14604416-get-started-with-claude-design

@@ -5,6 +5,10 @@ snippet: "How to compare stocks on one chart: use percent change, not price, pic
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/stock-chart
+  - /roles/financial-analyst
+  - /industries/finance
 ---
 
 Put a $500 stock and a $50 stock on the same price chart, and the $50 stock looks like a flat line. To compare stocks you have to put them on the same scale, and that is what a comparison chart does.

@@ -5,6 +5,9 @@ snippet: "Claude Code vs Cursor in 2026: how each works, models, cloud agents, c
 category: Comparison
 published: 2026-11-10
 updated: 2026-11-10
+related:
+  - /docs/connect/claude-code
+  - /roles/software-developer
 sources:
   - title: Claude Code overview (Claude Code docs)
     url: https://code.claude.com/docs/en/overview

@@ -5,6 +5,10 @@ snippet: "Claude Code vs OpenAI Codex in 2026: where they run, pricing, models, 
 category: Comparison
 published: 2026-10-28
 updated: 2026-10-28
+related:
+  - /docs/connect/claude-code
+  - /docs/connect/codex
+  - /industries/technology
 sources:
   - title: Claude Code overview (Claude Code docs)
     url: https://code.claude.com/docs/en/overview

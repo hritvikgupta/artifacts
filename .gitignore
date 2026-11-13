@@ -6,6 +6,8 @@ server/data
 .env.local
 .eve
 .DS_Store
+# Each file's last commit date for the sitemap, written by deploy.sh (web/scripts/lastmod.mjs).
+web/.lastmod.json
 
 # Rust builds and the wasm-bindgen tools the build scripts download (the built engines are in
 # server/vendor and web/src/vendor).

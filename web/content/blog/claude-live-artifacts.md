@@ -4,6 +4,9 @@ description: "What Claude live artifacts are, what changed on August 19, 2026, h
 category: Explainer
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/dashboard
+  - /blog/claude-cowork-vs-artifacts
 sources:
   - title: Use artifacts in Claude Cowork (Claude Help Center)
     url: https://support.claude.com/en/articles/14729249-use-artifacts-in-claude-cowork

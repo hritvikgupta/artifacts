@@ -5,6 +5,9 @@ snippet: "Claude projects, artifacts and skills side by side: what each holds, w
 category: Explainer
 published: 2026-10-28
 updated: 2026-10-28
+related:
+  - /what-is-artifacts
+  - /docs/artifacts/collaboration
 sources:
   - title: What are projects? (Claude Help Center)
     url: https://support.claude.com/en/articles/9517075-what-are-projects

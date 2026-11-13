@@ -5,6 +5,9 @@ snippet: "Claude Cowork vs Claude Code: who each is for, where it runs, what it 
 category: Comparison
 published: 2026-10-28
 updated: 2026-10-28
+related:
+  - /blog/claude-cowork-vs-artifacts
+  - /docs/connect/claude-code
 sources:
   - title: Get started with Claude Cowork (Claude Help Center)
     url: https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork

@@ -5,6 +5,10 @@ snippet: "The 5 best AI dashboard generators in 2026, compared by data source, w
 category: Comparison
 published: 2026-11-09
 updated: 2026-11-09
+related:
+  - /docs/artifacts/dashboard
+  - /blog/claude-code-dashboard
+  - /industries/operations
 sources:
   - title: Get started with Claude Dashboards (Claude Help Center)
     url: https://support.claude.com/en/articles/17454700-get-started-with-claude-dashboards

@@ -13,7 +13,7 @@ import { sheets } from '../../sheets/engine.ts'
 import { type ToolDefinition, toolDefinitions } from '../../sheets/grid.ts'
 import { renderSheet } from '../../sheets/render.ts'
 import { requireItem, requireSpace } from '../../spaces.ts'
-import { expectKind, failure, itemRef, PUBLIC_URL, run, type ToolContext, withImages, withOurToolNames } from '../util.ts'
+import { expectKind, failure, itemRef, PUBLIC_URL, run, type ToolContext, withImages, withoutEngineName, withOurToolNames } from '../util.ts'
 
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()])
 const rows = z.array(z.array(cell)).describe('Rows of cell values. A string starting with "=" is a formula, e.g. "=SUM(B2:B9)".')
@@ -83,7 +83,7 @@ export function registerSheetTools({ server, actor }: ToolContext) {
       requireSpace(space_id, actor, 'edit')
       if (file) {
         if (tabs) throw new Error('Give tabs or file, not both.')
-        if (!FILE_TYPES.test(file.name)) throw new Error(`"${file.name}" is not a workbook GridCraft opens (.xlsx, .xlsm, .xls, .xlsb, .ods, .csv, .tsv, .txt).`)
+        if (!FILE_TYPES.test(file.name)) throw new Error(`"${file.name}" is not a workbook the spreadsheet engine opens (.xlsx, .xlsm, .xls, .xlsb, .ods, .csv, .tsv, .txt).`)
         if (!file.url === !file.base64) throw new Error('Give the file as url or base64, one of them.')
         const bytes = file.url ? (await downloadPublic(file.url, MAX_FILE)).bytes : new Uint8Array(Buffer.from(file.base64!, 'base64'))
         if (bytes.length > MAX_FILE) throw new Error('The file is over 25 MB.')
@@ -101,7 +101,7 @@ export function registerSheetTools({ server, actor }: ToolContext) {
       `sheet_${def.name}`,
       {
         title: def.annotations?.title,
-        description: `${withOurToolNames(def.description, GRID_TOOLS, 'sheet_')} Acts on the spreadsheet item_id, on the tab named by \`tab\` (default: the first) unless the range names one ("'Q1 Budget'!B4:D9"). ${readOnly ? '' : 'Everyone with the sheet open sees the change at once.'}`.trim(),
+        description: `${withoutEngineName(withOurToolNames(def.description, GRID_TOOLS, 'sheet_'))} Acts on the spreadsheet item_id, on the tab named by \`tab\` (default: the first) unless the range names one ("'Q1 Budget'!B4:D9"). ${readOnly ? '' : 'Everyone with the sheet open sees the change at once.'}`.trim(),
         inputSchema: inputOf(def),
         annotations: { readOnlyHint: readOnly },
       },
@@ -129,7 +129,7 @@ export function registerSheetTools({ server, actor }: ToolContext) {
     'sheet_run_commands',
     {
       description:
-        'Run several GridCraft commands in order in one call (each as sheet_execute_command runs it), e.g. edit.copy then edit.pasteSpecial, or a block of formatting and structure. Nothing anyone else does lands in between. Stops at the first command that fails and says which; the ones before it stay done (sheet_undo takes back the whole run).',
+        'Run several spreadsheet engine commands in order in one call (each as sheet_execute_command runs it), e.g. edit.copy then edit.pasteSpecial, or a block of formatting and structure. Nothing anyone else does lands in between. Stops at the first command that fails and says which; the ones before it stay done (sheet_undo takes back the whole run).',
       inputSchema: z
         .object({
           item_id: z.string(),
@@ -201,7 +201,7 @@ export function registerSheetTools({ server, actor }: ToolContext) {
     'render_sheet',
     {
       description:
-        'See a tab as people see it in Artifacts: a screenshot of the sheet drawn by GridCraft (values, formats, column widths, frozen panes, charts, pictures), scrolled so `range` is in view. Look after you change layout, colours or charts; check_sheet finds what a picture hides (formula errors, numbers stored as text).',
+        'See a tab as people see it in Artifacts: a screenshot of the sheet drawn by the spreadsheet engine (values, formats, column widths, frozen panes, charts, pictures), scrolled so `range` is in view. Look after you change layout, colours or charts; check_sheet finds what a picture hides (formula errors, numbers stored as text).',
       inputSchema: {
         item_id: z.string(),
         tab: z.string().optional().describe('Default: the first tab'),

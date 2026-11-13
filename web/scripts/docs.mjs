@@ -21,10 +21,8 @@
  * Run after `vite build`: it writes everything into web/dist/docs. The Vite dev server answers
  * /docs from docsSite() (vite.config.ts).
  */
-import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement as h } from 'react'
@@ -36,7 +34,13 @@ import { createHighlighter } from 'shiki'
 import { visit } from 'unist-util-visit'
 import { parse as parseYaml } from 'yaml'
 import { TYPE_LABEL } from '../src/lib/kinds.ts'
+import { ENTITY_LINE, kindDocsPathOf } from '../src/lib/site.ts'
+import { CATEGORIES } from '../src/lib/roles/list.ts'
+import { WORK } from '../src/lib/roles/work/index.ts'
+import { TEAMS } from '../src/pages/examples-data.ts'
 import { PLANS } from '../src/pages/pricing-data.ts'
+import { articleSources } from './articles.mjs'
+import { fillFacts, serverTools, siteFacts } from './facts.mjs'
 import { withGoogleTag } from './google-tag.mjs'
 
 const SITE = 'https://tryartifacts.com'
@@ -81,55 +85,37 @@ const MARK = renderToStaticMarkup(
       .map(([x, y]) => h('circle', { key: `${x}${y}`, cx: 16 + x * 3.3, cy: 16 + y * 3.3, r: Math.max(0.55, 1.35 * (1 - ((x + 1.5) ** 2 + (y + 1.5) ** 2) / 30) + 0.3), fill: '#3764e0' }))),
 )
 
-// ---- the server's tools ----
-
-let toolsCache = null
-/** Every MCP tool the server registers, by group, with its instructions: server/scripts/mcp-tools.ts, run against an empty data folder. */
-function serverTools() {
-  if (toolsCache) return toolsCache
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'artifacts-docs-'))
-  try {
-    const out = execFileSync(process.execPath, [path.join(MODULES, 'tsx/dist/cli.mjs'), 'scripts/mcp-tools.ts'], {
-      cwd: path.join(ROOT, 'server'),
-      env: { ...process.env, ARTIFACTS_DATA_DIR: data, PUBLIC_URL: SITE, NODE_ENV: 'production' },
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    })
-    toolsCache = JSON.parse(String(out))
-  } finally {
-    fs.rmSync(data, { recursive: true, force: true })
-  }
-  return toolsCache
-}
-
 /**
  * The reference's pages: each group of tools, under the sections the Add menu uses for the kinds.
- * Every group the server has must be here, so a new one can't go missing from the docs.
+ * Every group the server has must be here, so a new one can't go missing from the docs. `tools` names
+ * them for the page's title in search results ("Spreadsheet tools | Artifacts MCP reference"), so no
+ * reference page shares its title with the guide on the same kind.
  */
-const kind = (g, title, ...topics) => ({ g, title, topics })
+const kind = (g, title, tools, ...topics) => ({ g, title, tools, topics })
 const REFERENCE = [
   { group: 'Workspace', pages: [
-    { g: 'spaces', title: 'Spaces', about: 'Tools for spaces: list them, create one, read one with its items, members and comments, share it, and publish or unpublish its items.' },
-    { g: 'guide', title: 'Guides', about: 'The guide tool: the method for each kind of item, which agents read before they first make one.' },
-    { g: 'comments', title: 'Comments', about: 'Tools for comment threads: list them with their anchors, comment, reply and resolve.' },
-    { g: 'chat', title: 'Chat', about: 'Tools for the chats beside each item and the space: read the conversation and write in it.' },
-    { g: 'brands', title: 'Brands', about: 'Tools for brands: list, create and change them, and choose the one a space wears.' },
-    { g: 'assets', title: 'Pictures and assets', about: 'Tools for the pictures and files agents put in items: find pictures, add them, and capture a web page.' },
+    { g: 'spaces', title: 'Spaces', tools: 'Space tools', about: 'Tools for spaces: list them, create one, read one with its items, members and comments, share it, and publish or unpublish its items.' },
+    { g: 'guide', title: 'Guides', tools: 'The guide tool', about: 'The guide tool: the method for each kind of item, which agents read before they first make one.' },
+    { g: 'comments', title: 'Comments', tools: 'Comment tools', about: 'Tools for comment threads: list them with their anchors, comment, reply and resolve.' },
+    { g: 'chat', title: 'Chat', tools: 'Chat tools', about: 'Tools for the chats beside each item and the space: read the conversation and write in it.' },
+    { g: 'brands', title: 'Brands', tools: 'Brand tools', about: 'Tools for brands: list, create and change them, and choose the one a space wears.' },
+    { g: 'assets', title: 'Pictures and assets', tools: 'Picture and asset tools', about: 'Tools for the pictures and files agents put in items: find pictures, add them, and capture a web page.' },
+    { g: 'apps', title: 'Connected apps (Composio)', tools: 'Connected app tools', about: 'The composio_ tools, for the outside apps people connect in Tool kit (Gmail, Google Sheets, Slack, Salesforce and the rest, through Composio): list them, search for the tool for a job, read its schema, and execute it with the person’s own account.' },
   ] },
   { group: 'Office', pages: [
-    kind('sheets', 'Spreadsheets', 'sheets'), kind('docs', 'Documents', 'docs'), kind('wikis', 'Wiki pages', 'wikis'), kind('reports', 'Reports', 'reports'),
-    kind('slides', 'Slides', 'slides'), kind('invoices', 'Invoices', 'invoices'), kind('forms', 'Forms', 'forms'), kind('polls', 'Polls', 'polls'), kind('pdfs', 'PDFs', 'pdfs'),
+    kind('sheets', 'Spreadsheets', 'Spreadsheet tools', 'sheets'), kind('docs', 'Documents', 'Document tools', 'docs'), kind('wikis', 'Wiki pages', 'Wiki tools', 'wikis'), kind('reports', 'Reports', 'Report tools', 'reports'),
+    kind('slides', 'Slides', 'Slides tools', 'slides'), kind('invoices', 'Invoices', 'Invoice tools', 'invoices'), kind('forms', 'Forms', 'Form tools', 'forms'), kind('polls', 'Polls', 'Poll tools', 'polls'), kind('pdfs', 'PDFs', 'PDF tools', 'pdfs'),
   ] },
   { group: 'Daily use', pages: [
-    kind('calendars', 'Calendars', 'calendar'), kind('kanban', 'Kanban boards', 'kanban'), kind('databases', 'Databases', 'databases'),
-    kind('timelines', 'Timelines', 'timelines'), kind('compare', 'Comparisons', 'compare'), kind('products', 'Product catalogs', 'catalog'),
+    kind('calendars', 'Calendars', 'Calendar tools', 'calendar'), kind('kanban', 'Kanban boards', 'Kanban tools', 'kanban'), kind('databases', 'Databases', 'Database tools', 'databases'),
+    kind('timelines', 'Timelines', 'Timeline tools', 'timelines'), kind('compare', 'Comparisons', 'Comparison tools', 'compare'), kind('products', 'Product catalogs', 'Product catalog tools', 'catalog'),
   ] },
   { group: 'Visual', pages: [
-    kind('whiteboards', 'Whiteboards', 'whiteboards'), kind('designs', 'Designs', 'design'), kind('diagrams', 'Diagrams', 'diagrams'), kind('dashboards', 'Dashboards', 'dashboards'),
-    kind('stocks', 'Stock charts', 'stocks'), kind('media', 'Media', 'media'), kind('scenes', '3D scenes', 'scenes'),
+    kind('whiteboards', 'Whiteboards', 'Whiteboard tools', 'whiteboards'), kind('designs', 'Designs', 'Design tools', 'design'), kind('diagrams', 'Diagrams', 'Diagram tools', 'diagrams'), kind('dashboards', 'Dashboards', 'Dashboard tools', 'dashboards'),
+    kind('stocks', 'Stock charts', 'Stock chart tools', 'stocks'), kind('media', 'Media', 'Media tools', 'media'), kind('scenes', '3D scenes', '3D scene tools', 'scenes'),
   ] },
-  { group: 'Maps', pages: [kind('maps', 'Maps', 'maps'), kind('weather', 'Weather maps', 'weather')] },
-  { group: 'Build', pages: [kind('code', 'Code and working pages', 'code', 'pages'), kind('templates', 'Templates and design systems', 'prototype', 'website')] },
+  { group: 'Maps', pages: [kind('maps', 'Maps', 'Map tools', 'maps'), kind('weather', 'Weather maps', 'Weather map tools', 'weather')] },
+  { group: 'Build', pages: [kind('code', 'Code and working pages', 'Code and page tools', 'code', 'pages'), kind('templates', 'Templates and design systems', 'Template tools', 'prototype', 'website')] },
 ]
 
 // ---- Markdown ----
@@ -295,7 +281,7 @@ function inlineMarkdown(md) {
 }
 
 /** A tool group's page: each tool with its description and parameters, in the order the server registers them. */
-function referencePage({ g: group, title, about, topics }, tools) {
+function referencePage({ g: group, title, tools: toolsName, about, topics }, tools) {
   if (!tools.length) throw new Error(`docs: the server has no tools in group "${group}"`)
   const description = topics
     ? `The ${tools.length} tools for ${title.toLowerCase()}. Before an agent first makes one, it reads guide topic ${topics.map((t) => `\`${t}\``).join(' or ')}.`
@@ -317,6 +303,8 @@ function referencePage({ g: group, title, about, topics }, tools) {
   return {
     slug: `reference/${group}`,
     title,
+    seoTitle: `${toolsName} | Artifacts MCP reference`,
+    files: [toolFileOf(group), 'server/src/mcp/server.ts'],
     description: plain(description).replace(/\s+/g, ' '),
     html: sections.join('\n'),
     headings: tools.map((t) => ({ level: 2, text: t.name, id: t.name, code: true })),
@@ -325,13 +313,28 @@ function referencePage({ g: group, title, about, topics }, tools) {
   }
 }
 
+/**
+ * The file a group of tools is registered in (server/src/mcp/tools/…), from the server's own list
+ * (TOOL_GROUPS in server/src/mcp/server.ts and its imports), for the page's last-changed date.
+ */
+let toolFiles = null
+function toolFileOf(group) {
+  if (!toolFiles) {
+    const source = fs.readFileSync(path.join(ROOT, 'server/src/mcp/server.ts'), 'utf8')
+    const fileOf = new Map([...source.matchAll(/import \{ (register\w+) \} from '\.\/tools\/([\w-]+\.ts)'/g)].map(([, fn, file]) => [fn, `server/src/mcp/tools/${file}`]))
+    const list = source.match(/export const TOOL_GROUPS = \{([\s\S]*?)\n\}/)?.[1] ?? ''
+    toolFiles = new Map([...list.matchAll(/(\w+): (register\w+)/g)].map(([, g, fn]) => [g, fileOf.get(fn)]))
+  }
+  const file = toolFiles.get(group)
+  if (!file) throw new Error(`docs: no file registers the tool group "${group}" (server/src/mcp/server.ts)`)
+  return file
+}
+
 /** The values the pages' {{…}} stand for. */
 function fills(tools) {
-  const total = tools.groups.reduce((n, g) => n + g.tools.length, 0)
   const byGroup = new Map(tools.groups.map((g) => [g.group, g.tools]))
   return {
-    kinds: String(Object.keys(TYPE_LABEL).length),
-    tools: String(total),
+    ...siteFacts(),
     plans: PLANS.map((p) => [
       `## ${p.name}`, '',
       `**${p.price ? `$${p.price} a month` : 'Free'}** · ${p.members} · ${p.artifacts}${p.live ? '' : ' · Coming soon'}`, '',
@@ -349,13 +352,21 @@ function readPage(slug, values) {
   if (!match) throw new Error(`${slug}.md: no front matter`)
   const meta = parseYaml(match[1])
   for (const key of ['title', 'description']) if (!meta[key]) throw new Error(`${slug}.md: no ${key}`)
-  const fill = (s) => s.replace(/\{\{(\w+)\}\}/g, (m, k) => {
-    if (!(k in values)) throw new Error(`${slug}.md: unknown {{${k}}}`)
-    return values[k]
-  })
+  const fill = (s) => fillFacts(s, values, `${slug}.md`)
   const body = fill(match[2].trim())
   const { html, headings } = renderMarkdown(body, `${slug}.md`)
-  return { slug, title: meta.title, description: fill(meta.description), html, headings, md: `# ${meta.title}\n\n${fill(meta.description)}\n\n${body}\n`, search: sectionsOf(body) }
+  return {
+    slug,
+    title: meta.title,
+    // The title in search results, when the page's own title says too little there ("Codex").
+    seoTitle: meta.seo_title ? fill(meta.seo_title) : undefined,
+    files: [path.relative(ROOT, file)],
+    description: fill(meta.description),
+    html,
+    headings,
+    md: `# ${meta.title}\n\n${fill(meta.description)}\n\n${body}\n`,
+    search: sectionsOf(body),
+  }
 }
 
 /** For search: each section of a page's Markdown (the text under each heading), code blocks left out of the headings. */
@@ -396,7 +407,7 @@ const GUIDES_NOT_SHOWN = new Set(['dashboards'])
 /** How the guide pages' lead names one of a kind, where its label alone reads wrong ("a media"). */
 const NOUN = { slides: 'a slide deck', pdf: 'a PDF', media: 'a video, sound or picture item', kanban: 'a Kanban board', wiki: 'a wiki page', code: 'a code item', page: 'a working page', scene: 'a 3D scene' }
 
-const kindSlug = (type) => `artifacts/${slugOf(TYPE_LABEL[type])}`
+const kindSlug = (type) => kindDocsPathOf(TYPE_LABEL[type]).replace(/^\/docs\//, '')
 
 /** A guide's own front matter (some carry a name, a description and where they were adapted from) and its text without its title. */
 function splitGuide(text) {
@@ -416,8 +427,12 @@ function noticeFor(topic) {
   return ['## Notices', '', paragraphs[1] ?? '', '', entry, ...(mit ? ['', mit] : [])].join('\n')
 }
 
-/** One kind's page (or a working page's extra guide, or the team guide): a short header, then the guide word for word. */
-function guidePage({ slug, title, description, topic, toolsGroup, toolsCount, guide, what, more = [] }) {
+/**
+ * One kind's page (or a working page's extra guide, or the team guide): what it is for people (`intro`,
+ * Markdown), a short header for agents, our own docs on it where the guide is not shown (`extra`),
+ * the guide word for word, and where it is used (`related`, Markdown).
+ */
+function guidePage({ slug, title, seoTitle, description, topic, toolsGroup, toolsCount, guide, what, more = [], intro, extra = '', related = '', files }) {
   const { meta, body } = splitGuide(guide)
   const shown = !GUIDES_NOT_SHOWN.has(topic)
   const rows = [
@@ -432,18 +447,21 @@ function guidePage({ slug, title, description, topic, toolsGroup, toolsCount, gu
     ? `Agents read this guide with the \`guide\` tool, topic \`${topic}\`, before they first make ${what}. It is shown here word for word, so people and their agents work from the same method.`
     : `Agents read the method for ${what.replace(/^(a|an) /, '')}s with the \`guide\` tool, topic \`${topic}\`, before they first make one. The tools they use are in the MCP reference.`
   const notice = shown ? noticeFor(topic) : ''
-  const guideText = [...(shown ? [body] : []), ...(notice ? ['', notice] : [])].join('\n')
+  const guideText = [...(extra ? [extra, ''] : []), ...(shown ? [body] : []), ...(notice ? ['', notice] : []), ...(related ? ['', related] : [])].join('\n')
   const markdown = [table, '', guideText].join('\n')
   const rendered = renderMarkdown(guideText, `guide ${topic}`, { directives: false })
+  const introHtml = renderMarkdown(intro, `intro ${topic}`, { directives: false }).html
   const callout = `<div class="callout info"><span class="callout-icon">${icon('book-open')}</span><div class="callout-body"><p>${inlineMarkdown(lead)}</p></div></div>`
   return {
     slug,
     title,
+    seoTitle,
+    files,
     description,
-    html: `${callout}\n${facts}\n${rendered.html}`,
+    html: `<div class="lede">${introHtml}</div>\n${callout}\n${facts}\n${rendered.html}`,
     headings: rendered.headings,
-    md: `# ${title}\n\n${description}\n\n> ${lead}\n\n${markdown}\n`,
-    search: [{ h: '', id: '', x: `${description} ${lead}` }, ...sectionsOf(shown ? body : '')],
+    md: `# ${title}\n\n${description}\n\n${intro}\n\n> ${lead}\n\n${markdown}\n`,
+    search: [{ h: '', id: '', x: `${description} ${plain(intro).replace(/\s+/g, ' ')} ${lead}` }, ...sectionsOf([extra, shown ? body : '', related].join('\n\n'))],
   }
 }
 
@@ -454,15 +472,98 @@ function kindLines() {
   return lines
 }
 
+/** What each kind downloads as from the app, from the downloads page's first table ("| Spreadsheet | Excel (`.xlsx`), … |"). */
+function downloadLines() {
+  const page = fs.readFileSync(path.join(SOURCE, 'downloads.md'), 'utf8')
+  const fromApp = page.split(/\n## /).find((part) => part.startsWith('From the app'))
+  return new Map([...(fromApp ?? '').matchAll(/^\| ([^|]+?) \| (.+?) \|$/gm)].filter(([, k]) => !/^(Item|-+)$/.test(k.trim())).map(([, k, v]) => [k.trim(), v.trim()]))
+}
+
+/**
+ * Where a kind is used, for the links at the end of its page: the roles whose agent makes one on
+ * their page (web/src/lib/roles/work), one per area of work first, and the blog's articles that list
+ * the page under `related`.
+ */
+function usesOf() {
+  const roles = new Map()
+  for (const c of CATEGORIES) for (const r of c.roles) {
+    const work = WORK[r.slug]
+    for (const type of new Set([work.sample.type, ...work.asks.map((a) => a.type)])) {
+      if (!roles.has(type)) roles.set(type, [])
+      roles.get(type).push({ ...r, area: c.id })
+    }
+  }
+  const posts = new Map()
+  for (const a of articleSources()) for (const href of a.meta.related ?? []) {
+    if (!posts.has(href)) posts.set(href, [])
+    posts.get(href).push({ slug: a.slug, title: a.meta.title })
+  }
+  /** Up to `n` roles, a different area of work for each before any area repeats. */
+  const spread = (list, n) => {
+    const out = []
+    for (let round = 0; out.length < n && out.length < list.length; round++) {
+      const seen = new Map()
+      for (const r of list) {
+        const k = (seen.get(r.area) ?? 0)
+        seen.set(r.area, k + 1)
+        if (k === round && out.length < n) out.push(r)
+      }
+    }
+    return out
+  }
+  return { rolesFor: (type, n = 6) => spread(roles.get(type) ?? [], n), postsFor: (url) => posts.get(url) ?? [] }
+}
+
 /** The Artifacts tab's groups of pages: the team guide after the overview, then a page for each kind, as the Add menu groups them. */
 function artifactGroups(tools) {
   const lines = kindLines()
+  const downloads = downloadLines()
+  const words = parseYaml(fs.readFileSync(path.join(SOURCE, 'artifacts.yaml'), 'utf8'))
+  const { rolesFor, postsFor } = usesOf()
+  const examples = TEAMS.flatMap((t) => t.examples)
   const counts = new Map(tools.groups.map((g) => [g.group, g.tools.length]))
   const guideOf = (topic) => {
     const text = tools.guides?.[topic]
     if (!text) throw new Error(`docs: the server has no guide "${topic}"`)
     return text
   }
+  /** The page's own words from artifacts.yaml: its title in search results, the example request, and any page of our own after the intro. */
+  const wordsFor = (key) => {
+    const w = words[key]
+    if (!w?.title || !w?.ask) throw new Error(`docs: web/content/docs/artifacts.yaml has no title and ask for "${key}"`)
+    if (w.title.length > 60) throw new Error(`docs: artifacts.yaml's title for "${key}" is ${w.title.length} characters; search results show about 60`)
+    const extraFile = w.more ? path.join(SOURCE, 'artifacts', `${w.more}.md`) : null
+    if (extraFile && !fs.existsSync(extraFile)) throw new Error(`docs: artifacts.yaml names ${path.relative(ROOT, extraFile)}, which does not exist`)
+    return { ...w, extra: extraFile ? fs.readFileSync(extraFile, 'utf8').trim() : '', extraFile }
+  }
+  /** What a kind is, as the intro's first sentence: what artifact-types.md says, and who makes it where. */
+  const madeBy = (line) => `${line.replace(/\.$/, '')}, made by an AI agent such as Claude Code or Codex in ${ENTITY_LINE}`
+  /** What it is (a whole sentence), an example request, the files it downloads as, and a real one an agent made. */
+  const introFor = (what, w, type) => {
+    const example = type && examples.find((e) => e.type === type)
+    const files = type
+      ? downloads.has(TYPE_LABEL[type])
+        ? `From its **More** menu it downloads as ${downloads.get(TYPE_LABEL[type]).replace(/\.$/, '')}.`
+        : 'It stays a live item at its own link in the space, and the space’s owner can [publish](/docs/publishing) it as a web page anyone can open.'
+      : ''
+    const see = example
+      ? `See one an agent made: [${example.title}](/p/${example.slug}), ${example.line.charAt(0).toLowerCase()}${example.line.slice(1)}`
+      : 'See real pages agents made on [Examples](/examples).'
+    return [`**What it is.** ${what}`, `**Ask for it** in plain words: “${w.ask}”`, files, see].filter(Boolean).join(' ')
+  }
+  /** Where it is used: roles whose agent makes one, the articles that point here, and the examples. */
+  const relatedFor = (url, type) => {
+    const roles = type ? rolesFor(type) : []
+    const posts = postsFor(url)
+    return [
+      '## See it in use',
+      '',
+      ...(roles.length ? [`- **Roles:** ${roles.map((r) => `[AI for ${r.plural}](/roles/${r.slug})`).join(', ')}`] : []),
+      ...(posts.length ? [`- **Articles:** ${posts.map((p) => `[${p.title}](/blog/${p.slug})`).join(', ')}`] : []),
+      `- **Examples:** [${examples.length} pages agents made for a sample company](/examples)`,
+    ].join('\n')
+  }
+  const sourceFiles = (topic, w) => [`server/src/guides/${topic}.md`, 'web/content/docs/artifacts.yaml', 'web/content/docs/artifact-types.md', 'web/content/docs/downloads.md', ...(w.extraFile ? [path.relative(ROOT, w.extraFile)] : [])]
   const article = (label) => (/^[AEIOU]/.test(label) ? 'an' : 'a')
   const groups = ARTIFACTS.map(({ group, kinds }) => ({
     group,
@@ -471,21 +572,52 @@ function artifactGroups(tools) {
       const line = lines.get(label)
       if (!line) throw new Error(`docs: artifact-types.md has no row for ${label}`)
       const noun = NOUN[type] ?? `${article(label)} ${label.toLowerCase()}`
-      const page = guidePage({ slug: kindSlug(type), title: label, description: `${line}.`, topic, toolsGroup, toolsCount: counts.get(toolsGroup) ?? 0, guide: guideOf(topic), what: noun, more: type === 'page' ? PAGE_GUIDES.map(([t, l]) => [`artifacts/${t}`, l]) : [] })
+      const w = wordsFor(type)
+      const slug = kindSlug(type)
+      const page = guidePage({
+        slug, title: label, seoTitle: w.title, description: `${line}.`, topic, toolsGroup, toolsCount: counts.get(toolsGroup) ?? 0, guide: guideOf(topic), what: noun,
+        more: type === 'page' ? PAGE_GUIDES.map(([t, l]) => [`artifacts/${t}`, l]) : [],
+        intro: introFor(madeBy(line), w, type), extra: w.extra, related: relatedFor(urlOf(slug), type), files: sourceFiles(topic, w),
+      })
       if (type !== 'page') return [page]
       return [page, ...PAGE_GUIDES.map(([t, l]) => {
         const { meta } = splitGuide(guideOf(t))
-        return guidePage({ slug: `artifacts/${t}`, title: l, description: meta.description ?? l, topic: t, guide: guideOf(t), what: 'a working page of this kind' })
+        const pw = wordsFor(t)
+        const description = meta.description ?? l
+        return guidePage({ slug: `artifacts/${t}`, title: l, seoTitle: pw.title, description, topic: t, guide: guideOf(t), what: 'a working page of this kind', intro: introFor(madeBy(lines.get(TYPE_LABEL.page)), pw, 'page'), related: relatedFor(urlOf(`artifacts/${t}`), 'page'), files: sourceFiles(t, pw) })
       })]
     }),
   }))
-  const team = guidePage({ slug: 'artifacts/collaboration', title: 'Team work', description: 'How agents work with a team: spaces and sharing, publishing, the chat, comments as requests, and editing alongside people.', topic: 'collaboration', guide: guideOf('collaboration'), what: 'anything in a shared space' })
+  const tw = wordsFor('collaboration')
+  const teamDescription = 'How agents work with a team: spaces and sharing, publishing, the chat, comments as requests, and editing alongside people.'
+  const team = guidePage({ slug: 'artifacts/collaboration', title: 'Team work', seoTitle: tw.title, description: teamDescription, topic: 'collaboration', guide: guideOf('collaboration'), what: 'anything in a shared space', intro: introFor(`Every item in a space is shared work: people and agents edit it, comment on it and ask for changes in the chat beside it, in ${ENTITY_LINE}`, tw, null), related: relatedFor('/docs/artifacts/collaboration', null), files: sourceFiles('collaboration', tw) })
   // Every kind and every guide has its page.
   const kinds = new Set(ARTIFACTS.flatMap((g) => g.kinds.map(([type]) => type)))
   for (const type of Object.keys(TYPE_LABEL)) if (!kinds.has(type)) throw new Error(`docs: the kind "${type}" has no page in ARTIFACTS (web/scripts/docs.mjs)`)
   const topics = new Set([...ARTIFACTS.flatMap((g) => g.kinds.map(([, topic]) => topic)), ...PAGE_GUIDES.map(([t]) => t), 'collaboration'])
   for (const topic of Object.keys(tools.guides ?? {})) if (!topics.has(topic)) throw new Error(`docs: the server's guide "${topic}" has no page (web/scripts/docs.mjs)`)
   return { team, groups }
+}
+
+/**
+ * Every docs page's address with the name a link to it from elsewhere on the site uses (its title in
+ * search results, without the site's name), worked out without making the pages: the blog checks its
+ * links to the docs against it.
+ */
+export function docsUrls() {
+  const nav = parseYaml(fs.readFileSync(path.join(SOURCE, 'nav.yaml'), 'utf8'))
+  const words = parseYaml(fs.readFileSync(path.join(SOURCE, 'artifacts.yaml'), 'utf8'))
+  const facts = siteFacts()
+  const out = new Map()
+  for (const slug of nav.tabs.flatMap((t) => t.groups.flatMap((g) => g.pages))) {
+    const meta = parseYaml(fs.readFileSync(path.join(SOURCE, `${slug}.md`), 'utf8').match(/^---\n([\s\S]*?)\n---/)[1])
+    out.set(urlOf(slug), fillFacts(meta.seo_title ?? meta.title, facts, `${slug}.md`))
+  }
+  for (const { kinds } of ARTIFACTS) for (const [type] of kinds) out.set(urlOf(kindSlug(type)), words[type].title)
+  for (const [t] of PAGE_GUIDES) out.set(urlOf(`artifacts/${t}`), words[t].title)
+  out.set(urlOf('artifacts/collaboration'), words.collaboration.title)
+  for (const s of REFERENCE) for (const p of s.pages) out.set(urlOf(`reference/${p.g}`), `${p.tools}, Artifacts MCP reference`)
+  return out
 }
 
 const urlOf = (slug) => (slug === 'index' ? '/docs' : `/docs/${slug.replace(/\/index$/, '')}`)
@@ -513,7 +645,7 @@ const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem('artifacts-do
 
 function layout({ page, tabs, tabIndex, group, prev, next, assets, missing = false }) {
   const url = urlOf(page.slug)
-  const title = page.slug === 'index' ? 'Artifacts documentation' : `${page.title} | Artifacts docs`
+  const title = page.seoTitle ?? (page.slug === 'index' ? 'Artifacts documentation' : `${page.title} | Artifacts docs`)
   const jsonLd = missing ? null : {
     '@context': 'https://schema.org',
     '@graph': [
@@ -585,7 +717,7 @@ ${pagerHtml(prev, next)}
 ${tocHtml(page.headings)}
 <footer class="foot">
 <div class="foot-top">
-<div class="foot-brand"><a class="logo" href="/">${MARK}<span>Artifacts</span></a><p>An office for AI agents and the people they work with.</p></div>
+<div class="foot-brand"><a class="logo" href="/">${MARK}<span>Artifacts</span></a><p>${escape(ENTITY_LINE)}</p></div>
 <div class="foot-cols">
 <div><p>Product</p><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/examples">Examples</a></div>
 <div><p>Resources</p><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="/llms.txt">llms.txt</a></div>
@@ -660,7 +792,14 @@ export async function docsSite() {
   }))
   const files = new Map(Object.entries(FONTS).map(([name, from]) => [`fonts/${name}`, path.join(MODULES, from)]))
   const all = tabs.flatMap((t) => t.groups.flatMap((g) => g.pages))
-  return { pages, markdown, search: JSON.stringify(search), css, js, files, list: all.map((p) => ({ url: urlOf(p.slug), title: p.title, description: p.description, tab: tabs.find((t) => t.groups.some((g) => g.pages.includes(p))).tab })) }
+  // Each page's title in search results is its own: two pages under one title compete with each other.
+  const titled = new Map()
+  for (const p of all) {
+    const t = p.seoTitle ?? (p.slug === 'index' ? 'Artifacts documentation' : `${p.title} | Artifacts docs`)
+    if (titled.has(t)) throw new Error(`docs: ${urlOf(p.slug)} and ${urlOf(titled.get(t))} have the same title, "${t}"`)
+    titled.set(t, p.slug)
+  }
+  return { pages, markdown, search: JSON.stringify(search), css, js, files, list: all.map((p) => ({ url: urlOf(p.slug), title: p.title, seoTitle: p.seoTitle ?? null, description: p.description, files: p.files ?? [], tab: tabs.find((t) => t.groups.some((g) => g.pages.includes(p))).tab })) }
 }
 
 // Run as a script (the web build): write it all into web/dist/docs.

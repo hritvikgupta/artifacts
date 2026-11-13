@@ -4,6 +4,8 @@
  * from the API (GET /api/public/p/<slug>/head). The Vite dev server and the production server both
  * put them in with this.
  */
+import { ENTITY_LINE, kindDocsPathOf } from './site.ts'
+
 export type PublicHead = { title: string; site_name: string; description: string; image: string; icon: string | null; url: string | null; kind?: string; updated?: string }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -48,8 +50,12 @@ export function withPublicHead(html: string, head: PublicHead): string {
   if (head.icon) out = out.replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${esc(head.icon)}" />`)
   // One description: the page's, in place of the app's own.
   out = out.replace(/\s*<meta name="description"[^>]*>/, '')
-  // What the page is, as text, for readers that don't run its script; the app draws over it.
-  const text = `<main><h1>${esc(head.title)}</h1><p>${esc(head.description)}</p><p>${esc(head.kind ? `${head.kind} published by ${head.site_name} with Artifacts.` : `Published by ${head.site_name} with Artifacts.`)}</p></main>`
+  // What the page is, as text, for readers that don't run its script (search engines, AI assistants);
+  // the app draws over it: its title and line, what kind of artifact it is and who published it where,
+  // and the docs page on that kind.
+  const made = `${head.kind ? `${head.kind} published by ${head.site_name}` : `Published by ${head.site_name}`} in ${ENTITY_LINE.replace(/\.$/, '')}, where AI agents such as Claude Code and Codex make real files a team edits.`
+  const more = head.kind ? `<p><a href="${kindDocsPathOf(head.kind)}">${esc(`How agents make a ${head.kind.toLowerCase()} in Artifacts`)}</a></p>` : ''
+  const text = `<main><h1>${esc(head.title)}</h1><p>${esc(head.description)}</p><p>${esc(made)}</p>${more}</main>`
   out = out.replace('<div id="root"></div>', `<div id="root">${text}</div>`)
   return out.replace('</head>', `    ${tags}${seo ? `\n    ${seo}` : ''}\n  </head>`)
 }

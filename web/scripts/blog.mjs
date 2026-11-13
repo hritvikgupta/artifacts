@@ -4,10 +4,17 @@
  * a not-found page for /blog and the site's sitemap.xml. Run after `vite build`, it writes them into
  * web/dist, and the server serves those files as they are.
  *
- * An article's front matter: title, description (the lead, and the search snippet unless it has a
- * snippet of its own, which it needs when the lead is over 160 characters), category,
- * published and updated (YYYY-MM-DD), and sources ({title, url} for each page it relies on, listed
- * at its end). Its cover is web/content/blog/covers/<slug>.png, drawn by `npm run covers -w web`.
+ * An article's front matter: title, seo_title (its title in search results, 60 characters or fewer,
+ * when the page's own title with " | Artifacts" would be longer), description (the lead, and the search
+ * snippet unless it has a snippet of its own, which it needs when the lead is over 160 characters),
+ * category, published and updated (YYYY-MM-DD), sources ({title, url} for each page it relies on,
+ * listed at its end) and related (two to four of the site's own pages it leads to: the docs, a role,
+ * an industry or another article, listed under "Related in Artifacts" with each page's own name). In
+ * the text, {{kinds}} and {{tools}} are the numbers of kinds of artifacts and of MCP tools
+ * (facts.mjs). Its cover is web/content/blog/covers/<slug>.png, drawn by `npm run covers -w web`.
+ *
+ * The site's own pages outside the blog that read as articles (web/content/pages: what Artifacts is,
+ * the MCP pages) are made here too, with the same layout, at the address their front matter gives.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -20,12 +27,19 @@ import remarkGfm from 'remark-gfm'
 import { parse as parseYaml } from 'yaml'
 import { TEAMS } from '../src/pages/examples-data.ts'
 import { CATEGORIES } from '../src/lib/roles/list.ts'
+import { INDUSTRIES } from '../src/lib/roles/industries.ts'
+import { ENTITY_LINE } from '../src/lib/site.ts'
+import { articleSources } from './articles.mjs'
+import { docsUrls } from './docs.mjs'
+import { fillFacts, siteFacts } from './facts.mjs'
 import { withGoogleTag } from './google-tag.mjs'
+import { lastEdited } from './lastmod.mjs'
 
 const SITE = 'https://tryartifacts.com'
 const WEB = path.resolve(import.meta.dirname, '..')
 const SOURCE = path.join(WEB, 'content/blog')
 const COVERS = path.join(SOURCE, 'covers')
+const PAGES = path.join(WEB, 'content/pages')
 const DIST = path.join(WEB, 'dist')
 const OUT = path.join(DIST, 'blog')
 const MODULES = path.resolve(WEB, '../node_modules')
@@ -78,23 +92,85 @@ function faqOf(body) {
   }).filter((f) => f.q && f.a)
 }
 
+/** A page's title in search results: its own seo_title, or its title with the site's name when that fits; never over 60 characters. */
+function searchTitle(file, title, seoTitle) {
+  const shown = seoTitle ?? (title.length <= 48 ? `${title} | Artifacts` : title)
+  if (shown.length > 60) throw new Error(`${file}: the title in search results is ${shown.length} characters; search results show about 60 (give it a seo_title)`)
+  return shown
+}
+
+/** A Markdown text with {{kinds}} and {{tools}} filled in, its front matter's text fields too. */
+function filled(file, meta, body) {
+  const facts = siteFacts()
+  const fill = (s) => (typeof s === 'string' ? fillFacts(s, facts, file) : s)
+  return { meta: Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, fill(v)])), body: fill(body) }
+}
+
 function readArticles() {
-  return fs.readdirSync(SOURCE).filter((f) => f.endsWith('.md')).map((file) => {
-    const raw = fs.readFileSync(path.join(SOURCE, file), 'utf8')
-    const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
-    if (!match) throw new Error(`${file}: no front matter`)
-    const meta = parseYaml(match[1])
+  return articleSources().map(({ file, slug, meta: raw, body: rawBody }) => {
+    const { meta, body } = filled(file, raw, rawBody)
     for (const key of ['title', 'description', 'category', 'published', 'updated']) if (!meta[key]) throw new Error(`${file}: no ${key}`)
-    const slug = file.replace(/\.md$/, '')
     if (!fs.existsSync(path.join(COVERS, `${slug}.png`))) throw new Error(`${file}: no cover; run npm run covers -w web`)
-    const body = match[2].trim()
     // Search results show about 160 characters: a longer lead needs a snippet of its own for them.
     const snippet = meta.snippet ?? meta.description
     if (snippet.length > 160) throw new Error(`${file}: the description is ${meta.description.length} characters; add a snippet of 160 or fewer`)
+    const related = meta.related ?? []
+    if (related.length < 2 || related.length > 4) throw new Error(`${file}: related lists ${related.length} pages; give two to four of the site's own pages it leads to`)
     // The contents: every H2 outside code blocks.
     const toc = body.replace(/```[\s\S]*?```/g, '').split('\n').filter((l) => l.startsWith('## ')).map((l) => plain(l.slice(3).trim()))
-    return { ...meta, snippet, published: String(meta.published), updated: String(meta.updated), slug, body, toc, faq: faqOf(body), sources: meta.sources ?? [], words: body.split(/\s+/).length }
+    return { ...meta, file, pageTitle: searchTitle(file, meta.title, meta.seo_title), snippet, published: String(meta.published), updated: String(meta.updated), slug, body, toc, faq: faqOf(body), sources: meta.sources ?? [], related, words: body.split(/\s+/).length }
   }).sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title))
+}
+
+/**
+ * The site's own pages that read as articles (web/content/pages/*.md): front matter with title,
+ * seo_title, description, snippet, path (the address, such as /what-is-artifacts), sources and related,
+ * as an article has.
+ */
+function readSitePages() {
+  if (!fs.existsSync(PAGES)) return []
+  return fs.readdirSync(PAGES).filter((f) => f.endsWith('.md')).map((file) => {
+    const match = fs.readFileSync(path.join(PAGES, file), 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+    if (!match) throw new Error(`${file}: no front matter`)
+    const { meta, body } = filled(file, parseYaml(match[1]), match[2].trim())
+    for (const key of ['title', 'description', 'path']) if (!meta[key]) throw new Error(`pages/${file}: no ${key}`)
+    if (!/^\/[a-z0-9/-]+$/.test(meta.path)) throw new Error(`pages/${file}: the path "${meta.path}" is not an address on the site`)
+    const snippet = meta.snippet ?? meta.description
+    if (snippet.length > 160) throw new Error(`pages/${file}: the description is ${meta.description.length} characters; add a snippet of 160 or fewer`)
+    const toc = body.replace(/```[\s\S]*?```/g, '').split('\n').filter((l) => l.startsWith('## ')).map((l) => plain(l.slice(3).trim()))
+    return { ...meta, file: `pages/${file}`, source: `web/content/pages/${file}`, pageTitle: searchTitle(`pages/${file}`, meta.title, meta.seo_title), snippet, body, toc, faq: faqOf(body), sources: meta.sources ?? [], related: meta.related ?? [] }
+  })
+}
+
+/** The addresses of the site's own article-like pages, read from their front matter alone (for the dev server). */
+export function sitePagePaths() {
+  if (!fs.existsSync(PAGES)) return []
+  return fs.readdirSync(PAGES).filter((f) => f.endsWith('.md')).map((f) => parseYaml(fs.readFileSync(path.join(PAGES, f), 'utf8').match(/^---\n([\s\S]*?)\n---/)[1]).path)
+}
+
+/**
+ * The name each of the site's own pages goes by in a link from an article (its title in search
+ * results, a role's "AI for …", an industry's heading, an article's title). An article may lead only
+ * to pages that exist.
+ */
+function siteLinks(articles, sitePages) {
+  const names = new Map(docsUrls())
+  for (const c of CATEGORIES) for (const r of c.roles) names.set(`/roles/${r.slug}`, `AI for ${r.plural}`)
+  for (const i of INDUSTRIES) names.set(`/industries/${i.slug}`, i.heading)
+  for (const a of articles) names.set(`/blog/${a.slug}`, a.title)
+  for (const p of sitePages) names.set(p.path, p.title)
+  for (const page of [...articles, ...sitePages]) {
+    for (const href of page.related) if (!names.has(href)) throw new Error(`${page.file}: related names ${href}, which is not one of the site's pages`)
+  }
+  // The articles each industry's page and its roles' pages link (web/src/lib/roles/industries.ts).
+  for (const i of INDUSTRIES) for (const post of i.posts) if (!names.has(`/blog/${post}`)) throw new Error(`web/src/lib/roles/industries.ts: ${i.slug} links the article ${post}, which does not exist`)
+  return names
+}
+
+/** "Related in Artifacts": the site's pages an article leads to, by their own names. */
+function relatedHtml(page, names) {
+  if (!page.related.length) return ''
+  return `<aside class="related"><p class="related-title">Related in Artifacts</p><ul>${page.related.map((href) => `<li><a href="${escape(href)}">${escape(names.get(href))}</a></li>`).join('')}</ul></aside>`
 }
 
 /** The article's Markdown as HTML: headings with anchors, outside links opening the source, pictures with their size. */
@@ -152,7 +228,7 @@ ${main}
 </main>
 <footer><div class="bar">
 <span>© 2026 Artifacts</span>
-<span class="line">An office for AI agents and the people they work with.</span>
+<span class="line">${escape(ENTITY_LINE)}</span>
 <nav aria-label="Footer"><a href="mailto:hritvik@tryartifacts.com">hritvik@tryartifacts.com</a><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
 </div></footer>
 </body>
@@ -162,13 +238,13 @@ ${main}
 
 const CTA = `<aside class="cta">
 <p class="cta-title">Give your agents an <em>office.</em></p>
-<p>Artifacts is a shared workspace where AI agents such as Claude Code and Codex make spreadsheets, documents and slides your team edits with them.</p>
+<p>${escape(ENTITY_LINE.replace(/\.$/, ''))}, is a shared workspace where AI agents such as Claude Code and Codex make spreadsheets, documents and slides your team edits with them.</p>
 <p><a class="button" href="/signup">Try Artifacts</a></p>
 </aside>`
 
 const card = (a) => `<li><a href="/blog/${a.slug}"><img src="${coverUrl(a.slug)}" alt="" width="1200" height="630" loading="lazy" decoding="async"><span class="card-kicker">${escape(a.category)}</span><span class="card-title">${escape(a.title)}</span><span class="card-text">${escape(a.description)}</span><time datetime="${a.updated}">${dateText(a.updated)}</time></a></li>`
 
-function articlePage(article, all) {
+function articlePage(article, all, names) {
   const url = `${SITE}/blog/${article.slug}`
   const minutes = Math.max(1, Math.round(article.words / 230))
   const more = all.filter((a) => a.slug !== article.slug).slice(0, 3)
@@ -188,6 +264,7 @@ function articlePage(article, all) {
 <div class="post-body">
 ${toc}
 <article class="prose">${renderBody(article)}
+${relatedHtml(article, names)}
 ${sources}
 ${CTA}
 </article>
@@ -195,8 +272,7 @@ ${CTA}
 </div>
 <section class="more"><h2>Keep reading</h2><ul class="cards">${more.map(card).join('')}</ul></section>`
   return page({
-    // Search results cut a title at about 60 characters, so long ones go without the site's name.
-    title: article.title.length <= 48 ? `${article.title} | Artifacts` : article.title,
+    title: article.pageTitle,
     description: article.snippet,
     url,
     type: 'article',
@@ -229,6 +305,48 @@ ${CTA}
         ...(article.faq.length
           ? [{ '@type': 'FAQPage', mainEntity: article.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }]
           : []),
+      ],
+    },
+  })
+}
+
+/** One of the site's own pages that reads as an article (web/content/pages): the article's layout without its date, cover or byline. */
+function sitePage(p, names) {
+  const url = `${SITE}${p.path}`
+  const toc = p.toc.length >= 3
+    ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ol>${p.toc.map((t) => `<li><a href="#${slugOf(t)}">${escape(t)}</a></li>`).join('')}</ol></nav>`
+    : ''
+  const sources = p.sources.length
+    ? `<section class="sources"><h2 id="sources">Sources</h2><ol>${p.sources.map((s) => `<li><a href="${escape(s.url)}" rel="noopener">${escape(s.title)}</a></li>`).join('')}</ol></section>`
+    : ''
+  const crumbs = p.path.split('/').filter(Boolean).slice(0, -1)
+  const main = `<div class="post">
+<header class="post-head">
+${crumbs.length ? `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map((c, i) => `<a href="/${crumbs.slice(0, i + 1).join('/')}">${escape(names.get(`/${crumbs.slice(0, i + 1).join('/')}`) ?? c)}</a><span>/</span>`).join('')}<span>${escape(p.title)}</span></nav>` : ''}
+<h1>${escape(p.title)}</h1>
+<p class="lead">${escape(p.description)}</p>
+</header>
+<div class="post-body">
+${toc}
+<article class="prose">${renderBody(p)}
+${relatedHtml(p, names)}
+${sources}
+${CTA}
+</article>
+</div>
+</div>`
+  return page({
+    title: p.pageTitle,
+    description: p.snippet,
+    url,
+    type: 'website',
+    image: '/og.png',
+    main,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebPage', '@id': url, url, name: p.title, description: p.description, isPartOf: { '@id': `${SITE}/#website` }, about: { '@id': `${SITE}/#app` }, publisher: { '@id': `${SITE}/#organization` } },
+        ...(p.faq.length ? [{ '@type': 'FAQPage', mainEntity: p.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
       ],
     },
   })
@@ -284,25 +402,35 @@ function docsPages() {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []
 }
 
-function sitemap(all) {
-  const today = new Date().toISOString().slice(0, 10)
+/**
+ * The sitemap. Each page's <lastmod> is when it last changed: an article's `updated`, and for every
+ * other page the newest commit date among the files it is made from (lastmod.mjs), so it moves only
+ * when the page does. A page with no dated file (a published example, whose content lives in the
+ * database) has none.
+ */
+function sitemap(all, sitePages) {
+  const at = (...files) => lastEdited(files)
+  const roleFiles = ['web/src/pages/RolePage.tsx', 'web/src/lib/roles/onet.json', 'web/src/lib/roles/seo.ts', 'web/src/lib/roles/industries.ts']
   const urls = [
-    { loc: `${SITE}/`, lastmod: today },
-    { loc: `${SITE}/pricing`, lastmod: today },
-    { loc: `${SITE}/examples`, lastmod: today },
+    { loc: `${SITE}/`, lastmod: at('web/src/pages/LandingPage.tsx', 'web/index.html', 'web/src/lib/site.ts') },
+    { loc: `${SITE}/pricing`, lastmod: at('web/src/pages/PricingPage.tsx', 'web/src/pages/pricing-data.ts') },
+    { loc: `${SITE}/examples`, lastmod: at('web/src/pages/ExamplesPage.tsx', 'web/src/pages/examples-data.ts') },
     // The published page each card on /examples opens.
-    ...TEAMS.flatMap((t) => t.examples).map((e) => ({ loc: `${SITE}/p/${e.slug}`, lastmod: today })),
-    { loc: `${SITE}/roles`, lastmod: today },
-    // Each role's page that /roles links.
-    ...CATEGORIES.flatMap((c) => c.roles).map((r) => ({ loc: `${SITE}/roles/${r.slug}`, lastmod: today })),
-    // The docs' pages, which web/scripts/docs.mjs lists when it runs before this in the build.
-    ...docsPages().map((d) => ({ loc: `${SITE}${d.url}`, lastmod: today })),
-    { loc: `${SITE}/blog`, lastmod: all[0]?.updated ?? today },
+    ...TEAMS.flatMap((t) => t.examples).map((e) => ({ loc: `${SITE}/p/${e.slug}`, lastmod: null })),
+    ...sitePages.map((p) => ({ loc: `${SITE}${p.path}`, lastmod: at(p.source) })),
+    { loc: `${SITE}/roles`, lastmod: at('web/src/pages/RolesPage.tsx', 'web/src/lib/roles/list.ts') },
+    // Each role's page that /roles links, made from its area's file in roles/work.
+    ...CATEGORIES.flatMap((c) => c.roles.map((r) => ({ loc: `${SITE}/roles/${r.slug}`, lastmod: at(...roleFiles, `web/src/lib/roles/work/${c.id}.ts`) }))),
+    // Each area's industry page.
+    ...INDUSTRIES.map((i) => ({ loc: `${SITE}/industries/${i.slug}`, lastmod: at('web/src/pages/IndustryPage.tsx', 'web/src/lib/roles/industries.ts', 'web/src/lib/roles/list.ts') })),
+    // The docs' pages, which web/scripts/docs.mjs lists, with the files each is made from, when it runs before this in the build.
+    ...docsPages().map((d) => ({ loc: `${SITE}${d.url}`, lastmod: at(...d.files) })),
+    { loc: `${SITE}/blog`, lastmod: all[0]?.updated ?? null },
     ...all.map((a) => ({ loc: `${SITE}/blog/${a.slug}`, lastmod: a.updated })),
   ]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n  </url>`).join('\n')}
+${urls.map((u) => `  <url>\n    <loc>${u.loc}</loc>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ''}\n  </url>`).join('\n')}
 </urlset>
 `
 }
@@ -319,16 +447,20 @@ export function blogSite() {
   const css = fs.readFileSync(path.join(import.meta.dirname, 'blog.css'), 'utf8')
   CSS_VERSION = crypto.createHash('sha1').update(css).digest('hex').slice(0, 10)
   const articles = readArticles()
+  const site = readSitePages()
+  const names = siteLinks(articles, site)
   const pages = new Map([
     ['index.html', indexPage(articles)],
     ['404.html', missingPage()],
-    ...articles.map((a) => [`${a.slug}/index.html`, articlePage(a, articles)]),
+    ...articles.map((a) => [`${a.slug}/index.html`, articlePage(a, articles, names)]),
   ])
+  // The site's own article-like pages, by their path under web/dist ('what-is-artifacts/index.html').
+  const sitePages = new Map(site.map((p) => [`${p.path.slice(1)}/index.html`, sitePage(p, names)]))
   const files = new Map([
     ...Object.entries(FONTS).map(([name, from]) => [`fonts/${name}`, path.join(MODULES, from)]),
     ...articles.map((a) => [`covers/${a.slug}.png`, path.join(COVERS, `${a.slug}.png`)]),
   ])
-  return { pages, css, files, rss: rss(articles), sitemap: sitemap(articles), count: articles.length }
+  return { pages, sitePages, css, files, rss: rss(articles), sitemap: sitemap(articles, site), count: articles.length }
 }
 
 // Run as a script (the web build): write it all into web/dist.
@@ -344,6 +476,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const [file, html] of site.pages) write(file, withGoogleTag(html))
   write('blog.css', site.css)
   write('rss.xml', site.rss)
+  for (const [file, html] of site.sitePages) {
+    fs.mkdirSync(path.dirname(path.join(DIST, file)), { recursive: true })
+    fs.writeFileSync(path.join(DIST, file), withGoogleTag(html))
+  }
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), site.sitemap)
-  console.log(`blog: ${site.count} posts, index, 404, rss.xml and sitemap.xml written to web/dist`)
+  console.log(`blog: ${site.count} posts, index, 404, rss.xml, ${site.sitePages.size} site pages and sitemap.xml written to web/dist`)
 }

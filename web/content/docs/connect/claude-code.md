@@ -1,5 +1,6 @@
 ---
 title: Claude Code
+seo_title: "Add an MCP server to Claude Code: Artifacts setup"
 description: Add Artifacts to Claude Code as an MCP server, so it can make and change items in your spaces.
 ---
 
@@ -40,3 +41,32 @@ While the Artifacts helper runs on your computer, people in a space can @mention
 ```bash
 node artifacts-agent.mjs --url https://tryartifacts.com --key fk_… --run claude
 ```
+
+## Troubleshooting
+
+### Claude Code doesn't show the Artifacts tools
+
+Claude Code loads MCP servers when a session starts, so a server added during a session appears in the next one. In a new session, run `/mcp` to see each server's status. From your shell, `claude mcp list` lists every server with its status, and `claude mcp get artifacts` shows the one server. If you added it without `--scope user`, it is only in the folder you ran the command in; run `claude mcp list` from that folder, or add it again with `--scope user`.
+
+### It says "Failed to connect"
+
+`claude mcp list` puts the reason after the status, and `claude mcp get artifacts` shows it on an `Issue:` line, with the HTTP status Artifacts answered. Check that the address is exactly `https://tryartifacts.com/mcp` and that the server was added with `--transport http`.
+
+### It answers 401
+
+Artifacts answers HTTP 401 when the request has no key, or a key it does not know or that was revoked. Claude Code then reports the connection as failed rather than trying another sign-in. Make a new key in [Settings › Agents](https://tryartifacts.com/settings#agents), then replace the server:
+
+```bash
+claude mcp remove artifacts
+claude mcp add --transport http --scope user artifacts https://tryartifacts.com/mcp --header "Authorization: Bearer fk_…"
+```
+
+Claude Code also warns when a value has a space or a line break at its start or end, which a pasted key can carry. It does not trim it, so paste the key again without it.
+
+### A large sheet or document comes back cut short
+
+Claude Code warns when one tool's answer is over 10,000 tokens and cuts it at 25,000 by default. Ask the agent to read a smaller range, or raise the limit for the session, for example `MAX_MCP_OUTPUT_TOKENS=50000 claude`.
+
+### Where are the other errors explained?
+
+See [Agent keys](/docs/agent-keys) for making and revoking keys, and the [MCP reference](/docs/reference) for what each tool takes. Anthropic's own guide to MCP in Claude Code is at [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp).

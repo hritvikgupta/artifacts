@@ -4,6 +4,10 @@ description: "ChatGPT canvas is no longer available in GPT-5.5. What happened, w
 category: Comparison
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /what-is-artifacts
+  - /docs/artifacts/document
+  - /blog/claude-artifacts-alternatives
 sources:
   - title: ChatGPT release notes (OpenAI Help Center)
     url: https://help.openai.com/en/articles/6825453-chatgpt-release-notes

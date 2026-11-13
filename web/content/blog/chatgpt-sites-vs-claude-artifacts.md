@@ -4,6 +4,9 @@ description: "ChatGPT Sites and Claude artifacts compared: what each one builds,
 category: Comparison
 published: 2026-11-05
 updated: 2026-11-09
+related:
+  - /what-is-artifacts
+  - /docs/artifacts/page
 sources:
   - title: Creating and using ChatGPT Sites (OpenAI Help Center)
     url: https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites

@@ -5,6 +5,11 @@ snippet: "Use an AI agent to build a budget spreadsheet and a cash runway dashbo
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/dashboard
+  - /docs/artifacts/spreadsheet
+  - /industries/finance
+  - /roles/financial-analyst
 ---
 
 Most finance teams already know what they want from AI: less time rebuilding the same budget, and fewer versions of it in email. The useful version of "AI for finance" is not a chatbot that describes your numbers. It is an agent that builds the spreadsheet, keeps a dashboard tied to it, and answers questions about a figure where the figure sits.

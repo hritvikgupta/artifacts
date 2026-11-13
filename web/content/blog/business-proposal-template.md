@@ -1,10 +1,15 @@
 ---
 title: "Business Proposal Template: What to Include, With a Full Example"
+seo_title: "Business Proposal Template, With a Full Example"
 description: "A business proposal template section by section: cover, executive summary, the client's need, the proposed solution, scope, timeline, pricing and next steps, with a complete worked example of a commercial proposal and how to write one with an AI agent without inventing numbers."
 snippet: "A business proposal template section by section, with a complete worked example and how to write one with AI without inventing numbers."
 category: Use case
 published: 2026-11-13
 updated: 2026-11-13
+related:
+  - /docs/artifacts/document
+  - /industries/public-sector
+  - /roles/grant-writer
 sources:
   - title: How to Write a Business Proposal (HubSpot)
     url: https://blog.hubspot.com/sales/how-to-write-business-proposal

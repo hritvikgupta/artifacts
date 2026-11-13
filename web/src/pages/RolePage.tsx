@@ -2,10 +2,13 @@
  * One role's page: an artifact an agent made for the role (the kind the role's work is mostly made of:
  * a sheet, a document, a report, a deck or a dashboard) and the request that made it, six more requests
  * and what each makes, the role's tasks as O*NET lists them (marking those the work is for), and the
- * apps it will connect to.
+ * apps it will connect to. Each kind an agent makes links to its docs page, the role links up to its
+ * area's industry page and that page's articles, and the roles people search for by name have their
+ * own title and three questions (@/lib/roles/seo).
  */
 import { type ReactNode, useEffect } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
+import blogTitles from 'virtual:blog-titles'
 import { ArrowRight, ArrowUpRight, Copy, Plus } from 'lucide-react'
 import '@fontsource-variable/rethink-sans/wght.css'
 import '@fontsource/instrument-serif/400.css'
@@ -13,11 +16,15 @@ import '@fontsource/instrument-serif/400-italic.css'
 import { RoleSample } from '@/components/landing/RoleSample'
 import { RoleChip } from '@/components/landing/RolesPicker'
 import { Band, copySetup, display, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { ItemIcon, TYPE_LABEL } from '@/components/space/ItemIcon'
 import { buttonVariants } from '@/components/ui/button'
 import { useMe } from '@/lib/auth'
+import { kindDocsPath } from '@/lib/kinds'
 import { ALSO_CALLED, ROLES } from '@/lib/roles'
 import { APPS, EVERYONE } from '@/lib/roles/apps'
+import { industryOf } from '@/lib/roles/industries'
+import { ROLE_SEO } from '@/lib/roles/seo'
 import ONET from '@/lib/roles/onet.json'
 import { WORK } from '@/lib/roles/work'
 import { cn } from '@/lib/utils'
@@ -27,8 +34,8 @@ const onet = ONET as { version: string; roles: Record<string, OnetRole> }
 
 /** "financial analysts" as a title: "Financial Analysts" (abbreviations such as HR stay as they are). */
 const titleCase = (words: string) => words.replace(/\b([a-z])([a-z-]*)/g, (word, first: string, rest: string) => (word === 'and' ? word : first.toUpperCase() + rest))
-/** The page's title; the build puts it in the static page too (web/scripts/prerender.mjs). */
-const roleTitle = (plural: string) => `AI for ${titleCase(plural)} | Artifacts`
+/** The page's title (the role's own, when people search for it by name); the build puts it in the static page too (web/scripts/prerender.mjs). */
+const roleTitle = (slug: string, plural: string) => ROLE_SEO[slug]?.title ?? `AI for ${titleCase(plural)} | Artifacts`
 
 /** The sections' headings and eyebrows, as on the landing page. */
 const h2 = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[2rem] leading-[1.1] font-normal tracking-[-0.035em] sm:text-[2.6rem]"
@@ -65,7 +72,7 @@ export function RolePage() {
   const start = me.data ? '/home' : '/signup'
 
   useEffect(() => {
-    if (role) document.title = roleTitle(role.plural)
+    if (role) document.title = roleTitle(role.slug, role.plural)
     window.scrollTo(0, 0)
   }, [role])
 
@@ -78,6 +85,8 @@ export function RolePage() {
   // The space the request was sent in: the area's first words ("Finance and accounting" is Finance).
   const space = role.category.name.split(/,| and /)[0]
   const apps = [...facts.apps, ...EVERYONE]
+  const industry = industryOf(role.category.id)
+  const faq = ROLE_SEO[role.slug]?.faq ?? []
 
   return (
     <div className="min-h-svh bg-background text-foreground">
@@ -90,7 +99,7 @@ export function RolePage() {
                 Roles
               </Link>
               <span className="px-2">/</span>
-              <Link to={`/roles#${role.category.id}`} className="hover:text-foreground">
+              <Link to={`/industries/${industry.slug}`} className="hover:text-foreground">
                 {role.category.name}
               </Link>
             </nav>
@@ -129,7 +138,10 @@ export function RolePage() {
                 <p className="mt-auto flex items-center gap-2 pt-6 text-[14px] text-zinc-600">
                   <ItemIcon type={a.type} className="size-4" />
                   <span className="truncate">{a.file}</span>
-                  <span className="text-zinc-400">· {TYPE_LABEL[a.type]}</span>
+                  <span className="text-zinc-400">·</span>
+                  <a href={kindDocsPath(a.type)} className="shrink-0 text-zinc-500 underline-offset-2 hover:text-foreground hover:underline">
+                    {TYPE_LABEL[a.type]}
+                  </a>
                 </p>
               </li>
             ))}
@@ -202,6 +214,29 @@ export function RolePage() {
           </ul>
         </Band>
 
+        {faq.length > 0 && (
+          <Band id="faq" className="grid gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-16 lg:py-24">
+            <div>
+              <Eyebrow>FAQ</Eyebrow>
+              <h2 className={cn('mt-4', h2)}>
+                <Serif>
+                  <em className="pr-[0.04em] italic">Questions,</em>
+                </Serif>{' '}
+                answered
+              </h2>
+            </div>
+            <Accordion className="w-auto border-t">
+              {faq.map(([q, a]) => (
+                <AccordionItem key={q} value={q}>
+                  <AccordionTrigger className="py-3.5 text-[15px]">{q}</AccordionTrigger>
+                  {/* Closed answers stay in the page (hidden until found), so search engines and the browser's find read them. */}
+                  <AccordionContent hiddenUntilFound className="text-[15px] leading-relaxed text-muted-foreground">{a}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </Band>
+        )}
+
         <Band className="px-4 py-16 sm:px-6">
           <h2 className="text-[1.15rem] tracking-[-0.02em]">More in {role.category.name.toLowerCase()}</h2>
           <div className="mt-5 flex flex-wrap gap-2.5">
@@ -209,9 +244,27 @@ export function RolePage() {
               <RoleChip key={r.slug} slug={r.slug} name={r.name} />
             ))}
           </div>
-          <Link to="/roles" className="mt-7 inline-flex items-center gap-1.5 text-[15px] font-medium hover:underline">
-            See all {ROLES.length} roles <ArrowRight className="size-4" />
-          </Link>
+          <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2">
+            <Link to={`/industries/${industry.slug}`} className="inline-flex items-center gap-1.5 text-[15px] font-medium hover:underline">
+              {industry.heading} <ArrowRight className="size-4" />
+            </Link>
+            <Link to="/roles" className="inline-flex items-center gap-1.5 text-[15px] font-medium hover:underline">
+              See all {ROLES.length} roles <ArrowRight className="size-4" />
+            </Link>
+          </div>
+          <div className="mt-10">
+            <h2 className="text-[1.15rem] tracking-[-0.02em]">Read more</h2>
+            <ul className="mt-4 space-y-2">
+              {industry.posts.map((slug) => (
+                <li key={slug}>
+                  {/* The blog is pages of its own on the server, outside the app. */}
+                  <a href={`/blog/${slug}`} className="text-[15px] text-zinc-700 underline underline-offset-4 hover:text-foreground">
+                    {blogTitles[slug]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
           <p className="mt-12 border-t pt-6 text-xs leading-relaxed text-muted-foreground">
             This page includes information from the{' '}
             <a href="https://www.onetcenter.org/database.html" className="underline underline-offset-2 hover:text-foreground">

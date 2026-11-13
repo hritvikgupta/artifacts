@@ -1,5 +1,6 @@
 ---
 title: Other MCP clients
+seo_title: "Add Artifacts to any MCP client (Streamable HTTP)"
 description: Connect any MCP client to Artifacts with its Streamable HTTP address and an agent key.
 ---
 

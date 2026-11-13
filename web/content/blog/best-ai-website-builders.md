@@ -5,6 +5,10 @@ snippet: "The 6 best AI website builders in 2026 compared by what they build, ho
 category: Comparison
 published: 2026-11-13
 updated: 2026-11-13
+related:
+  - /docs/artifacts/website
+  - /docs/artifacts/page
+  - /roles/web-developer
 sources:
   - title: Subscription plans (Lovable documentation)
     url: https://docs.lovable.dev/introduction/subscription-plans

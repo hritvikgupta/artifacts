@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, ChevronsUpDown, Home, LogOut, Plus, Search, Settings } from 'lucide-react'
+import { Blocks, Bot, ChevronsUpDown, Home, LogOut, Plus, Search, Settings } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -72,6 +72,9 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
                 <DropdownMenuItem onClick={() => navigate('/settings')}>
                   <Settings /> Settings
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/toolkit')}>
+                  <Blocks /> Tool kit
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={async () => {
                     await api.post('/auth/logout')
@@ -102,6 +105,12 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
             <SidebarMenuButton render={<Link to="/settings#agents" />} isActive={pathname === '/settings'}>
               <Bot />
               <span>Agents</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton render={<Link to="/toolkit" />} isActive={pathname === '/toolkit'}>
+              <Blocks />
+              <span>Tool kit</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

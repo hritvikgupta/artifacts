@@ -5,6 +5,10 @@ snippet: "The 7 best AI presentation makers in 2026 compared: export to PowerPoi
 category: Comparison
 published: 2026-11-10
 updated: 2026-11-10
+related:
+  - /docs/artifacts/slides
+  - /mcp/powerpoint
+  - /industries/marketing
 sources:
   - title: What are artifacts and how do I use them? (Claude Help Center)
     url: https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them

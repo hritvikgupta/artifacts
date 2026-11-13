@@ -36,7 +36,13 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      # The whole history, so deploy.sh can date each file's last change for the sitemap.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       # The deploy key (its public half is in the droplet's root authorized_keys) and the droplet's
       # host key, so the runner talks only to that machine.
       - name: ssh

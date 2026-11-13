@@ -1,10 +1,15 @@
 ---
 title: "Quarterly Business Review (QBR): Template, Agenda and Example"
+seo_title: "Quarterly Business Review: Template and Agenda"
 description: "What a quarterly business review is, what to include, a one-hour agenda, the metrics that belong in it and a worked example of a sales QBR report with headline numbers, charts, a regional breakdown and next steps, plus how to build one from a spreadsheet with an AI agent."
 snippet: "What a quarterly business review (QBR) is, what to include, a one-hour agenda and a full worked example of a QBR report built from a spreadsheet."
 category: Use case
 published: 2026-11-13
 updated: 2026-11-13
+related:
+  - /docs/artifacts/slides
+  - /roles/account-executive
+  - /industries/sales
 sources:
   - title: What is a Quarterly Business Review (QBR)? (Salesforce)
     url: https://www.salesforce.com/blog/sales/what-is-a-qbr/

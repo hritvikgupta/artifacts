@@ -14,6 +14,11 @@ HOST=root@159.65.173.134
 SSH=(ssh -o BatchMode=yes -o ServerAliveInterval=30)
 cd "$(dirname "$0")"
 
+echo "== dates =="
+# Each file's last commit date, for the sitemap's <lastmod> (web/scripts/lastmod.mjs): the image is
+# built without .git, so the dates travel as web/.lastmod.json.
+node web/scripts/lastmod.mjs
+
 echo "== send =="
 # What the image does not need, as in .dockerignore (the engines' Rust sources and builds, the test
 # agents, local data and keys).

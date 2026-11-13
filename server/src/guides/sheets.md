@@ -1,7 +1,7 @@
 # Spreadsheets in Artifacts
 
-An Artifacts spreadsheet is a real Excel-style workbook (GridCraft, the same engine in every browser and on
-the server): tabs, cells, Excel formulas (500+ functions, dynamic arrays, XLOOKUP, LET), formatting,
+An Artifacts spreadsheet is a real Excel-style workbook (the same spreadsheet engine in every browser and
+on the server): tabs, cells, Excel formulas (500+ functions, dynamic arrays, XLOOKUP, LET), formatting,
 charts, tables, sort and filter, dropdowns, conditional formatting, frozen panes and merges. People edit
 it live while you work; your changes appear in their tabs at once. It downloads as a real .xlsx.
 

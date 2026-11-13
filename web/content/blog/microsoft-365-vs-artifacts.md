@@ -1,10 +1,16 @@
 ---
 title: "Claude Code and Word, Excel and PowerPoint: Microsoft 365 vs Artifacts"
+seo_title: "Microsoft 365 vs Artifacts for Claude Code work"
 description: "How AI-made Word, Excel and PowerPoint files reach a team in Microsoft 365 (co-authoring in OneDrive and SharePoint, Claude's Microsoft 365 connector, Claude in PowerPoint), compared with Artifacts, a workspace Claude Code and Codex publish to."
 snippet: "How AI-made Word, Excel and PowerPoint files reach a team in Microsoft 365, compared with Artifacts, where Claude Code and Codex publish."
 category: Comparison
 published: 2026-10-31
 updated: 2026-10-31
+related:
+  - /mcp/powerpoint
+  - /blog/google-sheets-excel-mcp
+  - /blog/microsoft-copilot-vs-artifacts
+  - /industries/legal
 sources:
   - title: Document collaboration and co-authoring (Microsoft Support)
     url: https://support.microsoft.com/en-us/sharepoint/get-started-with-sharepoint/document-collaboration-and-co-authoring

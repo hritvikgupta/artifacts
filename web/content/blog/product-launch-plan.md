@@ -5,6 +5,11 @@ snippet: "A product launch plan with a timeline template, the three launch phase
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/timeline
+  - /docs/artifacts/form
+  - /industries/marketing
+  - /roles/event-planner
 ---
 
 A launch fails in the gaps between things: the deck that was waiting on the venue, the form that never got the Friday slot, the page that still shows the old date. A good product launch plan shows how the pieces depend on each other, so you can see the problem before the day.

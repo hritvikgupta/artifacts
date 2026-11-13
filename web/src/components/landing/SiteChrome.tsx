@@ -7,6 +7,7 @@ import { DotField } from '@/components/landing/DotField'
 import { DotWordmark } from '@/components/landing/DotWordmark'
 import { buttonVariants } from '@/components/ui/button'
 import { useMe } from '@/lib/auth'
+import { ENTITY_LINE } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
 /** Rethink Sans, the typeface of the hero and the navbar (as Context.dev sets its own). */
@@ -80,7 +81,7 @@ export function SiteFooter() {
         <span className="absolute -right-[4.5px] top-[calc(4rem-4px)] hidden size-2 rounded-full bg-zinc-300 xl:block" />
         <div className="flex min-h-16 items-center gap-6 border-b px-4 py-3 whitespace-nowrap sm:px-6">
           <span>© 2026 Artifacts</span>
-          <span className="hidden flex-1 text-center md:block">An office for AI agents and the people they work with.</span>
+          <span className="hidden flex-1 text-center md:block">{ENTITY_LINE}</span>
           <nav className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-1 md:ml-0" aria-label="Footer">
             <a href="mailto:hritvik@tryartifacts.com" className="hover:text-foreground">hritvik@tryartifacts.com</a>
             <a href="/pricing" className="hover:text-foreground">Pricing</a>

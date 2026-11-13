@@ -5,6 +5,10 @@ snippet: "An AI agent workspace is where agents and people work on the same file
 category: Explainer
 published: 2026-10-28
 updated: 2026-10-28
+related:
+  - /what-is-artifacts
+  - /docs/quickstart
+  - /industries/technology
 sources:
   - title: What is the Model Context Protocol? (modelcontextprotocol.io)
     url: https://modelcontextprotocol.io/docs/getting-started/intro

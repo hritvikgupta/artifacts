@@ -4,7 +4,8 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { type PublicHead, publicSlug, withPublicHead } from '../shared/public-head.ts'
-import { blogSite } from './scripts/blog.mjs'
+import { articleSources } from './scripts/articles.mjs'
+import { blogSite, sitePagePaths } from './scripts/blog.mjs'
 import { docsSite } from './scripts/docs.mjs'
 import { withGoogleTag } from './scripts/google-tag.mjs'
 
@@ -37,7 +38,12 @@ function blogPages(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const { pathname } = new URL(req.url ?? '/', 'http://localhost')
-        if (pathname !== '/blog' && !pathname.startsWith('/blog/')) return next()
+        if (pathname !== '/blog' && !pathname.startsWith('/blog/')) {
+          // The site's own article-like pages (web/content/pages), such as /what-is-artifacts and /mcp/word.
+          // /mcp itself goes to the API, as in production, which shows the built page to a browser.
+          const own = pathname !== '/mcp' && sitePagePaths().includes(pathname.replace(/\/$/, '')) ? blogSite().sitePages.get(`${pathname.slice(1).replace(/\/$/, '')}/index.html`) : undefined
+          return own ? res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(own) : next()
+        }
         const site = blogSite()
         const rest = pathname.replace(/^\/blog\/?/, '').replace(/\/$/, '')
         if (rest === 'blog.css') return res.writeHead(200, { 'content-type': 'text/css' }).end(site.css)
@@ -100,13 +106,32 @@ function docsPages(): Plugin {
   }
 }
 
+/**
+ * The blog's article titles by slug, for the app's pages that link to articles (a role's and an
+ * industry's page): `import titles from 'virtual:blog-titles'`. Read from the articles themselves, so
+ * a link always shows the article's current title.
+ */
+function blogTitles(): Plugin {
+  const id = 'virtual:blog-titles'
+  return {
+    name: 'blog-titles',
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    load(source) {
+      if (source !== `\0${id}`) return null
+      const articles = articleSources()
+      for (const a of articles) this.addWatchFile(path.resolve(import.meta.dirname, 'content/blog', a.file))
+      return `export default ${JSON.stringify(Object.fromEntries(articles.map((a) => [a.slug, a.meta.title])))}`
+    },
+  }
+}
+
 /** The Google tag right after <head> in the built index.html; the dev server goes without it. */
 function googleTag(): Plugin {
   return { name: 'google-tag', apply: 'build', transformIndexHtml: (html) => withGoogleTag(html) }
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), publicPageHead(), blogPages(), docsPages(), googleTag()],
+  plugins: [react(), tailwindcss(), publicPageHead(), blogPages(), docsPages(), blogTitles(), googleTag()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

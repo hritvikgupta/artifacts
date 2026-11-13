@@ -11,6 +11,7 @@
     "@ai-sdk/openai-compatible": "3.0.74",
     "@blocknote/core": "^0.57.0",
     "@blocknote/server-util": "^0.57.0",
+    "@composio/core": "0.29.0",
     "@excalidraw/excalidraw": "^0.18.1",
     "@hocuspocus/extension-database": "^4.7.1",
     "@hocuspocus/server": "^4.7.1",

@@ -91,6 +91,19 @@ export function withOurToolNames<T>(value: T, names: string[], prefix: string): 
   return fix(value, true) as T
 }
 
+/**
+ * Text that names the spreadsheet's engine (GridCraft, the open-source library in sheets/grid.ts) as
+ * what it is to people and agents in Artifacts, "the spreadsheet engine", so the guide, the tools and
+ * the docs made from them name one product: "List GridCraft commands" reads "List spreadsheet engine
+ * commands", "GridCraft's 355 commands" "the spreadsheet engine's 355 commands".
+ */
+export function withoutEngineName(text: string) {
+  return text
+    .replace(/\bGridCraft (?=commands?\b)/g, 'spreadsheet engine ')
+    .replace(/(^|[.!?]\s+|#\s+)GridCraft\b/g, '$1The spreadsheet engine')
+    .replace(/\bGridCraft\b/g, 'the spreadsheet engine')
+}
+
 /** JPEG screenshots as MCP image content, each with a caption line before it. */
 export function withImages(summary: unknown, images: Array<{ caption: string } & ({ jpeg: Buffer } | { png: Buffer })>): CallToolResult {
   return {

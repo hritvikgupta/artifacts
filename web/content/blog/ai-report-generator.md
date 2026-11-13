@@ -1,10 +1,15 @@
 ---
 title: "AI Report Generator: 4 Tools for Data and Research Reports (2026)"
+seo_title: "AI Report Generator: 4 Tools Compared (2026)"
 description: "The best AI report generators in 2026 for two kinds of report: data reports built from your spreadsheets and BI models (Artifacts, Copilot in Power BI) and research reports built from the web and your files (Gemini Deep Research, Claude Research and Docs), with how to turn an Excel file into a report."
 snippet: "AI report generators for data reports (Artifacts, Power BI Copilot) and research reports (Gemini Deep Research, Claude), plus how to make one from Excel."
 category: Comparison
 published: 2026-11-09
 updated: 2026-11-09
+related:
+  - /docs/artifacts/report
+  - /docs/artifacts/dashboard
+  - /roles/business-intelligence-analyst
 sources:
   - title: Copilot for Power BI overview (Microsoft Learn)
     url: https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-introduction

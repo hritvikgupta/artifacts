@@ -1,0 +1,109 @@
+# The pages on each kind of artifact (web/scripts/docs.mjs): for each, by its kind or guide topic,
+# `title` is the page's title in search results (60 characters or fewer, naming what people search
+# for) and `ask` is an example request, shown in the page's opening lines with what the kind is, the
+# files it downloads as and a real one an agent made. A page with `more` has the Markdown file of that
+# name in web/content/docs/artifacts after its opening lines.
+
+sheet:
+  title: "Spreadsheet MCP: Claude Code builds real .xlsx sheets"
+  ask: "Make an Artifacts spreadsheet of our monthly signups from signups.csv, with a chart and a total row."
+doc:
+  title: "Document MCP: agent-written docs you export to Word"
+  ask: "Write the Q3 product brief as an Artifacts document from these notes, with a contents list and a table of the milestones."
+wiki:
+  title: "Wiki MCP: Notion-style pages your AI agent writes"
+  ask: "Set up an Artifacts wiki for the onboarding handbook, with a page per team and a to-do list for the first week."
+report:
+  title: "Report MCP: AI agents write reports with live charts"
+  ask: "Write a monthly sales report in Artifacts from the pipeline sheet, with the three headline numbers and a chart of deals by stage."
+slides:
+  title: "Slides MCP: Claude Code and Codex make editable decks"
+  ask: "Make a ten-slide Artifacts deck for the board meeting from the Q3 results sheet, with a chart on the revenue slide."
+invoice:
+  title: "AI invoice generator: invoices your agent makes"
+  ask: "Make an Artifacts invoice to Acme for the October retainer, due in 30 days, and log it in the invoices sheet."
+form:
+  title: "AI form builder: forms and surveys your agent makes"
+  ask: "Make an Artifacts form for the customer survey: five questions, one of them a 1 to 10 rating."
+poll:
+  title: "Poll maker MCP: polls with live results from your agent"
+  ask: "Make an Artifacts poll for the team to pick the offsite date, and keep the votes in a sheet."
+pdf:
+  title: "PDF MCP: PDFs your team and agent comment on"
+  ask: "Put the signed contract PDF in the space and summarize its payment terms in a comment on page 3."
+calendar:
+  title: "Calendar MCP: shared calendars your AI agent fills in"
+  ask: "Make an Artifacts calendar of every launch event and webinar through March, from the marketing plan."
+kanban:
+  title: "Kanban MCP: boards your AI agent builds from your data"
+  ask: "Make an Artifacts Kanban board of the hiring pipeline from the candidates database, one column per stage."
+database:
+  title: "Database MCP: Airtable-style tables your agent builds"
+  ask: "Build an Artifacts database for our CRM: companies, contacts and deals, linked to each other."
+timeline:
+  title: "AI timeline generator: roadmaps your agent builds"
+  ask: "Make an Artifacts roadmap for the Q1 launch: phases, owners, milestones and what waits on what."
+compare:
+  title: "AI comparison tables: options side by side, by agent"
+  ask: "Compare these four CRM tools in Artifacts on price, seats, integrations and support, with a verdict."
+catalog:
+  title: "Product catalog MCP: real products your agent finds"
+  ask: "Make an Artifacts product catalog of 20 office chairs under $500, with photos, prices and ratings."
+whiteboard:
+  title: "Whiteboard MCP: a shared canvas your AI agent draws on"
+  ask: "Make an Artifacts whiteboard for the retro: three sections and sticky notes from this week's comments."
+design:
+  title: "Design MCP: landing pages and app screens by your agent"
+  ask: "Design the launch campaign in Artifacts: a landing hero, three social posts and a phone screen."
+diagram:
+  title: "AI diagram generator: flowcharts and architectures"
+  ask: "Draw an Artifacts diagram of how an order moves through our system, from checkout to delivery."
+dashboard:
+  title: "Dashboard MCP: live dashboards your agent builds"
+  ask: "Build an Artifacts dashboard of cash and runway from the operating model sheet, with the burn by month."
+  more: dashboard
+stock:
+  title: "Stock chart MCP: live prices your agent charts"
+  ask: "Make an Artifacts stock chart of our five listed peers since January, with a table under it."
+media:
+  title: "Video review MCP: comment on videos with your agent"
+  ask: "Put the launch film in the space and leave a comment at each moment where the captions run late."
+scene:
+  title: "3D scene MCP: interactive 3D your AI agent builds"
+  ask: "Build an Artifacts 3D scene of the warehouse floor: racks, loading docks and a forklift path."
+map:
+  title: "Map MCP: maps with pins and cards from your AI agent"
+  ask: "Make an Artifacts map of the eight cities on our shortlist, with rent and headcount on each card."
+weather:
+  title: "Weather map MCP: 10-day forecasts your agent maps"
+  ask: "Make an Artifacts weather map of our five warehouse cities for the next ten days."
+page:
+  title: "Web page MCP: calculators and tools your agent builds"
+  ask: "Build an Artifacts page with a working savings calculator for the pricing page."
+code:
+  title: "Code MCP: files your team and agent edit and review"
+  ask: "Put the rate-shopping module in Artifacts with its tests, so the team can review the diff."
+prototype:
+  title: "AI prototype builder: clickable app prototypes"
+  ask: "Prototype the mobile checkout in Artifacts: cart, address, payment and confirmation screens that click through."
+website:
+  title: "AI website builder: landing pages your agent builds"
+  ask: "Build a landing page in Artifacts for the Flow 3.0 launch, with pricing and a sign-up form."
+page-design:
+  title: "Page design guide: how agents design working pages"
+  ask: "Restyle the savings calculator page in Artifacts on our brand, with clearer type and spacing."
+page-games:
+  title: "AI game maker: browser games your agent builds"
+  ask: "Build a quiz game in Artifacts on our product's features, with a score and a timer."
+page-3d:
+  title: "3D web pages: Three.js pages your agent builds"
+  ask: "Build an Artifacts page that shows our product in 3D, which people can turn around and zoom into."
+page-simulations:
+  title: "Simulation builder: interactive simulations by agent"
+  ask: "Build an Artifacts page that simulates queue times at the help desk as staffing changes."
+page-art:
+  title: "Generative art pages: canvas art your agent codes"
+  ask: "Make an Artifacts page of generative art in our brand colors for the event screen."
+collaboration:
+  title: "Team work with AI agents: share, comment, @mention"
+  ask: "Share the Q3 space with finance as commenters, and answer the open comments on the forecast sheet."

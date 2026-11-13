@@ -5,6 +5,11 @@ snippet: "Build a customer onboarding plan your team can run: map the flow, find
 category: Use case
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/timeline
+  - /docs/artifacts/calendar
+  - /roles/customer-service-representative
+  - /industries/operations
 ---
 
 Most customer onboarding plans are a document nobody opens after the kickoff. A plan that works is something the team uses every day: a map of the steps, a calendar of who is meeting whom, and one page customers go to.

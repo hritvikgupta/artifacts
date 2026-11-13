@@ -1,10 +1,15 @@
 ---
 title: "What Is an MCP Server? A Guide for Claude Code and Codex Users"
+seo_title: "What Is an MCP Server? A Guide for Claude Code"
 description: "MCP servers explained in plain language: what the Model Context Protocol is, remote and local servers, how Claude Code and Codex connect to them, scopes and trust, sign-in, limits, and how to keep agents safe."
 snippet: "What an MCP server is, in plain language: the Model Context Protocol, remote and local servers, how Claude Code and Codex connect, and safety."
 category: Explainer
 published: 2026-10-28
 updated: 2026-10-28
+related:
+  - /mcp
+  - /docs/reference
+  - /docs/quickstart
 sources:
   - title: What is the Model Context Protocol? (modelcontextprotocol.io)
     url: https://modelcontextprotocol.io/docs/getting-started/intro

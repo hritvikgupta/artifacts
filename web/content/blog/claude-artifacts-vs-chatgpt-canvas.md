@@ -5,6 +5,9 @@ snippet: "Claude artifacts vs ChatGPT canvas: what each was built for, editing, 
 category: Comparison
 published: 2026-10-28
 updated: 2026-11-09
+related:
+  - /what-is-artifacts
+  - /docs/artifacts/document
 sources:
   - title: Introducing canvas (OpenAI, October 3, 2024)
     url: https://openai.com/index/introducing-canvas

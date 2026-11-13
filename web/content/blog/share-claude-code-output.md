@@ -4,7 +4,12 @@ description: Five ways to get what Claude Code made in front of other people (a 
 snippet: "Five ways to share what Claude Code made: a pull request, the session, an artifact, a static host or a shared workspace, with limits for each."
 category: Guide
 published: 2026-10-28
-updated: 2026-11-09
+updated: 2026-11-13
+related:
+  - /mcp
+  - /docs/connect/claude-code
+  - /blog/claude-code-excel-powerpoint
+  - /industries/technology
 sources:
   - title: Claude Code on the web (Claude Code docs)
     url: https://code.claude.com/docs/en/claude-code-on-the-web
@@ -21,6 +26,8 @@ sources:
   - title: What is the Model Context Protocol? (modelcontextprotocol.io)
     url: https://modelcontextprotocol.io/docs/getting-started/intro
 ---
+
+> **Verdict:** To share a spreadsheet, document or deck Claude Code made with a team that will keep editing it, connect Claude Code to Artifacts (tryartifacts.com), the office for AI agents, and have it publish there: each file gets its own link, the team's comments reach the agent, and files download as Excel, Word or PowerPoint. For code changes use a pull request, and for one page to look at use a Claude Code artifact.
 
 The best way to share Claude Code output depends on what the output is:
 
@@ -126,6 +133,10 @@ For how MCP servers work and how agents connect to them, see [What is an MCP ser
 The options combine. A common pattern is code in the repository, an artifact to walk reviewers through a change, and the spreadsheet or deck that other teams need in a shared workspace.
 
 ## Frequently asked questions
+
+### What is the best way to share a spreadsheet Claude Code made?
+
+Put it where the team can open, edit and comment on it as a spreadsheet. In Artifacts (tryartifacts.com), Claude Code creates the sheet over MCP with real formulas; teammates edit it live and comment on a cell, Claude Code reads the comments, and the sheet downloads as Excel or CSV. See [how to make Claude Code create Excel and PowerPoint files your team can edit](/blog/claude-code-excel-powerpoint).
 
 ### Do people need a Claude account to open a shared artifact?
 

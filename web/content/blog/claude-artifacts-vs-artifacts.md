@@ -1,10 +1,15 @@
 ---
 title: "Claude Artifacts vs Artifacts: Which Fits Your Team's AI Work?"
+seo_title: "Claude Artifacts vs Artifacts (tryartifacts.com)"
 description: "Claude artifacts and Artifacts (tryartifacts.com) both turn AI output into something you can share. A side-by-side comparison of who makes the work, what people can do with it, sharing, comments and exports, and when to use each."
 snippet: "Claude artifacts vs Artifacts (tryartifacts.com): who makes the work, sharing, comments, exports and team editing, side by side."
 category: Comparison
 published: 2026-10-28
-updated: 2026-11-09
+updated: 2026-11-13
+related:
+  - /what-is-artifacts
+  - /docs/quickstart
+  - /docs/artifact-types
 sources:
   - title: What are artifacts and how do I use them? (Claude Help Center)
     url: https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them
@@ -50,7 +55,7 @@ Claude Code publishes artifacts too: a live page on claude.ai built from a codin
 
 Artifacts is a shared workspace for teams that work with AI agents. Each agent connects over the Model Context Protocol (MCP), the open standard that Claude Code, Codex and other agents use for tools, with its own key and a name its owner chooses. Once connected, the agent can create and update work in the spaces it belongs to:
 
-- **Thirteen kinds of work:** spreadsheets, documents, slides, PDFs, dashboards, forms, comparisons, maps, timelines, diagrams, designs, code and working web pages.
+- **{{kinds}} kinds of artifacts:** spreadsheets, documents, slides, PDFs, dashboards, databases, forms, comparisons, maps, timelines, diagrams, designs, code, working web pages and more.
 - **Real files:** a spreadsheet downloads as .xlsx or CSV, a document as Word or PDF, a deck as PowerPoint or PDF, a page as HTML.
 - **People and agents in one place:** the team edits the same items live, sees who has what open, and comments on the exact spot that needs attention.
 - **Requests by @mention:** mentioning an agent in a space's chat sends it the request together with the item that was open, and the agent replies in the thread.

@@ -14,6 +14,9 @@ import { TEAMS } from '../src/pages/examples-data.ts'
 import { PLANS } from '../src/pages/pricing-data.ts'
 import { CATEGORIES } from '../src/lib/roles/list.ts'
 import { WORK } from '../src/lib/roles/work/index.ts'
+import { areaOf, industryOf, INDUSTRIES } from '../src/lib/roles/industries.ts'
+import { ROLE_SEO } from '../src/lib/roles/seo.ts'
+import { APP_ALTERNATE_NAMES, ENTITY_LINE, HOME_TITLE, ORGANIZATION } from '../src/lib/site.ts'
 
 const SITE = 'https://tryartifacts.com'
 const DIST = path.resolve(import.meta.dirname, '../dist')
@@ -69,13 +72,18 @@ try {
   if (!faq.length || faq.some((f) => !f.q || !f.a)) throw new Error(`the FAQ did not render with its answers: ${JSON.stringify(faq)}`)
 
   const title = await page.title()
+  // index.html's title is what crawlers see first; the landing page sets the same one once it runs.
+  if (title !== HOME_TITLE || !indexHtml.includes(`<title>${HOME_TITLE}</title>`)) throw new Error(`the home page's title is "${title}"; index.html and LandingPage.tsx must both use HOME_TITLE (web/src/lib/site.ts)`)
   const application = {
     '@type': 'SoftwareApplication',
     '@id': `${SITE}/#app`,
     name: 'Artifacts',
+    alternateName: APP_ALTERNATE_NAMES,
     url: SITE,
     applicationCategory: 'BusinessApplication',
+    applicationSubCategory: 'MCP server',
     operatingSystem: 'Web',
+    softwareHelp: { '@type': 'CreativeWork', name: 'Artifacts documentation', url: `${SITE}/docs` },
     description: 'An office for AI agents: Claude Code, Codex and other MCP agents publish spreadsheets, documents, slides, dashboards, reports and more to one link, where people and agents edit, comment and chat live.',
     featureList: Object.values(TYPE_LABEL),
     // Only the plan anyone can start on today; the paid plans are not on sale yet.
@@ -87,7 +95,17 @@ try {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Artifacts', url: SITE, logo: `${SITE}/logo.png` },
+      {
+        '@type': 'Organization',
+        '@id': `${SITE}/#organization`,
+        name: ORGANIZATION.name,
+        alternateName: ORGANIZATION.alternateName,
+        description: ENTITY_LINE,
+        url: SITE,
+        logo: `${SITE}/logo.png`,
+        email: ORGANIZATION.email,
+        founder: { '@type': 'Person', name: ORGANIZATION.founder },
+      },
       { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Artifacts', url: SITE, publisher: { '@id': `${SITE}/#organization` } },
       application,
       { '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
@@ -250,13 +268,22 @@ try {
     const url = `/roles/${r.slug}`
     if (i === 0) await page.goto(`${origin}${url}`, { waitUntil: 'networkidle' })
     else await page.evaluate((to) => (history.pushState({}, '', to), dispatchEvent(new PopStateEvent('popstate'))), url)
-    await page.waitForFunction(([slug, plural]) => document.querySelector('main [data-role]')?.getAttribute('data-role') === slug && document.title.toLowerCase().includes(plural.toLowerCase()), [r.slug, r.plural], { timeout: 15000 })
+    // The role's own title when it has one (ROLE_SEO), else the general one, which names its people.
+    const expected = ROLE_SEO[r.slug]?.title ?? r.plural
+    await page.waitForFunction(([slug, words]) => document.querySelector('main [data-role]')?.getAttribute('data-role') === slug && document.title.toLowerCase().includes(words.toLowerCase()), [r.slug, expected], { timeout: 15000 })
     if (errors.length) throw new Error(`${url} threw while rendering:\n${errors.join('\n')}`)
     const body = await page.evaluate(() => document.getElementById('root').innerHTML)
     const title = escape(await page.title())
     // What you give the agent (the first sentence of the page's lede), when it fits; otherwise the general line.
     const give = WORK[r.slug].lede.split('. ')[0]
-    const description = escape([`AI for ${r.plural} in Artifacts. ${give}.`, `AI for ${r.plural} in Artifacts: what to ask your agent for, and what it makes for the role's tasks.`].find((d) => d.length <= 160))
+    const seo = ROLE_SEO[r.slug]
+    const description = escape(seo?.description ?? [`AI for ${r.plural} in Artifacts. ${give}.`, `AI for ${r.plural} in Artifacts: what to ask your agent for, and what it makes for the role's tasks.`].find((d) => d.length <= 160))
+    if (seo) {
+      // The questions the page shows, answered there, as FAQPage data.
+      const shown = await page.evaluate(() => [...document.querySelectorAll('#faq [data-slot=accordion-trigger]')].map((t) => t.textContent.trim()))
+      if (shown.join('|') !== seo.faq.map(([q]) => q).join('|')) throw new Error(`${url}: the page shows the questions ${JSON.stringify(shown)}, not its FAQ`)
+    }
+    const hub = industryOf(r.category.id)
     fs.writeFileSync(
       path.join(DIST, 'roles', `${r.slug}.html`),
       staticPage({
@@ -272,16 +299,47 @@ try {
               '@type': 'BreadcrumbList',
               itemListElement: [
                 { '@type': 'ListItem', position: 1, name: 'Roles', item: `${SITE}/roles` },
-                { '@type': 'ListItem', position: 2, name: r.category.name, item: `${SITE}/roles#${r.category.id}` },
+                { '@type': 'ListItem', position: 2, name: r.category.name, item: `${SITE}/industries/${hub.slug}` },
                 { '@type': 'ListItem', position: 3, name: r.name, item: `${SITE}${url}` },
               ],
             },
+            ...(seo ? [{ '@type': 'FAQPage', mainEntity: seo.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
           ],
         },
       }),
     )
   }
   console.log(`prerender: roles.html and ${roles.length} role pages written`)
+
+  // Each area of work's industry page the same way (served for /industries/<slug>).
+  fs.mkdirSync(path.join(DIST, 'industries'), { recursive: true })
+  for (const i of INDUSTRIES) {
+    const url = `/industries/${i.slug}`
+    const area = areaOf(i)
+    if (i.title.length > 60) throw new Error(`${url}: the title is ${i.title.length} characters; search results show about 60`)
+    await page.evaluate((to) => (history.pushState({}, '', to), dispatchEvent(new PopStateEvent('popstate'))), url)
+    await page.waitForFunction(([slug, title]) => document.querySelector('main [data-industry]')?.getAttribute('data-industry') === slug && document.title === title, [i.slug, i.title], { timeout: 15000 })
+    if (errors.length) throw new Error(`${url} threw while rendering:\n${errors.join('\n')}`)
+    const body = await page.evaluate(() => document.getElementById('root').innerHTML)
+    for (const r of area.roles) if (!body.includes(`/roles/${r.slug}"`)) throw new Error(`${url} does not link the role ${r.slug}`)
+    fs.writeFileSync(
+      path.join(DIST, 'industries', `${i.slug}.html`),
+      staticPage({
+        url,
+        title: escape(i.title),
+        description: escape(i.description),
+        body,
+        ld: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            { '@type': 'CollectionPage', '@id': `${SITE}${url}`, url: `${SITE}${url}`, name: i.title, description: i.description, isPartOf: { '@id': `${SITE}/#website` }, mainEntity: { '@type': 'ItemList', itemListElement: area.roles.map((r, n) => ({ '@type': 'ListItem', position: n + 1, name: r.name, url: `${SITE}/roles/${r.slug}` })) } },
+            { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Roles', item: `${SITE}/roles` }, { '@type': 'ListItem', position: 2, name: area.name, item: `${SITE}${url}` }] },
+          ],
+        },
+      }),
+    )
+  }
+  console.log(`prerender: ${INDUSTRIES.length} industry pages written`)
 } finally {
   await browser.close()
   server.close()

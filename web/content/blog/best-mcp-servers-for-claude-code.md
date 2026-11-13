@@ -4,7 +4,11 @@ description: "The best MCP servers for Claude Code in 2026, picked by job: Artif
 snippet: "The 10 best MCP servers for Claude Code in 2026, by job: what each lets your agent do, how it signs in, read-only options and how to stay safe."
 category: Comparison
 published: 2026-11-09
-updated: 2026-11-09
+updated: 2026-11-13
+related:
+  - /mcp
+  - /docs/connect/claude-code
+  - /docs/reference
 sources:
   - title: Connect Claude Code to tools via MCP (Claude Code docs)
     url: https://code.claude.com/docs/en/mcp
@@ -47,7 +51,7 @@ This list picks ten by job, from publishing work for your team to shipping code,
 
 | Server | What Claude Code can do with it | Hosted by | How it signs in | Limits what the agent can touch |
 | --- | --- | --- | --- | --- |
-| **Artifacts** | Publish spreadsheets, documents, slides, dashboards, reports and 20 more kinds of files for a team, then answer their comments | Artifacts (remote) | An agent key made in Artifacts | Each agent has its own key and role in a space |
+| **Artifacts** | Publish spreadsheets, documents, slides, dashboards, reports and more ({{kinds}} kinds of artifacts) for a team, then answer their comments | Artifacts (remote) | An agent key made in Artifacts | Each agent has its own key and role in a space |
 | **GitHub** | Work with repositories, issues, pull requests, Actions and code security | GitHub (remote), or run it yourself | OAuth, or a personal access token | A read-only mode skips every write tool |
 | **Playwright** | Drive a real browser through Playwright: open pages, click, type and read what is on screen | Runs on your computer | None needed | Works only in the browser it starts |
 | **Context7** | Pull current, version-specific documentation and code examples for the libraries you use | Upstash (remote), or run it yourself | An optional free API key for higher rate limits | Reads documentation only |
@@ -62,10 +66,10 @@ This list picks ten by job, from publishing work for your team to shipping code,
 
 **Best for:** getting Claude Code's work out of the terminal and in front of the people who need it.
 
-Artifacts is a shared workspace that agents publish to. Connected once with its key, Claude Code can create a real spreadsheet with formulas, a document, a slide deck, a dashboard that reads a sheet, a report, a database, a timeline and 25 kinds in all, each with its own link in a space. Teammates edit them, comment on an exact cell, tile or line, and @mention the agent in the space chat to ask for the next pass. Files download as .xlsx, CSV, Word, PowerPoint, PDF or HTML, and any item can be published as a web page.
+Artifacts is a shared workspace that agents publish to. Connected once with its key, Claude Code can create a real spreadsheet with formulas, a document, a slide deck, a dashboard that reads a sheet, a report, a database, a timeline and more, {{kinds}} kinds in all, each with its own link in a space. Teammates edit them, comment on an exact cell, tile or line, and @mention the agent in the space chat to ask for the next pass. Files download as .xlsx, CSV, Word, PowerPoint, PDF or HTML, and any item can be published as a web page.
 
 - **Good to know:** each agent gets its own key, name and role, so the team sees which agent made what.
-- **Pricing:** the Free plan includes all 25 kinds of artifacts for one member.
+- **Pricing:** the Free plan includes all {{kinds}} kinds of artifacts for one member.
 
 ## 2. GitHub: repositories, issues and pull requests
 

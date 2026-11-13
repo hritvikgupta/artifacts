@@ -7,6 +7,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { type Actor, actorFromApiKey } from '../auth.ts'
+import { registerAppTools } from './tools/apps.ts'
 import { registerAssetTools } from './tools/assets.ts'
 import { registerBrandTools } from './tools/brands.ts'
 import { registerChatTools } from './tools/chat.ts'
@@ -68,6 +69,21 @@ quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
+You have two kinds of tools. Artifacts' own tools (everything not named composio_) work on spaces and their items: a sheet,
+a document, a deck, a database in a space. The composio_ tools work in the person's own outside apps, which they connect
+in Tool kit (${PUBLIC_URL}/toolkit) through Composio: Gmail, Outlook, Google Sheets, Google Drive, Docs and Calendar, Excel,
+OneDrive, SharePoint, Slack, Teams, Notion, Salesforce, HubSpot, QuickBooks, Jira, GitHub, Airtable and the rest.
+Tell them apart by what the person names: "the sheet", "this report", "the Q3 sheet in the space" are Artifacts items;
+"my Google Sheet", "our Excel file on OneDrive", "my inbox", "our Salesforce", "the Slack channel" are their apps.
+For an app: composio_list_apps says which are connected, composio_search_tools finds the tools for the job (with their
+schemas; composio_get_tool_schemas for any it gives as references only), composio_execute_tool runs one with their account.
+Use that to read data from their apps into the items you make: read the rows, emails or records with composio_ tools,
+then write them into the Artifacts item with its own tools (a Google Sheet's rows become an Artifacts sheet with sheet_
+tools; deals from Salesforce become a database table or a report's numbers), and say where the data came from.
+Never edit an Artifacts item with composio_ tools, nor the person's apps with Artifacts' tools. If the app they name is
+not connected, say so and give them the Tool kit link; you cannot connect it. Act in their apps (send, post, change,
+delete) only when they asked for that.
+
 Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, reports, prototype, website, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, wikis, whiteboards, invoices, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
 render_compare, render_dashboard, render_report, render_form, render_diagram, render_timeline, render_database, render_catalog, render_kanban, render_poll, render_calendar, render_media, render_scene, render_weather_map, render_stock_chart, render_wiki, render_whiteboard, render_invoice, render_page, check_sheet) before you hand it over. Work you have not checked is not finished.
@@ -77,7 +93,7 @@ Pick the item by what the person asked for, in their words: "a design" (a visual
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
   guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, stocks: registerStockTools, invoices: registerInvoiceTools, pdfs: registerPdfTools,
-  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools, whiteboards: registerWhiteboardTools, reports: registerReportTools, templates: registerTemplateTools,
+  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools, whiteboards: registerWhiteboardTools, reports: registerReportTools, templates: registerTemplateTools, apps: registerAppTools,
 }
 
 /** Folio's MCP server for one caller, with all its tools. */

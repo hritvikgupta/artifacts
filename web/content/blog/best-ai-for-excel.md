@@ -5,6 +5,10 @@ snippet: "The best AI for Excel in 2026 compared: building spreadsheets, formula
 category: Comparison
 published: 2026-11-10
 updated: 2026-11-10
+related:
+  - /docs/artifacts/spreadsheet
+  - /blog/google-sheets-excel-mcp
+  - /industries/finance
 sources:
   - title: Agent Mode in Excel is now generally available on desktop (Microsoft Excel blog)
     url: https://techcommunity.microsoft.com/blog/excelblog/agent-mode-in-excel-is-now-generally-available-on-desktop/4457408

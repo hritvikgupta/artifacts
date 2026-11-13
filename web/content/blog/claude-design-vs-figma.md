@@ -5,6 +5,9 @@ snippet: "Claude Design vs Figma: design systems, sharing, exports, code and pri
 category: Comparison
 published: 2026-11-05
 updated: 2026-11-05
+related:
+  - /docs/artifacts/design
+  - /roles/ux-designer
 sources:
   - title: Introducing Claude Design by Anthropic Labs (Anthropic)
     url: https://www.anthropic.com/news/claude-design-anthropic-labs

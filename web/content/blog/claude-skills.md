@@ -5,6 +5,9 @@ snippet: "Claude Skills explained: what a skill is, how Claude loads it, how to 
 category: Explainer
 published: 2026-11-10
 updated: 2026-11-10
+related:
+  - /docs/artifact-types
+  - /docs/connect/claude-code
 sources:
   - title: What are skills? (Claude Help Center)
     url: https://support.claude.com/en/articles/12512176-what-are-skills
