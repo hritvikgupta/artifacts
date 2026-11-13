@@ -11,10 +11,10 @@ export type Region = { label: string; x: number; y: number; w: number; h: number
 type Prepared = { parts: SwarmPart[]; undo: () => void }
 
 /**
- * While `active`, `root` is built by the swarm once a third of it is on screen. `prepare` hides what
- * will be built (before the page paints, so it never shows first) and names the parts; what it
- * changed is undone when the build ends or `active` turns off. Each time `active` turns on, it is
- * built again.
+ * While `active`, `root` is built by the swarm each time a third of it comes on screen: once it has
+ * left the screen entirely, it is hidden again, so scrolling back plays the build again. `prepare`
+ * hides what will be built (before the page paints, so it never shows first) and names the parts;
+ * what it changed is undone when a build ends or `active` turns off. Picking a tab builds it again too.
  */
 export function useSwarmReveal(root: RefObject<HTMLElement | null>, active: boolean, ink: string, prepare: (root: HTMLElement) => Prepared) {
   const latest = useRef(prepare)
@@ -22,27 +22,46 @@ export function useSwarmReveal(root: RefObject<HTMLElement | null>, active: bool
   useLayoutEffect(() => {
     const el = root.current
     if (!active || !el) return
-    const { parts, undo } = latest.current(el)
-    let stop: (() => void) | null = null
-    let finished = false
-    const finish = () => {
-      if (finished) return
-      finished = true
-      seen.disconnect()
-      undo()
+    // One round: hidden and waiting, then built while on screen, then shown as it is.
+    let round: { parts: SwarmPart[]; undo: () => void; stop: (() => void) | null; over: boolean } | null = null
+    const ready = () => {
+      const { parts, undo } = latest.current(el)
+      round = { parts, undo, stop: null, over: false }
     }
+    const end = (r: NonNullable<typeof round>) => {
+      if (r.over) return
+      r.over = true
+      r.undo()
+    }
+    ready()
     const seen = new IntersectionObserver(
       (entries) => {
-        if (stop || !entries.some((e) => e.intersectionRatio >= 0.33)) return
-        stop = buildWithSwarm(el, parts, ink, finish, false)
+        const e = entries[entries.length - 1]
+        if (!e) return
+        if (!e.isIntersecting) {
+          // Gone from the screen after it was built (or while it was being built): hide it again for next time.
+          if (round && (round.stop || round.over)) {
+            const r = round
+            r.stop?.()
+            end(r)
+            ready()
+          }
+          return
+        }
+        if (round && !round.stop && !round.over && e.intersectionRatio >= 0.33) {
+          const r = round
+          r.stop = buildWithSwarm(el, r.parts, ink, () => end(r), false)
+        }
       },
-      { threshold: [0.33] },
+      { threshold: [0, 0.33] },
     )
     seen.observe(el)
     return () => {
       seen.disconnect()
-      stop?.()
-      finish()
+      if (round) {
+        round.stop?.()
+        end(round)
+      }
     }
   }, [root, active, ink])
 }
