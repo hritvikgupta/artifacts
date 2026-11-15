@@ -272,6 +272,7 @@ function partNames(item: Item): string[] {
     compare: [],
     map: [],
     diagram: [],
+    workflow: [],
     timeline: [],
     catalog: [],
     database: ['database'],
@@ -489,6 +490,7 @@ export async function copyPublished(item: Item, spaceId: string, actor: Actor): 
     case 'compare':
     case 'map':
     case 'diagram':
+    case 'workflow':
     case 'timeline':
     case 'catalog':
     case 'media':

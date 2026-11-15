@@ -40,10 +40,12 @@ import { helperConnected } from '../presence.ts'
 import { selectionForPrompt } from '../selection.ts'
 import { webSearch } from './web.ts'
 
-const MODEL = 'thinkingmachines/inkling-2-small'
+export const MODEL = 'thinkingmachines/inkling-2-small'
 // Inkling 2 Small through OpenRouter. The key is read on each request (server/.env.local), not when this file loads.
-const openrouter = createOpenAICompatible({
+// The model takes a JSON Schema for its answer (OpenRouter lists structured_outputs for it): a workflow's agent block returns its typed output through that.
+export const openrouter = createOpenAICompatible({
   name: 'openrouter',
+  supportsStructuredOutputs: true,
   baseURL: 'https://openrouter.ai/api/v1',
   includeUsage: true,
   fetch: (url, init) => {
@@ -175,7 +177,7 @@ function mcpOutput(result: { content?: unknown; isError?: unknown; structuredCon
 }
 
 /** All of Folio's MCP tools, in process, as this turn's asker. */
-async function folioTools(actor: Actor, pictures: Map<string, FilePart[]>) {
+export async function folioTools(actor: Actor, pictures: Map<string, FilePart[]>) {
   const server = folioMcpServer(actor)
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair()
   await server.connect(serverSide)

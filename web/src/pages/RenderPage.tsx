@@ -16,6 +16,7 @@ import { PollView } from '@/components/space/PollView'
 import { FormView } from '@/components/space/FormView'
 import { DiagramView } from '@/components/space/DiagramView'
 import { TimelineView } from '@/components/space/TimelineView'
+import { WorkflowView } from '@/components/space/WorkflowView'
 import { api, type SpaceDetail, type Thread } from '@/lib/api'
 
 const noop = () => {}
@@ -39,7 +40,7 @@ export function RenderPage() {
   const [ready, setReady] = useState(false)
   // Views that load their own data (a dashboard's numbers) say when they have it.
   const [viewReady, setViewReady] = useState(false)
-  const ownData = item?.type === 'wiki' || item?.type === 'whiteboard' || item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather' || item?.type === 'stock' || item?.type === 'invoice'
+  const ownData = item?.type === 'wiki' || item?.type === 'whiteboard' || item?.type === 'dashboard' || item?.type === 'form' || item?.type === 'diagram' || item?.type === 'timeline' || item?.type === 'database' || item?.type === 'kanban' || item?.type === 'calendar' || item?.type === 'poll' || item?.type === 'media' || item?.type === 'scene' || item?.type === 'weather' || item?.type === 'stock' || item?.type === 'invoice' || item?.type === 'workflow'
   const onReady = useCallback(() => setViewReady(true), [])
 
   useEffect(() => {
@@ -91,6 +92,10 @@ export function RenderPage() {
         <Suspense fallback={null}>
           <WhiteboardView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render area={params.get('area')} onReady={onReady} />
         </Suspense>
+      ) : item.type === 'workflow' ? (
+        <div className="h-svh">
+          <WorkflowView item={item} role="view" render onReady={onReady} initialBlock={params.get('block') ?? undefined} />
+        </div>
       ) : item.type === 'catalog' ? (
         <ProductsView item={item} role="view" threads={itemThreads} activeThreadId={null} onFocusThread={noop} onSelection={noop} render initialProduct={params.get('product') ?? undefined} />
       ) : (

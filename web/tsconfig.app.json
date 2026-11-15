@@ -15,7 +15,21 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
-    "paths": { "@/*": ["./src/*"], "@shared/*": ["../shared/*"] },
+    "paths": {
+      "@/*": ["./src/*"],
+      "@shared/*": ["../shared/*"],
+      "@sim/workflow-renderer/workflow-type": ["./src/vendor/sim/workflow-renderer/workflow-type.tsx"],
+      "@sim/workflow-renderer/tile-icon-color": ["./src/vendor/sim/workflow-renderer/lib/tile-icon-color.ts"],
+      "@sim/workflow-renderer/formatted-text": ["./src/vendor/sim/workflow-renderer/formatted-text.tsx"],
+      "@sim/workflow-renderer": ["./src/vendor/sim/workflow-renderer/index.ts"],
+      "@sim/workflow-types/*": ["./src/vendor/sim/workflow-types/*"],
+      "@sim/emcn/icons": ["./src/vendor/sim/emcn/icons/index.ts"],
+      "@sim/emcn": ["./src/vendor/sim/emcn/index.ts"],
+      "@sim/utils/*": ["./src/vendor/sim/utils/*"],
+      "#menu-styles": ["./src/vendor/sim/emcn/components/dropdown-menu/styles.ts"],
+      "#chip-chrome": ["./src/vendor/sim/emcn/components/chip/chrome.ts"],
+      "#cn": ["./src/vendor/sim/emcn/lib/cn.ts"]
+    },
 
     /* Linting */
     "noUnusedLocals": true,

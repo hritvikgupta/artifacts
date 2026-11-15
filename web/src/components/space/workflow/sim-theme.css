@@ -1,0 +1,179 @@
+/*
+ * The look Sim's workflow canvas (src/vendor/sim) expects, with Sim's own values (its app/_styles/globals.css,
+ * commit 50dd74c0): the colours its cards, chips, tooltips and popovers read, its extra text sizes and
+ * shadows, and its two variants. Set on the page, since Sim's tooltips and popovers open on <body>; the
+ * two names Artifacts also uses (--border, --white) and the two text sizes Sim sets differently are set
+ * only inside the canvas (.sim-canvas).
+ */
+@custom-variant hover-hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+@theme inline {
+  --text-micro: 10px;
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-md: 16px;
+  --radius-xs: 2px;
+  --shadow-subtle: var(--shadow-subtle);
+  --shadow-medium: var(--shadow-medium);
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-card: var(--shadow-card);
+  --animate-ring-pulse: ring-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes ring-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px var(--border-success);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--border-success);
+  }
+}
+
+:root {
+  --brand: #33c482;
+  --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+  --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.11);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --badge-amber-bg: #fde68a;
+  --badge-amber-text: #a16207;
+  --badge-blue-bg: #bfdbfe;
+  --badge-blue-secondary-bg: #bae6fd;
+  --badge-blue-secondary-text: #0369a1;
+  --badge-blue-text: #1d4ed8;
+  --badge-cyan-bg: #cffafe;
+  --badge-cyan-text: #0891b2;
+  --badge-error-bg: #fecaca;
+  --badge-error-text: #dc2626;
+  --badge-gray-bg: #e7e5e4;
+  --badge-gray-text: #57534e;
+  --badge-orange-bg: #fed7aa;
+  --badge-orange-text: #c2410c;
+  --badge-pink-bg: #fbcfe8;
+  --badge-pink-text: #be185d;
+  --badge-purple-bg: #e9d5ff;
+  --badge-purple-text: #7c3aed;
+  --badge-success-bg: #bbf7d0;
+  --badge-success-text: #15803d;
+  --badge-teal-bg: #99f6e4;
+  --badge-teal-text: #0f766e;
+  --bg: #fefefe;
+  --border-1: #d8d8d8;
+  --border-inverted: #363636;
+  --border-success: #e0e0e0;
+  --brand-accent: #33c482;
+  --brand-accent-hover: #2dac72;
+  --brand-secondary: #33b4ff;
+  --code-bg: #f5f5f5;
+  --code-foreground: #1a1a1a;
+  --code-line-number: #737373;
+  --highlight-search-active: #f6ad55;
+  --selection-bg: #add6ff;
+  --selection-dark: #264f78;
+  --surface-1: #fbfbfb;
+  --surface-2: #ffffff;
+  --surface-3: #f7f7f7;
+  --surface-4: #f5f5f5;
+  --surface-5: #f3f3f3;
+  --surface-6: #e5e5e5;
+  --surface-active: #ececec;
+  --surface-hover: #f2f2f2;
+  --surface-inverted: #1b1b1b;
+  --surface-inverted-hover: #363636;
+  --text-body: #434343;
+  --text-error: #ef4444;
+  --text-icon: #5a5a5a;
+  --text-icon-muted: #5c5c5c;
+  --text-inverse: #ffffff;
+  --text-muted: #7a7a7a;
+  --text-muted-inverse: #a0a0a0;
+  --text-primary: #1a1a1a;
+  --text-secondary: #525252;
+  --text-subtle: #8c8c8c;
+  --text-tertiary: #5c5c5c;
+  --warning: #ea580c;
+  --workflow-edge: #e0e0e0;
+  --z-popover: 300;
+  --z-tooltip: 400;
+}
+
+.dark {
+  --badge-amber-bg: rgba(245, 158, 11, 0.2);
+  --badge-amber-text: #fcd34d;
+  --badge-blue-bg: rgba(59, 130, 246, 0.2);
+  --badge-blue-secondary-bg: rgba(51, 180, 255, 0.2);
+  --badge-blue-secondary-text: #7dd3fc;
+  --badge-blue-text: #93c5fd;
+  --badge-cyan-bg: rgba(14, 165, 233, 0.2);
+  --badge-cyan-text: #7dd3fc;
+  --badge-error-bg: #551a1a;
+  --badge-error-text: #fca5a5;
+  --badge-gray-bg: #3a3a3a;
+  --badge-gray-text: #a8a8a8;
+  --badge-orange-bg: rgba(249, 115, 22, 0.2);
+  --badge-orange-text: #fdba74;
+  --badge-pink-bg: rgba(236, 72, 153, 0.2);
+  --badge-pink-text: #f9a8d4;
+  --badge-purple-bg: rgba(168, 85, 247, 0.2);
+  --badge-purple-text: #d8b4fe;
+  --badge-success-bg: rgba(34, 197, 94, 0.2);
+  --badge-success-text: #86efac;
+  --badge-teal-bg: rgba(20, 184, 166, 0.2);
+  --badge-teal-text: #5eead4;
+  --bg: #1b1b1b;
+  --border-1: #444444;
+  --border-inverted: #3d3d3d;
+  --border-success: #575757;
+  --brand-accent: #33c482;
+  --brand-accent-hover: #2dac72;
+  --brand-secondary: #33b4ff;
+  --code-bg: #1f1f1f;
+  --code-foreground: #eeeeee;
+  --code-line-number: #a8a8a8;
+  --highlight-search-active: #f6ad55;
+  --selection-bg: #264f78;
+  --selection-dark: #264f78;
+  --surface-1: #1e1e1e;
+  --surface-2: #232323;
+  --surface-3: #242424;
+  --surface-4: #292929;
+  --surface-5: #363636;
+  --surface-6: #454545;
+  --surface-active: #2c2c2c;
+  --surface-hover: #262626;
+  --surface-inverted: #242424;
+  --surface-inverted-hover: #363636;
+  --text-body: #c1c1c1;
+  --text-error: #ef4444;
+  --text-icon: #969696;
+  --text-icon-muted: #949494;
+  --text-inverse: #1b1b1b;
+  --text-muted: #6e6e6e;
+  --text-muted-inverse: #b3b3b3;
+  --text-primary: #e6e6e6;
+  --text-secondary: #cccccc;
+  --text-subtle: #7d7d7d;
+  --text-tertiary: #b3b3b3;
+  --warning: #ff6600;
+  --workflow-edge: #454545;
+}
+
+.sim-canvas {
+  --text-xs: 11px;
+  --text-xs--line-height: 1.5;
+  --text-base: 15px;
+  --border: #d8d8d8;
+  --white: #ffffff;
+}
+
+.dark .sim-canvas {
+  --border: #444444;
+  --white: #ffffff;
+}

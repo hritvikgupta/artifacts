@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception'
 import { requireActor } from '../auth.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
 import { connectApp, disconnectApp, toolkitApps } from '../toolkit.ts'
+import { retryAppTriggers } from '../workflows/apps.ts'
 
 export const toolkitRoutes = new Hono()
 
@@ -20,7 +21,11 @@ toolkitRoutes.get('/toolkit', async (c) => {
   const actor = person(c)
   if (!process.env.COMPOSIO_API_KEY) return c.json({ ready: false, apps: [] })
   try {
-    return c.json({ ready: true, apps: await toolkitApps(actor.user.id) })
+    const apps = await toolkitApps(actor.user.id)
+    // Back from connecting an app: its events in this person's workflows switch on now.
+    const connected = apps.filter((a) => a.connection?.status === 'ACTIVE').map((a) => a.toolkit)
+    if (connected.length) void retryAppTriggers(actor.user.id, connected)
+    return c.json({ ready: true, apps })
   } catch (err) {
     throw failed(err)
   }

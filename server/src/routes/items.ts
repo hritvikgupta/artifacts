@@ -3,8 +3,21 @@ import fs from 'node:fs'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
+import { handlesOf, outputsOf, refName } from '../../../shared/workflow-blocks/index.ts'
+import { applyOps as applyWorkflowOps, saveWorkflow, workflowData } from '../workflows/workflow.ts'
+import { listRuns, resumeRun, startRun, stopRun } from '../workflows/runs.ts'
+import { listSkills, saveSkill } from '../workflows/skills.ts'
+import { db } from '../db.ts'
+import { fieldsOf as workflowFieldsOf, valuesOf as workflowValuesOf } from '../../../shared/workflow-blocks/index.ts'
+import { getSchedule, setPaused } from '../workflows/schedules.ts'
+import { webhookUrls } from '../workflows/webhooks.ts'
+import { appTriggerOf } from '../workflows/apps.ts'
+import { appConnected, appTools, appTriggerTypes } from '../toolkit.ts'
+import { pickChoices, pickersOf } from '../workflows/app-pickers.ts'
+import { PUBLIC_URL } from '../mcp/util.ts'
+import { CONNECT } from '../../../shared/toolkits.ts'
 import { requireActor } from '../auth.ts'
-import { createReportItem, createWhiteboardItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
+import { createReportItem, createWhiteboardItem, createWorkflowItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
 import { resolveReport } from '../reports/report.ts'
@@ -28,7 +41,7 @@ export const items = new Hono()
 
 items.post('/spaces/:id/items', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report', 'whiteboard']), title: z.string().max(200), parent: z.string().max(40).optional(), design_kind: z.enum(['prototype', 'website']).optional() }))
+  const b = await body(c, z.object({ type: z.enum(['sheet', 'doc', 'slides', 'design', 'map', 'compare', 'dashboard', 'form', 'diagram', 'timeline', 'code', 'page', 'database', 'catalog', 'kanban', 'poll', 'calendar', 'media', 'scene', 'weather', 'stock', 'invoice', 'wiki', 'report', 'whiteboard', 'workflow']), title: z.string().max(200), parent: z.string().max(40).optional(), design_kind: z.enum(['prototype', 'website']).optional() }))
   requireSpace(c.req.param('id'), actor, 'edit')
   const spaceId = c.req.param('id')
   const item =
@@ -80,6 +93,8 @@ items.post('/spaces/:id/items', async (c) => {
                                                   ? createReportItem(spaceId, actor, b.title)
                                                   : b.type === 'whiteboard'
                                                     ? createWhiteboardItem(spaceId, actor, b.title).item
+                                                    : b.type === 'workflow'
+                                                      ? createWorkflowItem(spaceId, actor, b.title)
                               : createSlidesItem(spaceId, actor, b.title)
   return c.json(item)
 })
@@ -343,6 +358,129 @@ items.post('/items/:id/products/ops', async (c) => {
   // The pages took a moment: the edits go on the list as it is now, so nothing saved meanwhile is lost.
   const now = productsData(requireItem(item.id, actor, 'edit').item)
   saveProducts(item, fillFromPages(now, productOps(now, b.ops), pages).data)
+  return c.json({ ok: true })
+})
+
+/** What people do on a workflow's canvas — move, add, change, connect, delete — applied to it as it is now. */
+items.post('/items/:id/workflow/ops', async (c) => {
+  const id = z.string().max(80)
+  const fields = z.record(z.string(), z.unknown())
+  const b = await body(c, z.object({
+    ops: z.array(z.discriminatedUnion('op', [
+      z.object({ op: z.literal('move'), id, x: z.number(), y: z.number() }),
+      z.object({ op: z.literal('add_block'), block: fields }),
+      z.object({ op: z.literal('change_block'), id, fields }),
+      z.object({ op: z.literal('delete_block'), id }),
+      z.object({ op: z.literal('add_edge'), edge: fields }),
+      z.object({ op: z.literal('delete_edge'), id }),
+      z.object({ op: z.literal('set_variables'), variables: z.array(z.object({ id: z.string().max(40), name: z.string().max(80), type: z.enum(['plain', 'number', 'boolean', 'object', 'array']), value: z.unknown() })).max(60) }),
+    ])).max(200),
+  }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
+  saveWorkflow(item, applyWorkflowOps(workflowData(item), b.ops))
+  return c.json({ ok: true })
+})
+
+/** A workflow as its page shows it: each block's outputs and handles, its schedule, and its last runs. */
+items.get('/items/:id/workflow', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
+  const d = workflowData(item)
+  return c.json({
+    description: d.description ?? '',
+    blocks: Object.fromEntries(Object.entries(d.blocks).map(([id, b]) => [id, { ...b, reference: refName(b.name), outputs: outputsOf(b), handles: handlesOf(b) }])),
+    edges: d.edges,
+    variables: d.variables ?? {},
+    // For the Workflow block and workflow tools: the space's other workflows and their Start inputs; for Agents: the skills.
+    workflows: (db.prepare("SELECT id, title FROM items WHERE space_id = ? AND type = 'workflow' AND id != ? ORDER BY title").all(item.space_id, item.id) as Array<{ id: string; title: string }>).map((w) => {
+      const start = Object.values(workflowData(requireItem(w.id, requireActor(c)).item).blocks).find((b) => b.type === 'start_trigger')
+      return { ...w, inputs: start ? workflowFieldsOf(workflowValuesOf(start).inputFormat).map((f) => ({ name: f.name, type: f.type })) : [] }
+    }),
+    skills: listSkills(item.space_id).map((s) => ({ id: s.id, name: s.name, description: s.description, builtin: !!s.builtin })),
+    // For an Agent's Artifacts: the space's items it can update (not workflows).
+    items: db.prepare("SELECT id, title, type FROM items WHERE space_id = ? AND type != 'workflow' ORDER BY title").all(item.space_id) as Array<{ id: string; title: string; type: string }>,
+    schedule: getSchedule(item.id),
+    // Each Webhook Trigger block's URL: block id → URL.
+    webhooks: webhookUrls(item.id),
+    // Each App trigger block's state in Composio: switched on (its trigger id), or why not.
+    appTriggers: Object.fromEntries(Object.values(d.blocks).filter((b) => b.type === 'app').map((b) => [b.id, appTriggerOf(item.id, b.id) ?? null])),
+    runs: listRuns(item.id, 20),
+    // The workflow as the engine runs it (its saved JSON, as loaded): the page's JSON tab shows it whole.
+    document: d,
+  })
+})
+
+/** What an App block offers for one app: whether the person the workflow runs as has it connected, its trigger events (settings and fields) and its tools. */
+items.get('/items/:id/workflow/app/:app', async (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
+  const app = c.req.param('app')
+  const toolkit = CONNECT[app]
+  if (!toolkit) throw new HTTPException(400, { message: `"${app}" is not a Tool kit app.` })
+  const d = workflowData(item)
+  const [connected, events, tools] = await Promise.all([appConnected(d.runsAs ?? item.created_by, toolkit).catch(() => false), appTriggerTypes(toolkit), appTools(toolkit)])
+  // The event settings that name the person's own things, which the panel lists by name (app-pickers.ts).
+  return c.json({ app, toolkit, connected, events, tools, pickers: pickersOf(app) })
+})
+
+/** The choices for one of an App event's settings (a spreadsheet, a label, a channel…), from the account of the person the workflow runs as. */
+items.get('/items/:id/workflow/app/:app/choices', async (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c))
+  if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
+  const field = c.req.query('field') ?? ''
+  let settings: Record<string, unknown> = {}
+  try {
+    const parsed = JSON.parse(c.req.query('settings') ?? '{}')
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) settings = parsed
+  } catch {
+    throw new HTTPException(400, { message: 'settings is not JSON.' })
+  }
+  const d = workflowData(item)
+  try {
+    return c.json(await pickChoices(d.runsAs ?? item.created_by, c.req.param('app'), field, settings, `${PUBLIC_URL}/toolkit`, c.req.query('q') ?? ''))
+  } catch (err) {
+    throw new HTTPException(400, { message: (err as Error).message })
+  }
+})
+
+/** Starts a run (the whole workflow, or one block) and answers at once; the page follows it live. */
+items.post('/items/:id/workflow/run', async (c) => {
+  const b = await body(c, z.object({ input: z.record(z.string(), z.unknown()).optional(), block: z.string().max(40).optional(), trigger: z.string().max(80).optional() }))
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
+  // Run by hand: from the Start block, or from the workflow's event trigger (or the one named) with a stand-in event.
+  return c.json(startRun(item, { startedBy: actor.user.name, input: b.input, only: b.block, trigger: b.trigger, manual: true }).run)
+})
+
+/** A person's answer to a run waiting at a Human block: what they filled in its Resume Form. */
+items.post('/items/:id/workflow/resume', async (c) => {
+  const b = await body(c, z.object({ run_id: z.string().max(40), block_id: z.string().max(80), values: z.record(z.string(), z.unknown()) }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
+  resumeRun(b.run_id, b.block_id, b.values)
+  return c.json({ ok: true })
+})
+
+/** A skill made (or changed) from a workflow's page, for its space. */
+items.post('/items/:id/workflow/skills', async (c) => {
+  const b = await body(c, z.object({ id: z.string().max(40).optional(), name: z.string().max(64).optional(), description: z.string().max(1024).optional(), content: z.string().max(50_000) }))
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
+  return c.json(saveSkill(item.space_id, actor.user.id, b))
+})
+
+items.post('/items/:id/workflow/stop', (c) => {
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  for (const r of listRuns(item.id, 5)) if (r.status === 'running') stopRun(r.id)
+  return c.json({ ok: true })
+})
+
+items.post('/items/:id/workflow/schedule', async (c) => {
+  const b = await body(c, z.object({ paused: z.boolean() }))
+  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  setPaused(item.id, b.paused)
   return c.json({ ok: true })
 })
 

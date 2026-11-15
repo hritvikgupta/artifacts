@@ -4,6 +4,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./components/space/workflow/sim-theme.css";
 @import "@fontsource-variable/inter";
 
 /* BlockNote's editor (wiki pages) is drawn with Tailwind classes kept in its package. */
@@ -176,6 +177,49 @@
   font-weight: 500;
   background: var(--color-violet-100);
   color: var(--color-violet-800);
+}
+
+/* A workflow field that holds values from earlier blocks (workflow/values.tsx): its placeholder and its value chips. */
+.wf-value-text p {
+  margin: 0;
+}
+.wf-value-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+}
+.wf-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  margin: 1px 1px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  vertical-align: baseline;
+  white-space: nowrap;
+  user-select: none;
+}
+.wf-value-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 2px;
+}
+.wf-value-broken {
+  border-color: color-mix(in oklab, var(--destructive) 45%, transparent);
+  background: color-mix(in oklab, var(--destructive) 9%, transparent);
+  color: var(--destructive);
 }
 
 /* A database record's page (RecordPage): Notion-like notes under its fields. */

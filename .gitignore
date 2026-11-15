@@ -17,3 +17,6 @@ target/
 # Local agents that are not part of the app (the old eve artifact agent, the design test agent).
 /artifact-agent/
 /design-agent/
+
+# The workflow tests' scratch account (tests/workflows/lib/env.ts), local only.
+tests/workflows/.account.json

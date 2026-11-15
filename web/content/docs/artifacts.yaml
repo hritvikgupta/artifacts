@@ -77,6 +77,12 @@ map:
 weather:
   title: "Weather map MCP: 10-day forecasts your agent maps"
   ask: "Make an Artifacts weather map of our five warehouse cities for the next ten days."
+workflow:
+  title: "Workflow MCP: recurring jobs your AI agent builds"
+  ask: "Build an Artifacts workflow that fetches last week's deals from our CRM every Monday at 9 and updates the pipeline report."
+workflow-blocks:
+  title: "Workflow blocks: Agent, Condition, Router and more"
+  ask: "Add a Condition to our lead workflow that sends hot leads to an Agent that emails me."
 page:
   title: "Web page MCP: calculators and tools your agent builds"
   ask: "Build an Artifacts page with a working savings calculator for the pricing page."

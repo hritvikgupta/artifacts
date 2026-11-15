@@ -34,6 +34,7 @@ import type { StockTicker } from '@/components/space/stock/stock'
 import { type PollSelection, PollView } from '@/components/space/PollView'
 import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
+import { WorkflowView } from '@/components/space/WorkflowView'
 import { type TimelineSelection, TimelineView } from '@/components/space/TimelineView'
 import { type PanelTab, RightPanel } from '@/components/space/RightPanel'
 import { type DesignSelection, DesignView } from '@/components/space/DesignView'
@@ -576,6 +577,7 @@ export function SpacePage() {
               {item.type === 'diagram' && (
                 <DiagramView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setDiagramNode} />
               )}
+              {item.type === 'workflow' && <WorkflowView key={item.id} item={item} role={role} />}
               {item.type === 'timeline' && (
                 <TimelineView key={item.id} item={item} role={role} threads={viewThreads} activeThreadId={activeThreadId} onFocusThread={focusThread} onSelection={setTimelineEntry} />
               )}

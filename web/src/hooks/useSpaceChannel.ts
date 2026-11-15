@@ -52,6 +52,8 @@ function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
   }
   // Someone voted, or a poll's options changed: its counts.
   if (event.type === 'poll' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['poll', event.itemId] })
+  // A workflow's run moved on.
+  if (event.type === 'workflow' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['workflow', event.itemId] })
   // A calendar's events changed.
   if (event.type === 'calendar' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['calendar', event.itemId] })
   if (event.type === 'invoice' && event.itemId) return void queryClient.invalidateQueries({ queryKey: ['invoice', event.itemId] })

@@ -19,6 +19,8 @@ export type SpaceEvent =
   | { type: 'calendar'; itemId: string }
   /** An invoice was marked paid (or not), or changed. */
   | { type: 'invoice'; itemId: string }
+  /** A workflow's run started, moved on a block, or ended. */
+  | { type: 'workflow'; itemId: string }
   /** A 3D scene's objects changed. */
   | { type: 'scene'; itemId: string }
   /** A database's tables, fields or records changed. */

@@ -53,6 +53,7 @@ A space holds {{kinds}} kinds of items. Before an agent first makes a kind, it c
 
 | Type | What it is | Guide topic |
 | --- | --- | --- |
+| [Workflow](/docs/artifacts/workflow) | Blocks that run in order by hand or on a schedule: fetch from connected apps, have the agent work on it and return typed output, branch, and make or update items | `workflows` |
 | [Page](/docs/artifacts/page) | A working page of HTML, CSS and JavaScript that runs: calculators, quizzes, trackers, small tools and games | `pages` |
 | [Code](/docs/artifacts/code) | Files people read, edit together and review as diffs | `code` |
 

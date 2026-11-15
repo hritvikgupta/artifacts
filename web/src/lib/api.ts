@@ -1,5 +1,5 @@
 export type Role = 'view' | 'comment' | 'edit' | 'owner'
-export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice' | 'wiki' | 'report' | 'whiteboard'
+export type ItemType = 'sheet' | 'doc' | 'pdf' | 'slides' | 'design' | 'map' | 'compare' | 'dashboard' | 'form' | 'diagram' | 'timeline' | 'code' | 'page' | 'database' | 'catalog' | 'kanban' | 'poll' | 'calendar' | 'media' | 'scene' | 'weather' | 'stock' | 'invoice' | 'wiki' | 'report' | 'whiteboard' | 'workflow'
 
 export type User = { id: string; email: string; name: string; color: string }
 /** The person signed in, with the notices (lib/notices.ts) they have closed. */
@@ -317,6 +317,28 @@ export type DiagramNode = {
   group?: string
   x?: number
   y?: number
+}
+/** A workflow as its page reads it: Sim's blocks (shared/workflow-blocks), each with its outputs and handles, its edges, schedule and runs. */
+export type WorkflowBlockView = import('@shared/workflow-blocks/index.ts').BlockState & { reference: string; outputs: Record<string, import('@shared/workflow-blocks/types.ts').OutputFieldDefinition>; handles: string[] }
+export type WorkflowBlockRun = { status: 'running' | 'waiting' | 'done' | 'failed' | 'skipped'; started_at?: number; ended_at?: number; input?: unknown; output?: Record<string, unknown>; error?: string }
+export type WorkflowRun = { id: string; status: 'running' | 'paused' | 'done' | 'failed'; started_by: string; only_block: string | null; input: Record<string, unknown>; blocks: Record<string, WorkflowBlockRun>; output: unknown; /** The block the result came from: a Response block (its data), or the last block to finish. */ result_block: string | null; error: string | null; started_at: number; ended_at: number | null }
+export type WorkflowView = {
+  description: string
+  blocks: Record<string, WorkflowBlockView>
+  edges: import('@shared/workflow-blocks/index.ts').EdgeState[]
+  variables: Record<string, import('@shared/workflow-blocks/index.ts').WorkflowVariable>
+  workflows: Array<{ id: string; title: string; inputs: Array<{ name: string; type: string }> }>
+  skills: Array<{ id: string; name: string; description: string; builtin: boolean }>
+  /** The space's items an Agent can update (its Artifacts). */
+  items?: Array<{ id: string; title: string; type: string }>
+  schedule: { cron: string; timezone: string; next_run_at: number; last_run_at: number | null; last_status: string | null; failures: number; paused: number } | null
+  /** Each Webhook Trigger block's URL: block id → URL. */
+  webhooks?: Record<string, string>
+  /** Each App trigger block's state in Composio: switched on (its trigger id), or why not. */
+  appTriggers?: Record<string, { trigger_id: string | null; error: string | null } | null>
+  runs: WorkflowRun[]
+  /** The workflow as the engine runs it: its saved JSON as loaded (description, blocks, edges, variables, who it runs as). The JSON tab shows it. */
+  document?: import('@shared/workflow-blocks/index.ts').WorkflowState
 }
 export type DiagramEdge = { id: string; from: string; to: string; label?: string; style?: 'solid' | 'dashed'; arrow?: 'end' | 'both' | 'none' }
 export type DiagramGroup = { id: string; label: string }

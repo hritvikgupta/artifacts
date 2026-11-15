@@ -11,6 +11,26 @@ import { withGoogleTag } from './scripts/google-tag.mjs'
 
 const api = 'http://127.0.0.1:4710'
 
+/**
+ * Sim's workflow canvas (src/vendor/sim), imported by the names its own files use. Longest names first:
+ * the first that matches wins.
+ */
+const sim = (file: string) => path.resolve(__dirname, './src/vendor/sim', file)
+const SIM = {
+  '@sim/workflow-renderer/workflow-type': sim('workflow-renderer/workflow-type.tsx'),
+  '@sim/workflow-renderer/tile-icon-color': sim('workflow-renderer/lib/tile-icon-color.ts'),
+  '@sim/workflow-renderer/formatted-text': sim('workflow-renderer/formatted-text.tsx'),
+  '@sim/workflow-renderer': sim('workflow-renderer/index.ts'),
+  '@sim/workflow-types': sim('workflow-types'),
+  '@sim/emcn/icons': sim('emcn/icons/index.ts'),
+  '@sim/emcn': sim('emcn/index.ts'),
+  '@sim/utils': sim('utils'),
+  '#menu-styles': sim('emcn/components/dropdown-menu/styles.ts'),
+  '#chip-chrome': sim('emcn/components/chip/chrome.ts'),
+  '#cn': sim('emcn/lib/cn.ts'),
+}
+
+
 /** A published page's link preview in its HTML (shared/public-head.ts), from the API. */
 function publicPageHead(): Plugin {
   return {
@@ -136,6 +156,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
       '@shared': path.resolve(__dirname, '../shared'),
+      ...SIM,
     },
   },
   server: {

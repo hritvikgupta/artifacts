@@ -105,7 +105,7 @@ export async function disconnectApp(userId: string, app: string) {
   if (!toolkit) throw new Error(`"${app}" is not in the Tool kit.`)
   const mine = (await accountsOf(userId)).filter((a) => a.toolkit.slug === toolkit)
   for (const a of mine) await composio().connectedAccounts.delete(a.id)
-  sessions.delete(userId)
+  for (const key of sessions.keys()) if (key.startsWith(`${userId}|`)) sessions.delete(key)
   return { removed: mine.length }
 }
 
@@ -122,24 +122,29 @@ export function appsOwner(actor: Actor): string | null {
   return actor.user.id
 }
 
-/** One Composio session per person, over every Tool kit app, reused for half an hour. */
+/**
+ * One Composio session per person and set of apps, reused for half an hour: over every Tool kit app
+ * (an outside agent), or over the apps attached to a workflow Agent (its App blocks), whose search
+ * then finds only those apps' tools.
+ */
 const sessions = new Map<string, { at: number; session: Awaited<ReturnType<Composio['create']>> }>()
-async function sessionOf(userId: string) {
-  const kept = sessions.get(userId)
+async function sessionOf(userId: string, toolkits: string[] = TOOLKITS) {
+  const key = `${userId}|${[...toolkits].sort().join(',')}`
+  const kept = sessions.get(key)
   if (kept && Date.now() - kept.at < HOUR / 2) return kept.session
-  const session = await composio().create(composioUser(userId), { toolkits: TOOLKITS, manageConnections: false })
-  sessions.set(userId, { at: Date.now(), session })
+  const session = await composio().create(composioUser(userId), { toolkits, manageConnections: false })
+  sessions.set(key, { at: Date.now(), session })
   return session
 }
 
 type SearchResult = { toolkit_connection_statuses?: Array<{ toolkit: string; has_active_connection: boolean; status_message?: string }> } & Record<string, unknown>
 
 /**
- * Composio's tool search over the person's Tool kit: the tools for each job, their input schemas
- * and how to use them, and which of those apps the person has connected.
+ * Composio's tool search over the person's Tool kit (or the given apps only): the tools for each job,
+ * their input schemas and how to use them, and which of those apps the person has connected.
  */
-export async function searchTools(userId: string, useCases: string[], connectAt: string) {
-  const session = await sessionOf(userId)
+export async function searchTools(userId: string, useCases: string[], connectAt: string, toolkits?: string[]) {
+  const session = await sessionOf(userId, toolkits)
   const result = await session.executeMeta('COMPOSIO_SEARCH_TOOLS', { queries: useCases.map((use_case) => ({ use_case })) })
   if (result.error) throw new Error(String(result.error))
   const data = result.data as SearchResult
@@ -152,16 +157,40 @@ export async function searchTools(userId: string, useCases: string[], connectAt:
 }
 
 /** The input schemas of tools whose slugs a search returned (it gives some as references only). */
-export async function toolSchemas(userId: string, tools: string[]) {
-  const session = await sessionOf(userId)
+export async function toolSchemas(userId: string, tools: string[], toolkits?: string[]) {
+  await onlyThese(tools, toolkits)
+  const session = await sessionOf(userId, toolkits)
   const result = await session.executeMeta('COMPOSIO_GET_TOOL_SCHEMAS', { tool_slugs: tools })
   if (result.error) throw new Error(String(result.error))
   return result.data
 }
 
-/** Runs one of an app's tools with the person's connection. */
-export async function executeTool(userId: string, tool: string, args: Record<string, unknown>, connectAt: string) {
-  const session = await sessionOf(userId)
+/** One Composio tool by its slug: its name, what it does, its toolkit and its input schema (kept an hour). */
+const tools = new Map<string, { at: number; tool: Promise<{ slug: string; name: string; description: string; toolkit: string; inputSchema: Record<string, unknown> }> }>()
+export function composioTool(slug: string) {
+  const kept = tools.get(slug)
+  if (kept && Date.now() - kept.at < HOUR) return kept.tool
+  const tool = composio()
+    .tools.getRawComposioToolBySlug(slug)
+    .then((t) => ({ slug: t.slug, name: t.name, description: t.description ?? t.name, toolkit: t.toolkit?.slug ?? '', inputSchema: (t.inputParameters ?? { type: 'object', properties: {} }) as Record<string, unknown> }))
+  tools.set(slug, { at: Date.now(), tool })
+  tool.catch(() => tools.delete(slug))
+  return tool
+}
+
+/** Refuses a tool of an app outside the given ones (an Agent's attached apps). */
+async function onlyThese(slugs: string[], toolkits?: string[]) {
+  if (!toolkits) return
+  for (const slug of slugs) {
+    const t = await composioTool(slug).catch(() => null)
+    if (t && !toolkits.includes(t.toolkit)) throw new Error(`${slug} is a tool of ${t.toolkit}, which is not one of this Agent's apps (${toolkits.join(', ')}). Attach an App block for ${t.toolkit} to use it.`)
+  }
+}
+
+/** Runs one of an app's tools with the person's connection (only the given apps' tools, when given). */
+export async function executeTool(userId: string, tool: string, args: Record<string, unknown>, connectAt: string, toolkits?: string[]) {
+  await onlyThese([tool], toolkits)
+  const session = await sessionOf(userId, toolkits)
   try {
     const result = await session.execute(tool, args)
     return { data: result.data, error: result.error ?? null, log_id: result.logId ?? null }
@@ -173,8 +202,63 @@ export async function executeTool(userId: string, tool: string, args: Record<str
   }
 }
 
-/** The person's Tool kit as an agent reads it: each app, its toolkit slug, and whether it is connected. */
-export async function appsForAgent(userId: string) {
+/** The person's Tool kit (or the given apps only) as an agent reads it: each app, its toolkit slug, and whether it is connected. */
+export async function appsForAgent(userId: string, toolkits?: string[]) {
   const live = await activeConnections(userId)
-  return Object.entries(CONNECT).map(([app, toolkit]) => ({ app, toolkit, connected: live.has(toolkit) }))
+  return Object.entries(CONNECT)
+    .filter(([, toolkit]) => !toolkits || toolkits.includes(toolkit))
+    .map(([app, toolkit]) => ({ app, toolkit, connected: live.has(toolkit) }))
+}
+
+// ---- the App block: an app's trigger events and tools, and its triggers switched on for a person ----
+
+/** One of an app's trigger events: its settings (a JSON Schema) and the event's fields (a JSON Schema). */
+export type AppEvent = { slug: string; name: string; description: string; config: { properties?: Record<string, Record<string, unknown>>; required?: string[] }; payload: { properties?: Record<string, Record<string, unknown>> } }
+export type AppTool = { slug: string; name: string; description: string }
+const appEvents = new Map<string, { at: number; v: Promise<AppEvent[]> }>()
+const appToolLists = new Map<string, { at: number; v: Promise<AppTool[]> }>()
+
+/** The trigger events Composio has for an app (kept an hour). */
+export function appTriggerTypes(toolkit: string): Promise<AppEvent[]> {
+  const kept = appEvents.get(toolkit)
+  if (kept && Date.now() - kept.at < HOUR) return kept.v
+  const v = composio()
+    .triggers.listTypes({ toolkits: [toolkit], limit: 200 })
+    .then((r) => ((r.items ?? []) as Array<Record<string, unknown>>).map((t) => ({ slug: String(t.slug), name: String(t.name ?? t.slug), description: String(t.description ?? ''), config: (t.config ?? {}) as AppEvent['config'], payload: (t.payload ?? {}) as AppEvent['payload'] })))
+  appEvents.set(toolkit, { at: Date.now(), v })
+  v.catch(() => appEvents.delete(toolkit))
+  return v
+}
+
+/** The tools Composio has for an app (kept an hour). */
+export function appTools(toolkit: string): Promise<AppTool[]> {
+  const kept = appToolLists.get(toolkit)
+  if (kept && Date.now() - kept.at < HOUR) return kept.v
+  const v = composio()
+    .tools.getRawComposioTools({ toolkits: [toolkit], limit: 1000 })
+    .then((list) => list.map((t) => ({ slug: t.slug, name: t.name, description: t.description ?? t.name })))
+  appToolLists.set(toolkit, { at: Date.now(), v })
+  v.catch(() => appToolLists.delete(toolkit))
+  return v
+}
+
+/** Whether the person has a live connection to the app. */
+export async function appConnected(userId: string, toolkit: string) {
+  return (await activeConnections(userId)).has(toolkit)
+}
+
+/** Switches an app's trigger event on for the person's connection; returns Composio's trigger id. */
+export async function createAppTrigger(userId: string, event: string, config: Record<string, unknown>) {
+  const r = await composio().triggers.create(composioUser(userId), event, { triggerConfig: config })
+  return r.triggerId
+}
+
+export async function deleteAppTrigger(triggerId: string) {
+  await composio().triggers.delete(triggerId)
+}
+
+/** Composio's live delivery of trigger events (no webhook URL is set on the shared Composio project). */
+export async function listenAppTriggers(on: (event: { id: string; triggerSlug: string; userId: string; payload?: Record<string, unknown>; metadata?: { id?: string } }) => void) {
+  if (!process.env.COMPOSIO_API_KEY) return
+  await composio().triggers.subscribe(on as never)
 }

@@ -1,0 +1,12 @@
+/** The icons of Sim's design system the workflow canvas uses. This file is ours; each icon is Sim's, unchanged. */
+export { Ban } from './ban'
+export { Check } from './check'
+export { ChevronLeft } from './chevron-left'
+export { ChevronRight } from './chevron-right'
+export { ChevronsDownUp } from './chevrons-down-up'
+export { Expand } from './expand'
+export { Lock } from './lock'
+export { Repeat } from './repeat'
+export { Search } from './search'
+export { Split } from './split'
+export { X } from './x'

@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, type Item } from '@/lib/api'
 import { ItemIcon, TYPE_LABEL } from './ItemIcon'
 
-const TITLES = { sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene', weather: 'Untitled weather map', stock: 'Untitled stock chart', invoice: 'Untitled invoice', wiki: 'Untitled page', report: 'Untitled report', whiteboard: 'Untitled whiteboard' } as const
+const TITLES = { workflow: 'Untitled workflow', sheet: 'Untitled spreadsheet', doc: 'Untitled document', slides: 'Untitled slides', design: 'Untitled design', map: 'Untitled map', compare: 'Untitled comparison', dashboard: 'Untitled dashboard', form: 'Untitled form', diagram: 'Untitled diagram', timeline: 'Untitled timeline', page: 'Untitled page', code: 'Untitled code', database: 'Untitled database', catalog: 'Untitled catalog', kanban: 'Untitled board', poll: 'Untitled poll', calendar: 'Untitled calendar', media: 'Untitled media', scene: 'Untitled 3D scene', weather: 'Untitled weather map', stock: 'Untitled stock chart', invoice: 'Untitled invoice', wiki: 'Untitled page', report: 'Untitled report', whiteboard: 'Untitled whiteboard' } as const
 /** A working page made as a prototype or a website: the agent designs it with OpenDesign's templates for that kind. */
 const DESIGNED = { prototype: 'Untitled prototype', website: 'Untitled website' } as const
 type Kind = keyof typeof TITLES | keyof typeof DESIGNED | 'pdf'
@@ -18,7 +18,7 @@ const GROUPS: Array<{ id: string; label: string; kinds: Kind[] }> = [
   { id: 'daily', label: 'Daily use', kinds: ['calendar', 'kanban', 'database', 'timeline', 'compare', 'catalog'] },
   { id: 'visual', label: 'Visual', kinds: ['whiteboard', 'design', 'diagram', 'dashboard', 'stock', 'media', 'scene'] },
   { id: 'maps', label: 'Maps', kinds: ['map', 'weather'] },
-  { id: 'build', label: 'Build', kinds: ['prototype', 'website', 'page', 'code'] },
+  { id: 'build', label: 'Build', kinds: ['workflow', 'prototype', 'website', 'page', 'code'] },
 ]
 const LABEL: Partial<Record<Kind, string>> = { media: 'Video, audio or picture', pdf: 'Upload PDF…', prototype: 'Prototype', website: 'Website' }
 

@@ -115,7 +115,7 @@ const REFERENCE = [
     kind('stocks', 'Stock charts', 'Stock chart tools', 'stocks'), kind('media', 'Media', 'Media tools', 'media'), kind('scenes', '3D scenes', '3D scene tools', 'scenes'),
   ] },
   { group: 'Maps', pages: [kind('maps', 'Maps', 'Map tools', 'maps'), kind('weather', 'Weather maps', 'Weather map tools', 'weather')] },
-  { group: 'Build', pages: [kind('code', 'Code and working pages', 'Code and page tools', 'code', 'pages'), kind('templates', 'Templates and design systems', 'Template tools', 'prototype', 'website')] },
+  { group: 'Build', pages: [kind('workflows', 'Workflows', 'Workflow tools', 'workflows'), kind('code', 'Code and working pages', 'Code and page tools', 'code', 'pages'), kind('templates', 'Templates and design systems', 'Template tools', 'prototype', 'website')] },
 ]
 
 // ---- Markdown ----
@@ -393,10 +393,13 @@ const ARTIFACTS = [
   { group: 'Daily use', kinds: [['calendar', 'calendar', 'calendars'], ['kanban', 'kanban', 'kanban'], ['database', 'databases', 'databases'], ['timeline', 'timelines', 'timelines'], ['compare', 'compare', 'compare'], ['catalog', 'catalog', 'products']] },
   { group: 'Visual', kinds: [['whiteboard', 'whiteboards', 'whiteboards'], ['design', 'design', 'designs'], ['diagram', 'diagrams', 'diagrams'], ['dashboard', 'dashboards', 'dashboards'], ['stock', 'stocks', 'stocks'], ['media', 'media', 'media'], ['scene', 'scenes', 'scenes']] },
   { group: 'Maps', kinds: [['map', 'maps', 'maps'], ['weather', 'weather', 'weather']] },
-  { group: 'Build', kinds: [['page', 'pages', 'code'], ['code', 'code', 'code']] },
+  { group: 'Build', kinds: [['workflow', 'workflows', 'workflows'], ['page', 'pages', 'code'], ['code', 'code', 'code']] },
 ]
 /** The working page's guides for what it is, each a page after the Page page. */
 const PAGE_GUIDES = [['prototype', 'Page: prototype'], ['website', 'Page: website'], ['page-design', 'Page: design'], ['page-games', 'Page: games'], ['page-3d', 'Page: 3D'], ['page-simulations', 'Page: simulations'], ['page-art', 'Page: art']]
+/** A kind's own further guides, each a page after the kind's page: the working page's, and the workflow's block reference. */
+const SUB_GUIDES = { page: PAGE_GUIDES, workflow: [['workflow-blocks', 'Workflow: blocks']] }
+const ALL_SUB_GUIDES = Object.values(SUB_GUIDES).flat()
 /**
  * Guides that stay out of the public docs. The dashboards guide says it was adapted from
  * NTCoding/claude-skillz, a repository that states no licence (GitHub lists none, and it has no
@@ -576,15 +579,15 @@ function artifactGroups(tools) {
       const slug = kindSlug(type)
       const page = guidePage({
         slug, title: label, seoTitle: w.title, description: `${line}.`, topic, toolsGroup, toolsCount: counts.get(toolsGroup) ?? 0, guide: guideOf(topic), what: noun,
-        more: type === 'page' ? PAGE_GUIDES.map(([t, l]) => [`artifacts/${t}`, l]) : [],
+        more: (SUB_GUIDES[type] ?? []).map(([t, l]) => [`artifacts/${t}`, l]),
         intro: introFor(madeBy(line), w, type), extra: w.extra, related: relatedFor(urlOf(slug), type), files: sourceFiles(topic, w),
       })
-      if (type !== 'page') return [page]
-      return [page, ...PAGE_GUIDES.map(([t, l]) => {
+      if (!SUB_GUIDES[type]) return [page]
+      return [page, ...SUB_GUIDES[type].map(([t, l]) => {
         const { meta } = splitGuide(guideOf(t))
         const pw = wordsFor(t)
         const description = meta.description ?? l
-        return guidePage({ slug: `artifacts/${t}`, title: l, seoTitle: pw.title, description, topic: t, guide: guideOf(t), what: 'a working page of this kind', intro: introFor(madeBy(lines.get(TYPE_LABEL.page)), pw, 'page'), related: relatedFor(urlOf(`artifacts/${t}`), 'page'), files: sourceFiles(t, pw) })
+        return guidePage({ slug: `artifacts/${t}`, title: l, seoTitle: pw.title, description, topic: t, guide: guideOf(t), what: type === 'page' ? 'a working page of this kind' : noun, intro: introFor(madeBy(line), pw, type), related: relatedFor(urlOf(`artifacts/${t}`), type), files: sourceFiles(t, pw) })
       })]
     }),
   }))
@@ -594,7 +597,7 @@ function artifactGroups(tools) {
   // Every kind and every guide has its page.
   const kinds = new Set(ARTIFACTS.flatMap((g) => g.kinds.map(([type]) => type)))
   for (const type of Object.keys(TYPE_LABEL)) if (!kinds.has(type)) throw new Error(`docs: the kind "${type}" has no page in ARTIFACTS (web/scripts/docs.mjs)`)
-  const topics = new Set([...ARTIFACTS.flatMap((g) => g.kinds.map(([, topic]) => topic)), ...PAGE_GUIDES.map(([t]) => t), 'collaboration'])
+  const topics = new Set([...ARTIFACTS.flatMap((g) => g.kinds.map(([, topic]) => topic)), ...ALL_SUB_GUIDES.map(([t]) => t), 'collaboration'])
   for (const topic of Object.keys(tools.guides ?? {})) if (!topics.has(topic)) throw new Error(`docs: the server's guide "${topic}" has no page (web/scripts/docs.mjs)`)
   return { team, groups }
 }
@@ -614,7 +617,7 @@ export function docsUrls() {
     out.set(urlOf(slug), fillFacts(meta.seo_title ?? meta.title, facts, `${slug}.md`))
   }
   for (const { kinds } of ARTIFACTS) for (const [type] of kinds) out.set(urlOf(kindSlug(type)), words[type].title)
-  for (const [t] of PAGE_GUIDES) out.set(urlOf(`artifacts/${t}`), words[t].title)
+  for (const [t] of ALL_SUB_GUIDES) out.set(urlOf(`artifacts/${t}`), words[t].title)
   out.set(urlOf('artifacts/collaboration'), words.collaboration.title)
   for (const s of REFERENCE) for (const p of s.pages) out.set(urlOf(`reference/${p.g}`), `${p.tools}, Artifacts MCP reference`)
   return out

@@ -7,7 +7,12 @@
   ],
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
-    "typecheck": "npm run typecheck -w server && npm run build -w web"
+    "typecheck": "npm run typecheck -w server && npm run build -w web",
+    "test:workflows": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/**/*.test.ts\"",
+    "test:workflows:frontend": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/frontend/*.test.ts\"",
+    "test:workflows:backend": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/backend/*.test.ts\"",
+    "test:workflows:agent": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/agent/*.test.ts\"",
+    "test:workflows:dashboard": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/dashboard/*.test.ts\""
   },
   "devDependencies": {
     "concurrently": "^9.2.5"
