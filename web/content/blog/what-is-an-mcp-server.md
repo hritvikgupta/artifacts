@@ -1,11 +1,11 @@
 ---
-title: "What Is an MCP Server? A Guide for Claude Code and Codex Users"
-seo_title: "What Is an MCP Server? A Guide for Claude Code"
-description: "MCP servers explained in plain language: what the Model Context Protocol is, remote and local servers, how Claude Code and Codex connect to them, scopes and trust, sign-in, limits, and how to keep agents safe."
+title: "What Is MCP? The Model Context Protocol and MCP Servers Explained"
+seo_title: "What Is MCP? Model Context Protocol Explained"
+description: "MCP explained in plain language: what the Model Context Protocol is, what an MCP server does, remote and local servers, how Claude Code and Codex connect to them, scopes and trust, sign-in, limits, and how to keep agents safe."
 snippet: "What an MCP server is, in plain language: the Model Context Protocol, remote and local servers, how Claude Code and Codex connect, and safety."
 category: Explainer
 published: 2026-10-28
-updated: 2026-10-28
+updated: 2026-11-15
 related:
   - /mcp
   - /docs/reference
@@ -23,7 +23,7 @@ sources:
     url: https://support.claude.com/en/articles/12512176-what-are-skills
 ---
 
-An AI agent on its own can read and write the files in front of it. Everything else it touches (an issue tracker, a database, a design file, a team's documents) reaches it through an **MCP server**. If you use Claude Code or Codex, MCP servers are how the agent goes from working in your project to working with the rest of your tools.
+**MCP, the Model Context Protocol, is "an open-source standard for connecting AI applications to external systems."** It is how an AI agent such as Claude Code or Codex reaches tools beyond the files in front of it: an issue tracker, a database, a design file, a team's documents. Each of those systems is exposed to the agent by an **MCP server**, so connecting a server is how the agent goes from working in your project to working with the rest of your tools.
 
 This guide explains what MCP is, what a server does, and how Claude Code and Codex connect to one, without the command-line detail.
 
