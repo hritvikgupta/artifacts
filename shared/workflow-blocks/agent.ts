@@ -1,17 +1,17 @@
 /**
  * The Agent block: Sim's Agent (apps/sim/blocks/blocks/agent.ts) as Artifacts' workflow agent. Kept from Sim:
- * Model, Files, Skills, Memory (its conversation ID), Temperature, Max Output Tokens, Response Format, fallback models, and Sim's
+ * Model, Files, Skills, Temperature, Max Output Tokens, Response Format, fallback models, and Sim's
  * outputs. Changed for Artifacts:
  *
  * - Task, not messages: the block holds only the instruction. The agent's base prompt is fixed (the server's
- *   workflows/agent-prompt.ts): an autonomous workflow agent, connected to Artifacts' MCP server and its guide.
+ *   workflows/agent/prompt.ts): an autonomous workflow agent, connected to Artifacts' MCP server and its guide.
  *   What reached the block (the event, earlier blocks' answers) is put into its prompt by itself.
  * - Artifacts, not tools: what this step creates or updates in the space (a new report, sheet, database…, or
  *   an item that exists). The agent reads any item of the space and writes only these. Its answer lists the
  *   items it made or changed (`artifacts`), for the blocks after it to check.
  * - Apps come from App blocks connected to it; web search and Artifacts' guide are always on.
- * - Memory is always on (its last 20 messages, i.e. its last 10 runs) and not shown to people. Its Conversation ID
- *   is set by agents only: empty, the Agent's own memory; a name shared by several Agents, one memory for them.
+ * - Memory is always on and its own: it reads the final results of its own last 5 runs (the server's
+ *   workflows/memory.ts). No two Agents share one; what it gets from the other steps of a run is their answers.
  */
 import { fallbackModelsSubBlock, getModelOptions, WORKFLOW_MODEL } from './models.ts'
 import type { BlockConfig } from './types.ts'
@@ -81,14 +81,6 @@ export const AgentBlock: BlockConfig = {
     { id: 'model', title: 'Model', type: 'combobox', placeholder: 'Type or select a model...', required: true, defaultValue: WORKFLOW_MODEL, options: getModelOptions },
     { id: 'files', title: 'Files', type: 'file-upload', placeholder: 'Upload files for the agent, or reference files from previous blocks', multiple: true, description: "Files the agent reads with its task: pictures and PDFs (and text files, inlined). Upload them, or give an earlier block's files, e.g. <start.files>." },
     { id: 'skills', title: 'Skills', type: 'skill-input', defaultValue: [], description: "This space's own skills: instructions the agent loads when its task needs them." },
-    // Memory is always on (the server's workflows/memory.ts AGENT_MEMORY). Whose memory is set by agents only.
-    {
-      id: 'conversationId',
-      title: 'Conversation ID',
-      type: 'short-input',
-      agentOnly: true,
-      description: "Whose memory this Agent reads and adds to. Empty (the default): its own, kept for this workflow and this block. A name (e.g. sales-desk) is one memory shared by every Agent of the space given the same name; a tag (e.g. <gmail.sender>) gives one memory per value.",
-    },
     { id: 'temperature', title: 'Temperature', type: 'slider', min: 0, max: 2, defaultValue: 0.3, mode: 'advanced' },
     { id: 'maxTokens', title: 'Max Output Tokens', type: 'short-input', placeholder: 'Enter max tokens (e.g., 4096)...', mode: 'advanced' },
     fallbackModelsSubBlock,

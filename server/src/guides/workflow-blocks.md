@@ -82,16 +82,12 @@ Artifacts' own built-in skills (internal: not picked, not shown to people). You 
   skill's name and description and loads one in full when it is relevant. A skill is reusable
   instructions (a rubric, a procedure, a style), made with `save_skill`; a skill that mentions a tool
   does not give it one.
-- **Memory is always on**, and people do not see or set it. Each run keeps its task message (with what
-  reached the block; past 100 KB the input is cut) and the agent's answer, together, once it has
-  answered; the next run reads back the newest 20 messages (its last 10 runs). An Agent that fails
-  keeps nothing; an answer it gave stays kept even when a later block fails the run. A retried block
-  is never kept twice.
-- `conversationId`: whose memory, set only by you (people do not see it). Leave it empty and each Agent
-  has its own memory (this workflow and this block): the default, right for most steps. Give several
-  Agents the same name (e.g. `sales-desk`) when they must share one memory, across the workflows of
-  this space and their runs: what one did, the others read (a memory belongs to its space). A tag (`<gmail.sender>`, `<start.customerId>`) gives one memory
-  per value, e.g. per customer. `agent_memory` lists, reads or clears a memory.
+- **Memory is always on and its own**, and people do not see or set it. Each run keeps the Agent's final
+  result once it has answered; the next run of the same Agent reads back the results of its last 5
+  runs, with when, under "Your earlier runs". No two Agents share a memory: what an Agent gets from
+  the other steps of a run is their final answers, under "This run so far". An Agent that fails keeps
+  nothing; a retried block is never kept twice. Its past_runs tool reads what an earlier run of it
+  did (its tool calls and results). `agent_memory` lists, reads or clears a memory.
 - `files`: pictures and PDFs (text files are inlined) the agent reads with its task: file
   ids or objects of this space, or an earlier block's files (`<start.files>`).
 - `fallbackModels` (advanced): `["deepseek/deepseek-v4.1-flash"]`, tried once each, in order, when the

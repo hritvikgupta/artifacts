@@ -1,75 +1,46 @@
 /**
  * What each block does when a run reaches it: Sim's block handlers (apps/sim/executor/handlers/*),
  * rebuilt for Artifacts. Each takes what Sim's takes from its fields and hands on what Sim's hands on,
- * with Sim's errors. The models run through model.ts (Sim's provider request, on Artifacts' AI SDK
- * setup); an Agent's tools are Artifacts' own tools, the person's connected apps (Composio) and web
- * search, in place of Sim's integrations, custom tools and MCP servers.
+ * with Sim's errors. The Router and the Evaluator ask the model through model/request.ts (Sim's provider
+ * request, on Artifacts' AI SDK setup); the Agent is agent/block.ts, with Artifacts' own tools, the
+ * person's connected apps (Composio) and web search, in place of Sim's integrations, custom tools and
+ * MCP servers.
  */
-import fs from 'node:fs'
-import { dynamicTool, type FilePart, jsonSchema, type ModelMessage, type TextPart } from 'ai'
 import {
-  FALLBACK_MODELS,
-  MAX_FALLBACK_MODELS,
-  skillsOf,
   valuesOf,
   branchesOf,
   fieldsOf,
   generateRouterV2Prompt,
   type InputField,
   metricsOf,
-  artifactsOf,
-  responseFormatOf,
-  WORKFLOW_MODEL,
 } from '../../../shared/workflow-blocks/index.ts'
 import { type AppEventField } from '../../../shared/workflow-blocks/app.ts'
-import { webSearch } from '../artifact/web.ts'
 import { type Actor } from '../auth.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
-import { storedFile, uploadPath } from '../assets/images.ts'
-import { getSpace } from '../spaces.ts'
+import { agent } from './agent/block.ts'
 import { type BlockContext, type BlockOutput, type Handler, NonRetryableError } from './engine.ts'
-import { AGENT_MEMORY, appendTurn, conversationKey, fetchMemoryMessages, memoryOn, withinCap } from './memory.ts'
-import { BUILTIN, loadSkillDescription, loadSkillSchema, skillById, skillByName } from './skills.ts'
-import { inputText, systemPrompt, taskMessage } from './agent-prompt.ts'
-import { agentToolkit } from './agent-tools.ts'
 import { type Picks } from './app-pickers.ts'
 import { evaluateExpression } from './expression.ts'
-import { mergeToolParameters, type ModelResult, type ModelTool, requestModel, runAgent, schemaForModel } from './model.ts'
-import { lintRecordRoot, RecordNotDelivered } from './record.ts'
+import { requestModel } from './model/request.ts'
+import { fallbacksOf, modelOf } from './model/settings.ts'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
-/** The model a block names; Artifacts runs only its own (shared/workflow-blocks/models.ts). */
-const modelOf = (v: unknown) => (v === WORKFLOW_MODEL ? v : WORKFLOW_MODEL)
-const numberOr = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v))
 
 /** What a run hands its blocks so they can run another workflow (Workflow block, workflow tools). */
 export type RunDeps = {
   runId: string
-  /** The workflow being run (an Agent with no Conversation ID keeps its memory under it and its block). */
+  /** The workflow being run (an Agent keeps its memory under it and its block). */
   workflowId: string
   /** The App blocks connected to an Agent by an edge: each one's id and app (the Agent gets their tools). */
   attachedApps: (agentId: string) => Array<{ id: string; name: string; app: string; picks?: Picks }>
   /** A run by hand that started at an event trigger with no event (runs.ts rootOf): that block. */
   byHand?: { blockId: string; type: string }
-  runChild: (workflowId: string, input: Record<string, unknown>) => Promise<{ run: { status: string; output: unknown; error: string | null }; child: { id: string; title: string } }> }
-
-/**
- * Sim's fallback models for a block: the ones Artifacts offers, at most five. With Retry on fail they join
- * only on the last try (Sim's areFallbacksHeld).
- */
-function fallbacksOf(v: unknown, ctx: BlockContext): string[] {
-  if (ctx.retry && ctx.retry.attempt < ctx.retry.maxTries) return []
-  const list = Array.isArray(v) ? v : typeof v === 'string' && v.trim().startsWith('[') ? (JSON.parse(v) as unknown[]) : []
-  return list.map((m) => (typeof m === 'string' ? m : (m as { model?: string })?.model)).filter((m): m is string => !!m && FALLBACK_MODELS.some((f) => f.id === m)).slice(0, MAX_FALLBACK_MODELS)
+  /**
+   * Runs another workflow of the space for the Workflow block `blockId` (a child run of this run). `resume`: the
+   * block was cut by a restart, and the child run it had started goes on (or, if it ended, is its result).
+   */
+  runChild: (workflowId: string, input: Record<string, unknown>, from: { blockId: string; resume: boolean }) => Promise<{ run: { status: string; output: unknown; error: string | null }; child: { id: string; title: string } }>
 }
-
-/** Sim's createResponseMetadata: the model, its tokens, the tool calls, its timing. */
-const metadata = (r: ModelResult) => ({
-  model: r.model,
-  tokens: r.tokens,
-  toolCalls: { list: r.toolCalls.map((c) => ({ ...c, result: c.result })), count: r.toolCalls.length },
-  providerTiming: r.timing,
-})
 
 // ---- Start (Sim's executor/utils/start-block.ts, buildUnifiedStartOutput) ----
 
@@ -143,120 +114,6 @@ function start(blockName: string, inputFormat: InputField[], given: Record<strin
   return output
 }
 
-// ---- Agent (Sim's executor/handlers/agent/handler.ts, as Artifacts' workflow agent: agent-prompt.ts, agent-tools.ts) ----
-
-/**
- * The files an Agent reads (Sim's Files field): stored files of this space, given as file objects, their
- * ids, or an earlier block's files (a tag such as <start.files> arrives as their JSON). Each is read and
- * attached to the last user message: a picture as an image, a PDF as a file, a text file as its text.
- */
-function agentFiles(v: unknown, spaceId: string): FilePart[] {
-  let list: unknown[] = []
-  if (Array.isArray(v)) list = v
-  else if (typeof v === 'string' && v.trim()) {
-    const t = v.trim()
-    try {
-      const parsed = JSON.parse(t)
-      list = Array.isArray(parsed) ? parsed : [parsed]
-    } catch {
-      list = t.split(/[\s,]+/)
-    }
-  } else if (isRecord(v)) list = [v]
-  return list.flatMap((f) => {
-    const id = typeof f === 'string' ? f : isRecord(f) ? String(f.id ?? (typeof f.url === 'string' ? f.url.split('/').pop() : '') ?? '') : ''
-    if (!id) return []
-    const file = storedFile(id)
-    if (!file || file.space_id !== spaceId) throw new Error(`There is no file "${id}" in this space.`)
-    return [{ type: 'file' as const, data: fs.readFileSync(uploadPath(file.id)), mediaType: file.mime, filename: file.name }]
-  })
-}
-
-async function agent(ctx: BlockContext, actor: Actor, spaceId: string, deps: RunDeps, blockId = '', label = ''): Promise<BlockOutput> {
-  const r = ctx.resolved
-  const str = (v: unknown) => (v === undefined || v === null ? undefined : String(v))
-  const task = typeof r.task === 'string' ? r.task.trim() : r.task === undefined || r.task === null ? '' : JSON.stringify(r.task)
-  if (!task) throw new NonRetryableError('The agent has no task: write what this step must do under Task.')
-  // With a Response Format, the record the agent owes: its schema, delivered by one `submit` call (record.ts).
-  const schema = responseFormatOf(r.responseFormat)?.schema
-  const unfit = schema ? lintRecordRoot(schema) : []
-  if (unfit.length) throw new NonRetryableError(`The Response Format cannot be an answer: ${unfit.join('; ')}.`)
-  const record = schema ? { schema, label: 'your answer' } : undefined
-  // Artifacts' built-in skills, always; the space's own ones picked on the block.
-  const skills = [...BUILTIN, ...skillsOf(r.skills).map((c) => skillById(spaceId, c.skillId)).filter((x): x is NonNullable<typeof x> => !!x && !x.builtin)]
-  const apps = deps.attachedApps(blockId)
-  const kit = await agentToolkit({ actor, spaceId, artifacts: artifactsOf(ctx.values.artifacts), apps })
-  const space = getSpace(spaceId)
-  const system = [{ role: 'system' as const, content: systemPrompt(kit.guide, skills) }]
-  // A run by hand at an App event: no event came, so that App block's empty event is left out of the input.
-  const handApp = deps.byHand?.type === 'app' ? deps.byHand.blockId : undefined
-  const userText = taskMessage({
-        task,
-        input: inputText(ctx.upstream().filter((p) => p.id !== handApp)),
-        space: space?.title ?? spaceId,
-        artifacts: kit.artifactLines,
-        apps: kit.appLines,
-        record: record ?? null,
-  })
-
-  // Sim's memory, always on: the conversation's newest kept messages come before this run's task.
-  // Its conversation is the Conversation ID's (set by an agent), or, with none, this Agent's own (this workflow and block).
-  const mem = AGENT_MEMORY
-  const memoryKey = conversationKey(str(r.conversationId), deps.workflowId, blockId)
-  const history = fetchMemoryMessages(spaceId, memoryKey, mem)
-  const conversation: Array<{ role: 'user' | 'assistant'; content: string }> = [...history, { role: 'user', content: userText }]
-
-  // Sim's attachFilesToLastUserMessage.
-  const files = agentFiles(r.files, spaceId)
-  const messages: ModelMessage[] = [...system, ...conversation]
-  if (files.length) {
-    const i = messages.map((m) => m.role).lastIndexOf('user')
-    if (i === -1) throw new Error('Files require at least one user message in the agent prompt')
-    const content = messages[i].content as string
-    messages[i] = { role: 'user', content: [...(content ? [{ type: 'text', text: content } as TextPart] : []), ...files] }
-  }
-
-  // Its tools: Artifacts' (scoped to the space and its artifacts), its apps', web search, and load_skill.
-  const tools: Record<string, ModelTool> = {}
-  for (const t of kit.tools)
-    tools[t.name] = { usageControl: 'auto', tool: dynamicTool({ description: t.description, inputSchema: jsonSchema(schemaForModel(t.inputSchema, t.fixed)), execute: (input) => t.run(mergeToolParameters(t.fixed, (input ?? {}) as Record<string, unknown>)) }) }
-  tools.web_search = { usageControl: 'auto', tool: webSearch }
-  {
-    const names = skills.map((x) => x.name)
-    tools.load_skill = {
-      usageControl: 'auto',
-      tool: dynamicTool({
-        description: loadSkillDescription(names),
-        inputSchema: jsonSchema(loadSkillSchema(names)),
-        execute: async (input) => {
-          const skill = skillByName(spaceId, String((input as { skill_name?: string }).skill_name ?? ''))
-          if (!skill) throw new Error(`Skill "${(input as { skill_name?: string }).skill_name}" not found`)
-          return { content: skill.content }
-        },
-      }),
-    }
-  }
-  try {
-    const result = await runAgent({ model: modelOf(r.model), fallbackModels: fallbacksOf(r.fallbackModels, ctx), messages, tools, record, temperature: numberOr(r.temperature), maxTokens: numberOr(r.maxTokens), signal: ctx.signal, label }).catch((err) => {
-      // An agent that did not deliver its record did its task: a retry would do it again.
-      throw err instanceof RecordNotDelivered ? new NonRetryableError(err.message) : err
-    })
-    // The items it created or changed, from its own tool calls.
-    const artifacts = kit.written()
-    // With a Response Format, the record it submitted (valid against the format): its fields, then the metadata.
-    const output: BlockOutput = record ? { ...(result.record as Record<string, unknown>), artifacts, ...metadata(result) } : { content: result.content, artifacts, ...metadata(result) }
-    const answer = record ? JSON.stringify(result.record) : result.content
-    // Sim's persistResponseToMemory: this run's task and the agent's answer are kept together, once it has answered.
-    if (memoryOn(mem) && answer)
-      appendTurn(spaceId, memoryKey, mem, `${deps.runId}:${blockId}`, [
-        { role: 'user', content: withinCap(userText, Math.max(0, userText.indexOf('\n\n# Input'))) },
-        { role: 'assistant', content: withinCap(answer, 0) },
-      ])
-    return output
-  } finally {
-    await kit.close().catch(() => {})
-  }
-}
-
 // ---- An event trigger run by hand (Run, with no event) ----
 
 /** An RSS Feed run by hand: the feed's newest item, as a new item's run gets it. */
@@ -279,7 +136,7 @@ function appEventByHand(values: Record<string, unknown>): BlockOutput {
 
 // ---- Workflow (Sim's executor/handlers/workflow/handler.ts) ----
 
-async function workflowBlock(ctx: BlockContext, deps: RunDeps): Promise<BlockOutput> {
+async function workflowBlock(ctx: BlockContext, deps: RunDeps, blockId: string): Promise<BlockOutput> {
   const id = String(ctx.resolved.workflowId ?? '').trim()
   if (!id) throw new Error('Select the workflow to run.')
   let mapping: unknown = ctx.resolved.inputMapping ?? {}
@@ -290,7 +147,7 @@ async function workflowBlock(ctx: BlockContext, deps: RunDeps): Promise<BlockOut
       mapping = {}
     }
   }
-  const { run, child } = await deps.runChild(id, isRecord(mapping) ? mapping : {})
+  const { run, child } = await deps.runChild(id, isRecord(mapping) ? mapping : {}, { blockId, resume: !!ctx.resumed })
   // Sim's mapChildOutputToParent: a child that failed fails this block (its own blocks already retried).
   if (run.status !== 'done') throw new NonRetryableError(`"${child.title}" failed: ${run.error ?? 'Child workflow execution failed'}`)
   return { success: true, childWorkflowName: child.title, childWorkflowId: child.id, result: run.output ?? {} }
@@ -689,7 +546,7 @@ export function handlerFor(actor: Actor, spaceId: string, itemUrl: string, input
       case 'agent':
         return agent(ctx, actor, spaceId, deps, block.id, label)
       case 'workflow_input':
-        return workflowBlock(ctx, deps)
+        return workflowBlock(ctx, deps, block.id)
       case 'condition':
         return condition(ctx)
       case 'router_v2':

@@ -11,11 +11,22 @@
  * chose that route. An edge not taken is switched off with everything only it leads to. A Response block
  * ends the run. `<blockname.field>` and `<variable.name>` in a block's fields are replaced by their
  * values just before the block runs.
+ *
+ * A run a restart of Artifacts cut goes on (`replay`, its blocks as stored): each block it had finished hands on
+ * its stored result again, in the same way, without running (a Variables block makes its assignments again, as
+ * the run's variables are not stored); a block it was running or waiting at runs again, told so (`resumed`).
  */
 import { type BlockState, type EdgeState, getBlock, jsonFieldsOf, outputsOf, refName, retryPolicyOf, valuesOf, variableValue, wholeTag, type WorkflowState, type WorkflowVariable } from '../../../shared/workflow-blocks/index.ts'
 
 /** A failure that is not retried (Sim's NonRetryableExecutionError, and a child workflow's failure, whose own blocks already retried). */
 export class NonRetryableError extends Error {}
+
+/**
+ * pi-durable's settings.restartLimit (default 5): restarts of Artifacts in a row that may cut one piece of work before
+ * it is not run again. A block cut while it ran counts here (runNode); an Agent counts its own (agent/steps.ts), a
+ * Workflow block its child run's blocks.
+ */
+export const RESTART_LIMIT = 5
 
 export type BlockOutput = Record<string, unknown> & { error?: string }
 export type BlockRunState = {
@@ -27,6 +38,8 @@ export type BlockRunState = {
   error?: string
   /** How many tries it took, when it was retried. */
   tries?: number
+  /** While it runs: how many restarts of Artifacts cut it in this run (RESTART_LIMIT). */
+  restarts?: number
 }
 /** A run's end; `from` is the block its output came from (a Response block, or the last block with no edge out to finish). */
 export type RunResult = { status: 'done' | 'failed'; error?: string; output?: unknown; from?: string }
@@ -52,6 +65,12 @@ export type BlockContext = {
   waitForPerson: (pause: unknown) => Promise<Record<string, unknown>>
   /** Sim's retry attempt (Retry on fail is always on for every block but triggers, Human and Note): fallback models join only on the last try. */
   retry?: { attempt: number; maxTries: number }
+  /**
+   * A restart of Artifacts cut this block while it ran (or waited), and the run goes on: this is its first try
+   * since. An Agent goes on from its saved steps, a Workflow block with the child run it had started; any other
+   * block runs again (a Human block asks again).
+   */
+  resumed?: boolean
 }
 export type Handler = (block: BlockState, ctx: BlockContext) => Promise<BlockOutput>
 
@@ -231,6 +250,8 @@ export async function execute(
     only?: string
     /** Outputs of blocks before `only`, by block id. */
     given?: Map<string, BlockOutput>
+    /** A run a restart cut, going on: its blocks as stored (onBlock is not called again for those it had finished). */
+    replay?: Record<string, BlockRunState>
     waitForPerson: (blockId: string, pause: unknown) => Promise<Record<string, unknown>>
   },
 ): Promise<RunResult> {
@@ -316,9 +337,17 @@ export async function execute(
   const queue: string[] = nodes.has(start) ? [start] : []
   const running = new Set<Promise<void>>()
 
+  /** When a block a resumed run had finished ended (it goes back in that order); any other block, after them. */
+  const endedBefore = (id: string) => {
+    const s = opts.replay?.[id]
+    return s && (s.status === 'done' || s.status === 'failed') ? (s.ended_at ?? 0) : Number.POSITIVE_INFINITY
+  }
+
   const runNode = async (id: string) => {
     const node = nodes.get(id)!
-    const started_at = Date.now()
+    const saved = opts.replay?.[id]
+    const replayed = saved?.status === 'done' || saved?.status === 'failed'
+    const started_at = saved?.started_at ?? Date.now()
     const values = valuesOf(node.block)
     let resolved: Record<string, unknown> = values
     let output: BlockOutput
@@ -329,13 +358,9 @@ export async function execute(
     const words = new Set(subs.filter((s) => s.type === 'text').map((s) => s.id))
     const shown = (input: Record<string, unknown>) =>
       secret.size || words.size ? Object.fromEntries(Object.entries(input).filter(([k]) => !words.has(k)).map(([k, v]) => [k, secret.has(k) && v ? '•••' : v])) : input
-    try {
-      // A condition's expressions are bound when it runs (Sim formats them as code, not text).
-      resolved = node.block.type === 'condition' ? values : resolveValues(node.block.type, values, lookup)
-      set(id, { status: 'running', started_at, input: shown(resolved) })
+    const contextOf = (retry?: { attempt: number; maxTries: number }): BlockContext => {
       const source = d.edges.find((e) => e.target === id && outputs.has(e.source))
-      const policy = retryPolicyOf(node.block)
-      const attempt = (retry?: { attempt: number; maxTries: number }) => handler(node.block, {
+      return {
         values,
         resolved,
         bindCondition: (code) => bindCondition(code, lookup),
@@ -356,30 +381,60 @@ export async function execute(
           return opts.waitForPerson(id, pause)
         },
         retry,
-      })
-      // Sim's Retry on fail: the whole block again, after a wait, until its tries run out; a stop or a
-      // non-retryable failure ends it at once.
-      let tryNo = 1
-      for (;;) {
-        try {
-          output = await attempt(policy ? { attempt: tryNo, maxTries: policy.maxTries } : undefined)
-          break
-        } catch (err) {
-          if (!policy || tryNo >= policy.maxTries || opts.signal.aborted || err instanceof NonRetryableError) throw err
-          tryNo++
-          await new Promise((ok) => setTimeout(ok, policy.waitBetweenTriesMs))
+        // Only its first try since the restart goes on from where it was; a retry starts again.
+        resumed: !!saved && (!retry || retry.attempt === 1),
+      }
+    }
+    if (replayed) {
+      // A block the run had finished before the restart: its stored result, as it was handed on then.
+      states.set(id, saved)
+      if (saved.status === 'failed') {
+        output = { error: saved.error ?? 'Failed.' }
+        if (!node.outgoing.some((e) => e.sourceHandle === 'error')) failure ??= `"${node.block.name}" failed: ${output.error}`
+      } else {
+        output = saved.output ?? {}
+        // The run's variables are not stored: a Variables block's assignments are made again (it only sets them).
+        if (node.block.type === 'variables') {
+          resolved = resolveValues(node.block.type, values, lookup)
+          await handler(node.block, contextOf())
         }
       }
-      set(id, { status: 'done', started_at, ended_at: Date.now(), input: shown(resolved), output, ...(tryNo > 1 ? { tries: tryNo } : {}) })
-    } catch (err) {
-      const error = opts.signal.aborted ? 'The run was stopped.' : (err as Error).message
-      output = { error }
-      set(id, { status: 'failed', started_at, ended_at: Date.now(), input: shown(resolved), error })
-      // As in Sim: a failure with no "error" edge to follow fails the run.
-      if (!node.outgoing.some((e) => e.sourceHandle === 'error')) failure ??= `"${node.block.name}" failed: ${error}`
-    }
+    } else
+      try {
+        // A condition's expressions are bound when it runs (Sim formats them as code, not text).
+        resolved = node.block.type === 'condition' ? values : resolveValues(node.block.type, values, lookup)
+        // A block a restart cut while it ran counts the restart (an Agent counts its own, a Workflow block its child
+        // run's blocks); cut RESTART_LIMIT times, it is not run again (pi-durable's restart limit).
+        const restarts = saved?.status === 'running' && node.block.type !== 'agent' && node.block.type !== 'workflow_input' ? (saved.restarts ?? 0) + 1 : undefined
+        set(id, { status: 'running', started_at, input: shown(resolved), ...(restarts ? { restarts } : {}) })
+        if (restarts && restarts >= RESTART_LIMIT) throw new NonRetryableError(`Artifacts restarted ${restarts} times in a row while this block was running, so it was not run again.`)
+        const policy = retryPolicyOf(node.block)
+        // Sim's Retry on fail: the whole block again, after a wait, until its tries run out; a stop or a
+        // non-retryable failure ends it at once.
+        let tryNo = 1
+        for (;;) {
+          try {
+            output = await handler(node.block, contextOf(policy ? { attempt: tryNo, maxTries: policy.maxTries } : undefined))
+            break
+          } catch (err) {
+            if (!policy || tryNo >= policy.maxTries || opts.signal.aborted || err instanceof NonRetryableError) throw err
+            tryNo++
+            await new Promise((ok) => setTimeout(ok, policy.waitBetweenTriesMs))
+          }
+        }
+        set(id, { status: 'done', started_at, ended_at: Date.now(), input: shown(resolved), output, ...(tryNo > 1 ? { tries: tryNo } : {}) })
+      } catch (err) {
+        const error = opts.signal.aborted ? 'The run was stopped.' : (err as Error).message
+        output = { error }
+        set(id, { status: 'failed', started_at, ended_at: Date.now(), input: shown(resolved), error })
+        // As in Sim: a failure with no "error" edge to follow fails the run.
+        if (!node.outgoing.some((e) => e.sourceHandle === 'error')) failure ??= `"${node.block.name}" failed: ${error}`
+      }
     outputs.set(id, output)
-    finished.push(id)
+    // In the order blocks finished (a replayed block back in its place among the others the run had finished).
+    const at = finished.findIndex((x) => endedBefore(x) > endedBefore(id))
+    if (at === -1) finished.push(id)
+    else finished.splice(at, 0, id)
     // A Response block ends the run with its data (Sim's engine stops there).
     if (node.block.type === 'response' && !output.error) responded ??= { output: output.data, from: id }
     else if (!responded && node.outgoing.length === 0) {

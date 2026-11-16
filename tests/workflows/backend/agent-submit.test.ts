@@ -1,5 +1,5 @@
 /**
- * How an Agent with a Response Format delivers its answer (server/src/workflows/record.ts, ported from AgentRun's
+ * How an Agent with a Response Format delivers its answer (server/src/workflows/agent/record.ts, ported from AgentRun's
  * record core), with no model: each `submit` call decided against the format's schema.
  * - a record that fits is accepted, once; a second submit is answered "already";
  * - transport spellings are repaired first: a nested object or list sent as text, "5" for an integer, "true" for a
@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { DELIVERY_ATTEMPTS, deliver, deliveryText, deliveryTerminates, lintRecordRoot, nudgeText, type RecordState, submitDefinition, submitFooter, unparsedSubmission } from '../../../server/src/workflows/record.ts'
+import { DELIVERY_ATTEMPTS, deliver, deliveryText, deliveryTerminates, lintRecordRoot, nudgeText, type RecordState, submitDefinition, submitFooter, unparsedSubmission } from '../../../server/src/workflows/agent/record.ts'
 
 const SCHEMA = {
   type: 'object',

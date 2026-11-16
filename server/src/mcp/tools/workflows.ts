@@ -35,7 +35,7 @@ import { getRun, listRuns, resumeRun, type Run, startRun, stopRun } from '../../
 import { getSchedule, setPaused } from '../../workflows/schedules.ts'
 import { webhookUrls } from '../../workflows/webhooks.ts'
 import { type EditOperation, editVariables, editWorkflow, saveWorkflow, upstreamOf, type VariableOperation, workflowData } from '../../workflows/workflow.ts'
-import { clearConversation, listConversations, readConversation } from '../../workflows/memory.ts'
+import { clearMemory, listMemories, readMemory } from '../../workflows/memory.ts'
 import { deleteSkill, listSkills, saveSkill } from '../../workflows/skills.ts'
 import { viewerOf } from '../../auth.ts'
 import { renderView } from '../../render/view.ts'
@@ -537,14 +537,14 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
   server.registerTool(
     'agent_memory',
     {
-      description: "An Agent block's memory in a space: the conversations kept under their conversation IDs (shared by every Agent that uses the same ID, kept across runs; an Agent with no ID keeps its own, as agent:<workflow item_id>:<block id>). Each run adds its task message and the agent's answer. Without conversation_id, the list; with it, that conversation's messages; with clear: true, the conversation is deleted (the next run starts it afresh).",
-      inputSchema: { space_id: z.string(), conversation_id: z.string().optional(), clear: z.boolean().optional() },
+      description: "The Agent blocks' memories in a space. Each Agent has its own (no two share one), named agent:<workflow item_id>:<block id>: the final results of its runs, of which it reads its last 5 at the start of each run. Without memory, the list; with it, that Agent's results; with clear: true, they are deleted (its next run starts with none).",
+      inputSchema: { space_id: z.string(), memory: z.string().optional(), clear: z.boolean().optional() },
     },
-    run(({ space_id, conversation_id, clear }: { space_id: string; conversation_id?: string; clear?: boolean }) => {
+    run(({ space_id, memory, clear }: { space_id: string; memory?: string; clear?: boolean }) => {
       requireSpace(space_id, actor, clear ? 'edit' : 'view')
-      if (!conversation_id) return { conversations: listConversations(space_id).map((c) => ({ ...c, last: new Date(c.last).toISOString() })) }
-      if (clear) return { deleted_messages: clearConversation(space_id, conversation_id) }
-      return { conversation_id, messages: readConversation(space_id, conversation_id) }
+      if (!memory) return { memories: listMemories(space_id).map((c) => ({ ...c, last: new Date(c.last).toISOString() })) }
+      if (clear) return { deleted_results: clearMemory(space_id, memory) }
+      return { memory, results: readMemory(space_id, memory) }
     }),
   )
 

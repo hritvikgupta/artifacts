@@ -2,7 +2,7 @@
  * The App block's picks: the app's own things a person picks by name from their own account (a spreadsheet and its
  * sheet, a label, a channel, a base…), kept with their ids, as Sim's selectors do (apps/sim/lib/selectors), so
  * nobody has to find an id. The Agents the block is connected to are told to work only with them, event or no
- * event (agent-tools.ts), and an event setting of the same name takes them (withPicks, apps.ts).
+ * event (agent/tools.ts), and an event setting of the same name takes them (withPicks, apps.ts).
  *
  * Composio's event settings say only what a field is (a description, examples), not where its choices come from,
  * and its tool definitions do not describe their answers. So each picker names, for a field of an app's events, the

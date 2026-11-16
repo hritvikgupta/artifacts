@@ -14,7 +14,7 @@ import { PUBLIC_URL } from './mcp/util.ts'
 import { api } from './routes/index.ts'
 import { startArtifact } from './artifact/agent.ts'
 import { startSchedules } from './workflows/schedules.ts'
-import { endInterruptedRuns } from './workflows/runs.ts'
+import { resumeInterruptedRuns } from './workflows/runs.ts'
 import { startWebhooks } from './workflows/webhooks.ts'
 import { startPollers } from './workflows/pollers.ts'
 import { startAppTriggers } from './workflows/apps.ts'
@@ -134,7 +134,7 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST 
 
 void loadFonts()
 startArtifact()
-endInterruptedRuns()
+resumeInterruptedRuns()
 startSchedules()
 startWebhooks()
 startPollers()

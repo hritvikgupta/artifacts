@@ -11,21 +11,25 @@
  *
  * Every item it creates or changes is recorded: the Agent's answer lists them (`artifacts`). The apps of the
  * App blocks connected to it come as the same four composio_ tools an outside agent has, over those apps only.
+ *
+ * An Agent that goes on after a restart (agent/steps.ts) gets its toolkit back with what it had written: the items
+ * it made stay its own to change, and its answer lists them.
  */
-import { type ArtifactEntry, ARTIFACT_KINDS } from '../../../shared/workflow-blocks/index.ts'
-import { CONNECT } from '../../../shared/toolkits.ts'
-import { type Actor } from '../auth.ts'
-import { itemUrl } from '../items.ts'
-import { PUBLIC_URL } from '../mcp/util.ts'
-import { getItem, type ItemType, listItems } from '../spaces.ts'
-import { appsForAgent, appsOwner, executeTool, searchTools, toolSchemas } from '../toolkit.ts'
-import { type Picks } from './app-pickers.ts'
+import type { JSONSchema7 } from 'ai'
+import { type ArtifactEntry, ARTIFACT_KINDS } from '../../../../shared/workflow-blocks/index.ts'
+import { CONNECT } from '../../../../shared/toolkits.ts'
+import { type Actor } from '../../auth.ts'
+import { itemUrl } from '../../items.ts'
+import { PUBLIC_URL } from '../../mcp/util.ts'
+import { getItem, type ItemType, listItems } from '../../spaces.ts'
+import { appsForAgent, appsOwner, executeTool, searchTools, toolSchemas } from '../../toolkit.ts'
+import { type Picks } from '../app-pickers.ts'
 
 export type McpTool = { name: string; description?: string; inputSchema: Record<string, unknown>; annotations?: { readOnlyHint?: boolean } }
 
 /** Artifacts' MCP server, in process, as the person the workflow runs as: its tools, its guide, a call. */
 export async function artifactsServer(actor: Actor) {
-  const [{ folioMcpServer }, { Client }, { InMemoryTransport }] = await Promise.all([import('../mcp/server.ts'), import('@modelcontextprotocol/sdk/client/index.js'), import('@modelcontextprotocol/sdk/inMemory.js')])
+  const [{ folioMcpServer }, { Client }, { InMemoryTransport }] = await Promise.all([import('../../mcp/server.ts'), import('@modelcontextprotocol/sdk/client/index.js'), import('@modelcontextprotocol/sdk/inMemory.js')])
   const server = folioMcpServer(actor)
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair()
   await server.connect(serverSide)
@@ -53,7 +57,7 @@ const ALWAYS = new Set(['guide', 'get_space'])
 /** Each MCP tool's group, read once from the server's own registrations. */
 let groups: Promise<Map<string, string>> | undefined
 function toolGroups(actor: Actor) {
-  groups ??= import('../mcp/server.ts').then(({ TOOL_GROUPS }) => {
+  groups ??= import('../../mcp/server.ts').then(({ TOOL_GROUPS }) => {
     const m = new Map<string, string>()
     for (const [group, register] of Object.entries(TOOL_GROUPS)) {
       const recorder = new Proxy({}, { get: (_, key) => (key === 'registerTool' ? (name: string) => m.set(name, group) : () => undefined) })
@@ -66,11 +70,18 @@ function toolGroups(actor: Actor) {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
-export type AgentToolDef = { name: string; description: string; inputSchema: Record<string, unknown>; fixed: Record<string, unknown>; run: (args: Record<string, unknown>) => Promise<unknown> }
+/** A tool of the toolkit; `replay: 'safe'` for one that only reads (run again when a restart cut it, ModelTool). */
+export type AgentToolDef = { name: string; description: string; inputSchema: Record<string, unknown>; fixed: Record<string, unknown>; run: (args: Record<string, unknown>) => Promise<unknown>; replay?: 'safe' }
 
-/** An Agent's toolkit for one run: its tools, Artifacts' guide, its artifacts and apps in words, what it wrote. */
-export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts: ArtifactEntry[]; apps: Array<{ name: string; app: string; picks?: Picks }> }) {
-  const startedAt = Date.now()
+/** What an Agent wrote before a restart: the items it changed, those of them it made, and when it started (an item made after is "created"). */
+export type ToolkitWrites = { startedAt: number; touched: string[]; made: string[] }
+
+/**
+ * An Agent's toolkit for one run: its tools, Artifacts' guide, its artifacts and apps in words, what it wrote.
+ * `restore` is what it wrote before a restart; `onWrite` hears each item it changes (made: it created it).
+ */
+export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts: ArtifactEntry[]; apps: Array<{ name: string; app: string; picks?: Picks }>; restore?: ToolkitWrites; onWrite?: (itemId: string, made: boolean) => void }) {
+  const startedAt = o.restore?.startedAt ?? Date.now()
   const kinds = new Map<string, (typeof ARTIFACT_KINDS)[number]>(ARTIFACT_KINDS.map((k) => [k.type, k]))
   // What it may write: the kinds it creates, the items it updates.
   const createGroups = new Set<string>()
@@ -94,8 +105,10 @@ export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts
   const readGroups = new Set([...listItems(o.spaceId).map((i) => ITEM_GROUP[i.type]).filter((g): g is string => !!g), ...writeGroups])
 
   const [server, groupOf] = await Promise.all([artifactsServer(o.actor), toolGroups(o.actor)])
-  const touched = new Set<string>()
-  const made = new Set<string>()
+  const touched = new Set<string>(o.restore?.touched)
+  const made = new Set<string>(o.restore?.made)
+  // The items it made before a restart are still its own to change.
+  for (const id of made) allowed.add(id)
   const yours = () => [...o.artifacts.map((a) => (a.action === 'create' ? `a new ${a.kind}` : `item ${a.itemId}`)), ...[...made].map((id) => `item ${id} (made in this step)`)]
   const tools: AgentToolDef[] = []
   for (const t of server.list) {
@@ -110,6 +123,7 @@ export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts
       inputSchema: t.inputSchema,
       // The workflow's space, always: the model does not see or set it.
       fixed: 'space_id' in props ? { space_id: o.spaceId } : {},
+      ...(readOnly ? { replay: 'safe' as const } : {}),
       run: async (args) => {
         const target = typeof args.item_id === 'string' ? args.item_id : undefined
         if (!readOnly && target && !allowed.has(target))
@@ -122,6 +136,7 @@ export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts
             touched.add(id)
             allowed.add(id)
             if (!target) made.add(id)
+            o.onWrite?.(id, !target)
           }
         }
         return result
@@ -151,7 +166,9 @@ export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts
       composio_execute_tool: (args) => executeTool(owner, String(args.tool ?? ''), isRecord(args.arguments) ? args.arguments : {}, connectAt, toolkits),
     }
     const only = ` Your apps are only the ones connected to this step: ${toolkits.join(', ')}.`
-    for (const t of server.list) if (run[t.name]) tools.push({ name: t.name, description: `${t.description ?? t.name}${only}`, inputSchema: t.inputSchema, fixed: {}, run: run[t.name] })
+    // Listing, searching and reading schemas only read; executing an app's tool acts in the app.
+    for (const t of server.list)
+      if (run[t.name]) tools.push({ name: t.name, description: `${t.description ?? t.name}${only}`, inputSchema: t.inputSchema, fixed: {}, run: run[t.name], ...(t.name === 'composio_execute_tool' ? {} : { replay: 'safe' as const }) })
   }
 
   return {
@@ -167,4 +184,24 @@ export async function agentToolkit(o: { actor: Actor; spaceId: string; artifacts
       }),
     close: () => server.close(),
   }
+}
+
+/** A tool's schema with the arguments the block fixes taken out (Sim's filterSchemaForLLM). */
+export function schemaForModel(schema: Record<string, unknown>, fixed: Record<string, unknown>): JSONSchema7 {
+  const properties = { ...((schema.properties as Record<string, unknown>) ?? {}) }
+  const required = [...((schema.required as string[]) ?? [])]
+  for (const [k, v] of Object.entries(fixed)) {
+    if (v === undefined || v === null || v === '') continue
+    delete properties[k]
+    const i = required.indexOf(k)
+    if (i > -1) required.splice(i, 1)
+  }
+  return { ...(schema as JSONSchema7), type: 'object', properties: properties as JSONSchema7['properties'], required }
+}
+
+/** The arguments a tool runs with: the model's, then the block's fixed ones over them (Sim's mergeToolParameters). */
+export function mergeToolParameters(fixed: Record<string, unknown>, fromModel: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...fromModel }
+  for (const [k, v] of Object.entries(fixed)) if (v !== undefined && v !== null && v !== '') out[k] = v
+  return out
 }

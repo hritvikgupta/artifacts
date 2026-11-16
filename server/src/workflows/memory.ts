@@ -1,27 +1,19 @@
 /**
- * An Agent block's memory, as Sim's (apps/sim/executor/handlers/agent/memory.ts, lib/memory/conversation-store.ts,
- * packages/db/schema.ts `memory` and `memory_item`): a conversation kept across runs, stored per space under a
- * conversation ID.
+ * An Agent block's memory: the final results of its own earlier runs, kept per space and read back when it runs again.
  *
- * Storage, Sim's layout on Artifacts' SQLite database (Sim's is Postgres):
- * - `agent_memory_conversations`: one row per space and key (Sim's `memory`: workspace_id + key, unique).
- * - `agent_memory_items`: the conversation's messages, append-only and in order (Sim's `memory_item`: its
- *   sequence, a unique append key per conversation so a retried write is never kept twice, the turn it
- *   came from, a content hash).
- * Every write is one transaction (SQLite has one writer at a time: Sim's per-conversation lock).
+ * Whose memory: one Agent's alone, this workflow's block (`agent:<workflow id>:<block id>`). No two Agents share one,
+ * as each AgentRun (pi) node has its own conversation; what an Agent gets from the other steps of a run is their final
+ * answers, in its input (agent/prompt.ts), never their memory.
  *
- * Whose memory: the conversation ID's. Every Agent in the space that uses the same ID reads and adds to the
- * same history; another ID is another history. An Agent with no ID has its own: this workflow and this block.
+ * What is kept: each run's final result (its text, or its submitted record as JSON), once it has answered (an Agent
+ * that fails keeps nothing; a later block failing the run does not undo it), under the run so a retried or resumed
+ * block never keeps it twice. What is read back: the newest RUNS_REMEMBERED results, with when each was given. What
+ * an earlier run did to reach its result (its tool calls and their results) stays in its saved steps
+ * (agent/steps.ts), which the Agent reads with its past_runs tool (agent/history.ts).
  *
- * What is kept: each run's task message (with what reached the block) and the agent's final answer, written
- * together once the answer is in (an Agent that fails keeps nothing; a later block failing the run does not undo it), never the system message. A message over Sim's
- * 100 KB cap keeps its task and as much of its input as fits, marked as cut.
- * What is read back: Sim's memory types are kept here (all of it, "conversation", up to 90% of the model's context
- * window; the last N messages, "sliding_window"; the newest within N tokens, "sliding_window_tokens"). A workflow
- * Agent always uses AGENT_MEMORY: memory on, its last 20 messages (its last 10 runs). People do not set it.
- *
- * Not built here: Sim's tool-call history and its turn journal, which Sim keeps behind its
- * "agent-memory-history" feature flag; its secret provenance and PII masking of stored messages.
+ * Storage, on Artifacts' SQLite database (Sim's `memory` and `memory_item` layout):
+ * - `agent_memory_conversations`: one row per space and key.
+ * - `agent_memory_items`: the kept results, append-only and in order, each under a unique append key.
  */
 import { createHash } from 'node:crypto'
 import { HTTPException } from 'hono/http-exception'
@@ -51,54 +43,28 @@ CREATE TABLE IF NOT EXISTS agent_memory_items (
 CREATE INDEX IF NOT EXISTS agent_memory_items_order ON agent_memory_items(memory_id, seq);
 `)
 
-/** Sim's MEMORY constants (lib/memory/constants.ts). */
-export const MEMORY = { DEFAULT_SLIDING_WINDOW_SIZE: 10, DEFAULT_SLIDING_WINDOW_TOKENS: 4000, CONTEXT_WINDOW_UTILIZATION: 0.9, MAX_CONVERSATION_ID_LENGTH: 255, MAX_MESSAGE_CONTENT_BYTES: 100 * 1024 } as const
-/** The context window of the models a block runs on (OpenRouter lists 1,048,576 tokens for both). */
-const CONTEXT_WINDOW = 1_048_576
+/** How many of its own earlier runs an Agent reads back. */
+export const RUNS_REMEMBERED = 5
+/** The most one kept result holds (Sim's MAX_MESSAGE_CONTENT_BYTES). */
+const MAX_RESULT_BYTES = 100 * 1024
 
-export type MemoryType = 'none' | 'conversation' | 'sliding_window' | 'sliding_window_tokens'
-export type MemoryMessage = { role: 'user' | 'assistant'; content: string }
-export type MemoryInputs = { memoryType?: string; conversationId?: string; slidingWindowSize?: string; slidingWindowTokens?: string }
+/** An Agent's memory: its own, this workflow's block. */
+export const memoryKeyOf = (workflowId: string, blockId: string) => `agent:${workflowId}:${blockId}`
 
-export const memoryOn = (i: MemoryInputs) => !!i.memoryType && i.memoryType !== 'none'
-
-/** Every workflow Agent's memory: always on, the newest 20 messages (a run keeps two: its task and its answer). */
-export const AGENT_MEMORY: MemoryInputs = { memoryType: 'sliding_window', slidingWindowSize: '20' }
-
-/** The conversation an Agent uses: its Conversation ID, or its own (this workflow and this block). */
-export const conversationKey = (given: string | undefined, workflowId: string, blockId: string) => given?.trim() || `agent:${workflowId}:${blockId}`
-
-function validateConversationId(id: string): string {
-  if (!id.trim()) throw new Error('Conversation ID is required')
-  if (id.length > MEMORY.MAX_CONVERSATION_ID_LENGTH) throw new Error(`Conversation ID too long (max ${MEMORY.MAX_CONVERSATION_ID_LENGTH} characters)`)
-  return id
-}
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const bytes = (s: string) => Buffer.byteLength(s, 'utf8')
-const positiveInt = (v: string | undefined, fallback: number) => {
-  const n = Number.parseInt(v ?? '', 10)
-  return Number.isNaN(n) || n <= 0 ? fallback : n
-}
-/** Sim counts tokens with a tokenizer and falls back to characters / 4; this uses that estimate. */
-const tokens = (s: string) => Math.ceil(s.length / 4)
 
-/** Sim's selectConversationMessageWindow: the last N messages. */
-const messageWindow = (m: MemoryMessage[], limit: number) => m.slice(-limit)
-/** Sim's selectConversationTokenWindow: the newest messages that fit in N tokens (at least the newest one). */
-function tokenWindow(m: MemoryMessage[], maxTokens: number) {
-  const out: MemoryMessage[] = []
-  let count = 0
-  for (let i = m.length - 1; i >= 0; i--) {
-    const t = tokens(m[i].content)
-    if (out.length && count + t > maxTokens) break
-    out.unshift(m[i])
-    count += t
-  }
-  return out
+/** A result within the cap: past it, its start, marked as cut (the whole stays in the run's saved steps). */
+function withinCap(content: string): string {
+  if (bytes(content) <= MAX_RESULT_BYTES) return content
+  const note = '\n\n[Cut for memory: the whole result is in this run, read it with past_runs.]'
+  let keep = Math.min(content.length, MAX_RESULT_BYTES - bytes(note))
+  while (keep > 0 && bytes(content.slice(0, keep)) + bytes(note) > MAX_RESULT_BYTES) keep = Math.floor(keep * 0.95)
+  return content.slice(0, keep) + note
 }
 
-/** The conversation's row, made the first time it is written (Sim's seedMemoryMessages: once, never overwritten). */
-function conversationId(spaceId: string, key: string, at = now()): string {
+/** The memory's row, made the first time it is written. */
+function memoryId(spaceId: string, key: string, at = now()): string {
   const found = db.prepare('SELECT id FROM agent_memory_conversations WHERE space_id = ? AND key = ?').get(spaceId, key) as { id: string } | undefined
   if (found) return found.id
   const id = `mem_${nanoid(12)}`
@@ -106,84 +72,109 @@ function conversationId(spaceId: string, key: string, at = now()): string {
   return id
 }
 
-function stored(spaceId: string, key: string): MemoryMessage[] {
-  return db
-    .prepare('SELECT i.role, i.content FROM agent_memory_items i JOIN agent_memory_conversations c ON c.id = i.memory_id WHERE c.space_id = ? AND c.key = ? ORDER BY i.seq')
-    .all(spaceId, key) as MemoryMessage[]
-}
-
-/** Sim's fetchMemoryMessages: the history the block reads, by its memory type. */
-export function fetchMemoryMessages(spaceId: string, key: string, inputs: MemoryInputs): MemoryMessage[] {
-  if (!memoryOn(inputs)) return []
-  const all = stored(spaceId, validateConversationId(key))
-  switch (inputs.memoryType) {
-    case 'conversation':
-      return tokenWindow(all, Math.floor(CONTEXT_WINDOW * MEMORY.CONTEXT_WINDOW_UTILIZATION))
-    case 'sliding_window':
-      return messageWindow(all, positiveInt(inputs.slidingWindowSize, MEMORY.DEFAULT_SLIDING_WINDOW_SIZE))
-    case 'sliding_window_tokens':
-      return tokenWindow(all, positiveInt(inputs.slidingWindowTokens, MEMORY.DEFAULT_SLIDING_WINDOW_TOKENS))
-    default:
-      return all
-  }
-}
-
-/** A message within Sim's 100 KB cap: past it, the part after `cutFrom` (the input) is cut, and says so. */
-export function withinCap(content: string, cutFrom: number): string {
-  if (bytes(content) <= MEMORY.MAX_MESSAGE_CONTENT_BYTES) return content
-  const note = '\n\n[Cut for memory: the rest of this input is not kept.]'
-  let keep = Math.max(0, Math.min(content.length, MEMORY.MAX_MESSAGE_CONTENT_BYTES - bytes(note)))
-  while (keep > 0 && bytes(content.slice(0, keep)) + bytes(note) > MEMORY.MAX_MESSAGE_CONTENT_BYTES) keep = Math.floor(keep * 0.95)
-  if (keep < cutFrom) throw new Error(`The task alone is over ${MEMORY.MAX_MESSAGE_CONTENT_BYTES / 1024} KB, the most one memory message holds.`)
-  return content.slice(0, keep) + note
-}
-
-/**
- * One run's turn added to the conversation: its task message and the agent's answer, in one transaction, each
- * under its own append key (the run and the block), so a retried block never keeps them twice.
- */
-export function appendTurn(spaceId: string, key: string, inputs: MemoryInputs, turnId: string, messages: MemoryMessage[]) {
-  if (!memoryOn(inputs) || !messages.length) return
-  validateConversationId(key)
-  for (const m of messages)
-    if (bytes(m.content) > MEMORY.MAX_MESSAGE_CONTENT_BYTES) throw new Error(`Message content too large (${bytes(m.content)} bytes, max ${MEMORY.MAX_MESSAGE_CONTENT_BYTES})`)
+/** A run's final result kept, once: a block retried or resumed in the same run keeps it a single time. */
+export function rememberResult(spaceId: string, key: string, runId: string, blockId: string, result: string) {
+  if (!result) return
   db.transaction(() => {
-    const id = conversationId(spaceId, key)
+    const id = memoryId(spaceId, key)
     const at = now()
-    messages.forEach((m, i) =>
-      db.prepare('INSERT OR IGNORE INTO agent_memory_items (memory_id, append_key, turn_id, role, content, content_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, `${turnId}:${i === 0 ? m.role : `${m.role}-${i}`}`, turnId, m.role, m.content, hash(m.content), at),
-    )
+    const content = withinCap(result)
+    db.prepare('INSERT OR IGNORE INTO agent_memory_items (memory_id, append_key, turn_id, role, content, content_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, `${runId}:result`, `${runId}:${blockId}`, 'assistant', content, hash(content), at)
     db.prepare('UPDATE agent_memory_conversations SET updated_at = ? WHERE id = ?').run(at, id)
   })()
 }
 
-/** A conversation as it is kept (for reading it, or the MCP tool that clears it). */
-export function readConversation(spaceId: string, key: string) {
-  return stored(spaceId, key)
+export type RememberedResult = { runId: string | null; at: number; result: string }
+
+/**
+ * The newest `limit` results the Agent gave, oldest first, leaving out `exceptRun` (the run going on now). A memory
+ * kept before results were kept alone holds each run's task beside its answer: only the answers are results.
+ */
+export function lastResults(spaceId: string, key: string, limit = RUNS_REMEMBERED, exceptRun?: string): RememberedResult[] {
+  const rows = db
+    .prepare(
+      `SELECT i.turn_id, i.content, i.created_at FROM agent_memory_items i JOIN agent_memory_conversations c ON c.id = i.memory_id
+       WHERE c.space_id = ? AND c.key = ? AND i.role = 'assistant' AND (? IS NULL OR i.turn_id IS NULL OR i.turn_id NOT LIKE ? || ':%')
+       ORDER BY i.seq DESC LIMIT ?`,
+    )
+    .all(spaceId, key, exceptRun ?? null, exceptRun ?? '', limit) as Array<{ turn_id: string | null; content: string; created_at: number }>
+  return rows.reverse().map((r) => ({ runId: r.turn_id ? r.turn_id.split(':')[0] : null, at: r.created_at, result: r.content }))
 }
-export function clearConversation(spaceId: string, key: string) {
-  if (!key) throw new HTTPException(400, { message: 'Give the conversation ID.' })
+
+/** The result an Agent kept in one run, if it kept one (past_runs' list). */
+export function resultOf(spaceId: string, key: string, runId: string): string | undefined {
+  const row = db
+    .prepare('SELECT i.content FROM agent_memory_items i JOIN agent_memory_conversations c ON c.id = i.memory_id WHERE c.space_id = ? AND c.key = ? AND i.append_key = ?')
+    .get(spaceId, key, `${runId}:result`) as { content: string } | undefined
+  return row?.content
+}
+
+/** An Agent's memory as it is kept (the MCP tool that reads or clears it). */
+export function readMemory(spaceId: string, key: string) {
+  return lastResults(spaceId, key, 1000).map((r) => ({ run_id: r.runId, at: new Date(r.at).toISOString(), result: r.result }))
+}
+export function clearMemory(spaceId: string, key: string) {
+  if (!key) throw new HTTPException(400, { message: 'Give the memory (agent:<workflow item_id>:<block id>).' })
   const found = db.prepare('SELECT id FROM agent_memory_conversations WHERE space_id = ? AND key = ?').get(spaceId, key) as { id: string } | undefined
   if (!found) return 0
-  const n = (db.prepare('SELECT COUNT(*) AS n FROM agent_memory_items WHERE memory_id = ?').get(found.id) as { n: number }).n
+  const n = (db.prepare("SELECT COUNT(*) AS n FROM agent_memory_items WHERE memory_id = ? AND role = 'assistant'").get(found.id) as { n: number }).n
   db.prepare('DELETE FROM agent_memory_conversations WHERE id = ?').run(found.id)
   return n
 }
-export function listConversations(spaceId: string) {
+export function listMemories(spaceId: string) {
   return db
-    .prepare('SELECT c.key AS conversation_id, COUNT(i.seq) AS messages, c.updated_at AS last FROM agent_memory_conversations c LEFT JOIN agent_memory_items i ON i.memory_id = c.id WHERE c.space_id = ? GROUP BY c.id ORDER BY c.updated_at DESC')
-    .all(spaceId) as Array<{ conversation_id: string; messages: number; last: number }>
+    .prepare("SELECT c.key AS memory, COUNT(i.seq) AS results, c.updated_at AS last FROM agent_memory_conversations c LEFT JOIN agent_memory_items i ON i.memory_id = c.id AND i.role = 'assistant' WHERE c.space_id = ? GROUP BY c.id ORDER BY c.updated_at DESC")
+    .all(spaceId) as Array<{ memory: string; results: number; last: number }>
+}
+
+/**
+ * An Agent could be given a Conversation ID (Sim's), and its memory was kept under that id. Its memory is now its own
+ * (memoryKeyOf), so what was kept under an id moves to the Agent that named it; an id two Agents named is copied to
+ * each (each read all of it). Once: the id's memory is gone after.
+ */
+export function adoptConversationMemories() {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'items'").get()) return
+  const named = db
+    .prepare(
+      `SELECT i.id AS workflow, i.space_id AS space, b.key AS block, json_extract(b.value, '$.subBlocks.conversationId.value') AS conversation
+       FROM items i, json_each(i.data, '$.blocks') b
+       WHERE i.type = 'workflow' AND json_extract(b.value, '$.type') = 'agent' AND trim(coalesce(json_extract(b.value, '$.subBlocks.conversationId.value'), '')) != ''`,
+    )
+    .all() as Array<{ workflow: string; space: string; block: string; conversation: unknown }>
+  const byId = new Map<string, { space: string; key: string; owners: string[] }>()
+  for (const n of named) {
+    const key = String(n.conversation).trim()
+    const at = `${n.space}\n${key}`
+    const g = byId.get(at) ?? { space: n.space, key, owners: [] }
+    g.owners.push(memoryKeyOf(n.workflow, n.block))
+    byId.set(at, g)
+  }
+  for (const g of byId.values()) {
+    const from = db.prepare('SELECT id FROM agent_memory_conversations WHERE space_id = ? AND key = ?').get(g.space, g.key) as { id: string } | undefined
+    if (!from) continue
+    db.transaction(() => {
+      const items = db.prepare('SELECT append_key, turn_id, role, content, content_hash, created_at FROM agent_memory_items WHERE memory_id = ? ORDER BY seq').all(from.id) as Array<Record<string, unknown>>
+      for (const owner of g.owners) {
+        const to = memoryId(g.space, owner)
+        for (const it of items)
+          db.prepare('INSERT OR IGNORE INTO agent_memory_items (memory_id, append_key, turn_id, role, content, content_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(to, it.append_key, it.turn_id, it.role, it.content, it.content_hash, it.created_at)
+      }
+      db.prepare('DELETE FROM agent_memory_conversations WHERE id = ?').run(from.id)
+    })()
+    console.log(`[workflows] memory "${g.key}" moved to ${g.owners.join(', ')}`)
+  }
 }
 
 /** The first layout (one table of messages) carried over once, in order, then dropped. */
-// (Run last: it uses the helpers above.)
 if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_memory'").get()) {
   db.transaction(() => {
     const rows = db.prepare('SELECT seq, space_id, key, role, content, run_id, created_at FROM agent_memory ORDER BY seq').all() as Array<{ seq: number; space_id: string; key: string; role: string; content: string; run_id: string | null; created_at: number }>
     for (const r of rows) {
-      const id = conversationId(r.space_id, r.key, r.created_at)
+      const id = memoryId(r.space_id, r.key, r.created_at)
       db.prepare('INSERT OR IGNORE INTO agent_memory_items (memory_id, append_key, turn_id, role, content, content_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, `legacy:${r.seq}`, r.run_id, r.role, r.content, hash(r.content), r.created_at)
     }
     db.exec('DROP TABLE agent_memory')
   })()
 }
+
+adoptConversationMemories()

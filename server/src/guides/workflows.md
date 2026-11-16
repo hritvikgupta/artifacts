@@ -196,9 +196,20 @@ with their ids, types and defaults.
   fails runs again, whole, 1 second later, up to 3 tries in all; never after a stop or a failed child
   workflow. It is not a setting. A try runs the whole block again, so write an Agent's task so that a
   second try does not repeat an action (check what the first did before sending or posting).
+- **A model request the provider fails** (Agent, Router, Evaluator: an overload, a 429 or 5xx, a dropped
+  connection, an empty reply body) is sent again, up to 8 times, 2s apart doubling to 30s, before the
+  block's try fails. An answer is never sent again: an empty text or a record with optional fields left
+  out is the model's answer.
 - **Fallback models** (Agent, Router, Evaluator): when the model fails, each fallback is tried once, in
   order, on the last try. `<agent.model>` says which model answered.
 - A failure that is left fails the block; give it an `error` connection to go on another way.
+- **When Artifacts restarts**, a run that was going goes on: the blocks it had finished are not run again,
+  a Human block asks again, a Wait waits again, and an Agent goes on from its last saved step. A model
+  request the restart cut counts as one failed attempt of its 8 retries (what the model had written of it
+  stays in the Agent's log). A tool call it cut runs again when it only reads (Artifacts' read tools, the
+  composio_ list, search and schema tools, web_search, load_skill, past_runs, submit); any other is not
+  sent again, and the agent is told and checks. A block, an Agent or a tool call cut 5 times in a row
+  is not run again: the block fails, the tool call answers with that error.
 
 ## Workflow variables
 
