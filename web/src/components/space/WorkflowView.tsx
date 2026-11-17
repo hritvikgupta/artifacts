@@ -3,7 +3,8 @@ import dagre from '@dagrejs/dagre'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Background, BackgroundVariant, type Connection, ConnectionLineType, Controls, type Edge, type EdgeProps, type Node, type NodeProps, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ChevronDown, CircleCheck, CircleX, Copy, LoaderCircle, Pause, Play, Plus, Square, Trash2, X } from 'lucide-react'
+import { ChevronDown, CircleCheck, CircleX, Copy, Database, LoaderCircle, Pause, Play, Plus, Server, Square, Trash2, Upload, X } from 'lucide-react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { BLOCK_DIMENSIONS, NoteBlockView, normalizeCursorSourceHandleId, SubBlockRowView, type WorkflowEdge as SimEdge, WorkflowBlockView, WorkflowEdgeView } from '@sim/workflow-renderer'
 import {
@@ -33,6 +34,11 @@ import {
   type WorkflowVariable,
   appHasEvent,
   refName,
+  COMPUTER_DEFAULT,
+  COMPUTER_SIZES,
+  type ComputerFile,
+  type ComputerSize,
+  type WorkflowComputer,
 } from '@shared/workflow-blocks/index.ts'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -41,7 +47,9 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import { api, atLeast, type Item, type Role, type WorkflowBlockRun, type WorkflowBlockView as Block, type WorkflowRun, type WorkflowView as WorkflowData } from '@/lib/api'
+import { Switch } from '@/components/ui/switch'
+import { api, atLeast, type DataFile, type Item, type Role, type WorkflowBlockRun, type WorkflowBlockView as Block, type WorkflowRun, type WorkflowView as WorkflowData } from '@/lib/api'
+import { addToData, fileSize } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import { BLOCK_ICONS, BlockGlyph } from './workflow/icons'
 import { codeToRules, defaultOp, fieldName, OPS, opsFor, type Rule, type Rules, rulesToCode, sameValue, TAG } from './workflow/rules'
@@ -59,17 +67,20 @@ type Op =
   | { op: 'add_edge'; edge: Record<string, unknown> }
   | { op: 'delete_edge'; id: string }
   | { op: 'set_variables'; variables: WorkflowVariable[] }
+  | { op: 'set_computer'; computer: WorkflowComputer }
 
 /**
  * What edits change, on the workflow as the page holds it (the server's applyOps, for the edits that set
- * values: a block's name, switches, position and field values; the variables). Blocks and edges added
+ * values: a block's name, switches, position and field values; the variables; the VM). Blocks and edges added
  * or removed show when the server answers.
  */
 function applyLocally(d: WorkflowData, ops: Op[]): WorkflowData {
   let blocks = d.blocks
   let variables = d.variables
+  let computer = d.computer
   for (const o of ops) {
     if (o.op === 'set_variables') variables = Object.fromEntries(o.variables.map((v) => [v.id, v]))
+    else if (o.op === 'set_computer') computer = o.computer
     else if (o.op === 'move' || o.op === 'change_block') {
       const b = blocks[o.id]
       if (!b) continue
@@ -88,7 +99,7 @@ function applyLocally(d: WorkflowData, ops: Op[]): WorkflowData {
       }
     }
   }
-  return { ...d, blocks, variables }
+  return { ...d, blocks, variables, computer }
 }
 
 const CARD_W = BLOCK_DIMENSIONS.FIXED_WIDTH
@@ -1105,6 +1116,117 @@ function VariablesTab({ variables, canEdit, send }: { variables: WorkflowVariabl
   )
 }
 
+/**
+ * The VM tab (beside JSON): the computer each run of the workflow gets, shared by its Agents and deleted
+ * when the run ends. Its size, whether it reaches the internet, and the workflow's files: kept in Data (the person's
+ * files, for workflows in any space), picked there or uploaded here into Data, and copied into every run's computer
+ * under files/ of the run's folder, and into the computer of a run going on now; added only while the server has a VM
+ * service. Below, the computers of the runs going on now.
+ */
+function VmTab({ d, canEdit, send }: { d: WorkflowData; canEdit: boolean; send: (ops: Op[]) => void }) {
+  const computer = d.computer ?? COMPUTER_DEFAULT
+  const save = (patch: Partial<WorkflowComputer>) => send([{ op: 'set_computer', computer: { ...computer, ...patch } }])
+  const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [q, setQ] = useState('')
+  const queryClient = useQueryClient()
+  const data = useQuery({ queryKey: ['data'], queryFn: () => api.get<{ files: DataFile[] }>('/data'), enabled: canEdit })
+  const given = new Set(computer.files.map((f) => f.id))
+  const pickable = (data.data?.files ?? []).filter((f) => !given.has(f.id) && f.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const asFile = (f: DataFile): ComputerFile => ({ id: f.id, name: f.name, size: f.size, type: f.type, url: f.url })
+  const running = d.vm?.running ?? []
+  // Files are added only while this server has a VM service: with none, no run gets a computer to put them in.
+  const live = !!d.vm?.provider
+  return (
+    <fieldset disabled={!canEdit} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+      <div className="space-y-1">
+        <div className="flex items-center gap-1.5 text-sm font-medium"><Server className="size-3.5" />VM</div>
+        <p className="text-xs text-muted-foreground">Each run of this workflow gets its own computer, shared by all its Agents: they read the files below there, run code and leave files for the next step. The computer is deleted when the run ends; the files stay in your Data.</p>
+        {d.vm && !d.vm.provider && <p className="text-xs text-destructive">This server has no VM service now, so runs get no computer.</p>}
+      </div>
+      <div className="space-y-1.5">
+        <div className="text-xs font-medium">Size</div>
+        <Pick value={computer.size} onChange={(size) => save({ size: size as ComputerSize })} options={COMPUTER_SIZES.map((s) => ({ id: s.id, label: `${s.label} · ${s.cpus} CPU · ${s.memoryMb / 1024} GB memory` }))} />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-medium">Internet</div>
+          <div className="text-xs text-muted-foreground">Agents can install packages and load web pages.</div>
+        </div>
+        <Switch checked={computer.internet} onCheckedChange={(on) => save({ internet: on })} aria-label="Internet" />
+      </div>
+      <div className="space-y-2">
+        <div>
+          <div className="text-xs font-medium">Files</div>
+          <div className="text-xs text-muted-foreground">From your <Link to="/data" className="underline underline-offset-2 hover:text-foreground">Data</Link>, put in every run's computer, in files/ of the run's folder.</div>
+        </div>
+        {computer.files.map((f) => (
+          <div key={f.id} className={cn(rowBox, 'flex items-center gap-1.5')}>
+            <span className="min-w-0 flex-1 truncate text-sm" title={f.name}>{f.name}</span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fileSize(f.size)}</span>
+            <Remove label={`Remove ${f.name}`} onClick={() => save({ files: computer.files.filter((x) => x.id !== f.id) })} />
+          </div>
+        ))}
+        {!live && <p className="text-xs text-muted-foreground">Files can be added once this server has a VM service.</p>}
+        {live && <div className="flex flex-wrap gap-2">
+          {/* Opened: Data as it is now (files may have been added on the Data page since). */}
+          <Popover open={picking} onOpenChange={(o) => { setPicking(o); if (o) void data.refetch(); else setQ('') }}>
+            <PopoverTrigger render={<Button type="button" variant="outline" size="sm" disabled={!canEdit} />}>
+              <Database className="size-3.5" />Add from Data
+            </PopoverTrigger>
+            <PopoverContent className="w-72 p-0" align="start">
+              <Command shouldFilter={false}>
+                <CommandInput placeholder="Search your Data…" value={q} onValueChange={setQ} />
+                <CommandList>
+                  <CommandEmpty>{data.isPending ? 'Loading your Data…' : data.isError ? (data.error as Error).message : (data.data?.files.length ?? 0) > computer.files.length || q ? 'No file by that name.' : 'Every file in your Data is here. Upload more.'}</CommandEmpty>
+                  {pickable.length > 0 && (
+                    <CommandGroup>
+                      {pickable.map((f) => (
+                        <CommandItem key={f.id} value={f.id} onSelect={() => save({ files: [...computer.files, asFile(f)] })}>
+                          <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fileSize(f.size)}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+          <label className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted', (busy || !canEdit) && 'pointer-events-none opacity-60')}>
+            <Upload className="size-3.5" />{busy ? 'Uploading…' : 'Upload files'}
+            <input type="file" multiple className="hidden" disabled={busy || !canEdit} onChange={async (e) => {
+              const chosen = [...(e.target.files ?? [])]
+              e.target.value = ''
+              if (!chosen.length) return
+              setBusy(true)
+              try {
+                // Into Data first (the person's, for any workflow), then into this workflow's computer.
+                const added = await addToData(chosen)
+                save({ files: [...computer.files, ...added.map(asFile)] })
+              } catch (err) {
+                toast.error((err as Error).message)
+              } finally {
+                setBusy(false)
+                void queryClient.invalidateQueries({ queryKey: ['data'] })
+              }
+            }} />
+          </label>
+        </div>}
+      </div>
+      <div className="space-y-1.5">
+        <div className="text-xs font-medium">Running now</div>
+        {running.length ? running.map((r) => (
+          <div key={r.runId} className={cn(rowBox, 'space-y-0.5')}>
+            <div className="flex items-center gap-1.5 text-sm"><Status status="running" /><span className="truncate">{r.name}</span></div>
+            <div className="text-xs text-muted-foreground">Run {r.runId} · {r.provider} · made {ago(r.createdAt)}{r.generation > 1 ? ` · made again ${r.generation - 1}×` : ''}</div>
+          </div>
+        )) : <p className="text-xs text-muted-foreground">No run has a computer now.</p>}
+      </div>
+    </fieldset>
+  )
+}
+
 type Pause = { response?: { responseStructure?: Array<{ name: string; type: string; value: unknown }>; inputFormat?: Array<{ name: string; label?: string; type: string; description?: string; placeholder?: string; value?: unknown; required?: boolean }> } }
 
 /** A run waiting at a Human block: its Display Data, and its Resume Form to fill in (each value sent with its field's type). */
@@ -1525,9 +1647,9 @@ function JsonTab({ document }: { document: WorkflowData['document'] }) {
   )
 }
 
-/** The panel beside the canvas, as Sim's: Editor (the selected block's fields) and Toolbar (the blocks to add). */
+/** The panel beside the canvas, as Sim's: Editor (the selected block's fields) and Toolbar (the blocks to add), Variables, Runs, JSON and VM (the runs' computer). */
 function Panel({ d, revision, block, run, showRun, canEdit, send, add, close, runOnly, runFrom, scheduleNext, itemId, spaceId }: { d: WorkflowData; revision: number; block: Block | undefined; run: WorkflowRun | undefined; showRun: (id: string) => void; canEdit: boolean; send: (ops: Op[]) => void; add: (type: string, values?: Record<string, unknown>) => void; close: () => void; runOnly: (id: string) => void; runFrom: (id: string) => void; scheduleNext: string | null; itemId: string; spaceId: string }) {
-  const [tab, setTab] = useState<'editor' | 'toolbar' | 'variables' | 'runs' | 'json'>(block ? 'editor' : 'toolbar')
+  const [tab, setTab] = useState<'editor' | 'toolbar' | 'variables' | 'runs' | 'json' | 'vm'>(block ? 'editor' : 'toolbar')
   const [advanced, setAdvanced] = useState(false)
   useEffect(() => setTab(block ? 'editor' : 'toolbar'), [block?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const config = block && getBlock(block.type)
@@ -1544,17 +1666,21 @@ function Panel({ d, revision, block, run, showRun, canEdit, send, add, close, ru
   return (
     <SpaceItems.Provider value={spaceItems}>
     <aside className="flex w-[360px] shrink-0 flex-col border-l border-border bg-background">
-      {/* Five tabs and the close button fit the panel's width: a block selected and a run count included. */}
-      <div className="flex items-center border-b border-border px-1 py-1.5">
-        {(['editor', 'toolbar', 'variables', 'runs', 'json'] as const).map((t) => (
-          <button key={t} type="button" onClick={() => setTab(t)} className={cn('flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[13px] capitalize', tab === t ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground')}>
-            {t === 'json' ? 'JSON' : t}
-            {t === 'runs' && d.runs.length > 0 && <span className="rounded-full bg-muted-foreground/15 px-1.5 text-[10.5px] leading-4 font-medium tabular-nums">{d.runs.length}</span>}
-          </button>
-        ))}
-        {block && <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close" onClick={close}><X className="size-3.5" /></Button>}
+      {/* Six tabs and the close button fit the panel's width, a block selected and a run count included. */}
+      <div className="flex items-center gap-1 border-b border-border px-1 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5">
+          {(['editor', 'toolbar', 'variables', 'runs', 'json', 'vm'] as const).map((t) => (
+            <button key={t} type="button" onClick={() => setTab(t)} className={cn('flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs capitalize', tab === t ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground')}>
+              {t === 'json' ? 'JSON' : t === 'vm' ? 'VM' : t}
+              {t === 'runs' && d.runs.length > 0 && <span className="rounded-full bg-muted-foreground/15 px-1 text-[10px] leading-4 font-medium tabular-nums">{d.runs.length}</span>}
+            </button>
+          ))}
+        </div>
+        {block && <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label="Close" onClick={close}><X className="size-3.5" /></Button>}
       </div>
-      {tab === 'json' ? (
+      {tab === 'vm' ? (
+        <VmTab d={d} canEdit={canEdit} send={send} />
+      ) : tab === 'json' ? (
         <JsonTab document={d.document} />
       ) : tab === 'runs' ? (
         <RunsTab d={d} shown={run} show={showRun} />

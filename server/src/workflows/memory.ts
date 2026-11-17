@@ -3,13 +3,13 @@
  *
  * Whose memory: one Agent's alone, this workflow's block (`agent:<workflow id>:<block id>`). No two Agents share one,
  * as each AgentRun (pi) node has its own conversation; what an Agent gets from the other steps of a run is their final
- * answers, in its input (agent/prompt.ts), never their memory.
+ * answers, in its input (agent/prompt/RunInput.ts), never their memory.
  *
  * What is kept: each run's final result (its text, or its submitted record as JSON), once it has answered (an Agent
  * that fails keeps nothing; a later block failing the run does not undo it), under the run so a retried or resumed
  * block never keeps it twice. What is read back: the newest RUNS_REMEMBERED results, with when each was given. What
- * an earlier run did to reach its result (its tool calls and their results) stays in its saved steps
- * (agent/steps.ts), which the Agent reads with its past_runs tool (agent/history.ts).
+ * an earlier run did to reach its result (its tool calls and their results) stays in its journal
+ * (agent/runtime/Journal.ts), which the Agent reads with its past_runs tool (agent/tools/PastRunsTool.ts).
  *
  * Storage, on Artifacts' SQLite database (Sim's `memory` and `memory_item` layout):
  * - `agent_memory_conversations`: one row per space and key.
@@ -54,7 +54,7 @@ export const memoryKeyOf = (workflowId: string, blockId: string) => `agent:${wor
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const bytes = (s: string) => Buffer.byteLength(s, 'utf8')
 
-/** A result within the cap: past it, its start, marked as cut (the whole stays in the run's saved steps). */
+/** A result within the cap: past it, its start, marked as cut (the whole stays in the run's journal). */
 function withinCap(content: string): string {
   if (bytes(content) <= MAX_RESULT_BYTES) return content
   const note = '\n\n[Cut for memory: the whole result is in this run, read it with past_runs.]'

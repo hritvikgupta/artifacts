@@ -1,6 +1,9 @@
 {
   "name": "folio",
   "private": true,
+  "engines": {
+    "node": ">=24.22.3"
+  },
   "workspaces": [
     "server",
     "web"
@@ -18,7 +21,16 @@
     "concurrently": "^9.2.5"
   },
   "dependencies": {
+    "@earendil-works/chord": "1.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
+  },
+  "overrides": {
+    "react": "$react",
+    "ws": "8.22.0"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true,
+    "esbuild@0.28.2": true
   }
 }

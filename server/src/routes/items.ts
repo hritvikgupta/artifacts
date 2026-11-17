@@ -3,8 +3,9 @@ import fs from 'node:fs'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
-import { handlesOf, outputsOf, refName } from '../../../shared/workflow-blocks/index.ts'
-import { applyOps as applyWorkflowOps, saveWorkflow, workflowData } from '../workflows/workflow.ts'
+import { COMPUTER_DEFAULT, handlesOf, outputsOf, refName } from '../../../shared/workflow-blocks/index.ts'
+import { applyOps as applyWorkflowOps, MAX_COMPUTER_FILES, saveWorkflow, workflowData } from '../workflows/workflow.ts'
+import { RunComputer } from '../workflows/agent/index.ts'
 import { listRuns, resumeRun, startRun, stopRun } from '../workflows/runs.ts'
 import { listSkills, saveSkill } from '../workflows/skills.ts'
 import { db } from '../db.ts'
@@ -17,6 +18,7 @@ import { pickChoices, pickersOf } from '../workflows/app-pickers.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
 import { CONNECT } from '../../../shared/toolkits.ts'
 import { requireActor } from '../auth.ts'
+import { dataFile } from '../assets/data.ts'
 import { createReportItem, createWhiteboardItem, createWorkflowItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
 import { applyOps as databaseOps, databaseView, FIELD_TYPES, type Op as DatabaseOp, recordPage, recordsView } from '../databases/database.ts'
 import { cleanDashboardLook, dashboardData, fitNumbers, flow, pack, PALETTES, resolveDashboard, SCALES, saveDashboard } from '../dashboards/dashboard.ts'
@@ -374,20 +376,41 @@ items.post('/items/:id/workflow/ops', async (c) => {
       z.object({ op: z.literal('add_edge'), edge: fields }),
       z.object({ op: z.literal('delete_edge'), id }),
       z.object({ op: z.literal('set_variables'), variables: z.array(z.object({ id: z.string().max(40), name: z.string().max(80), type: z.enum(['plain', 'number', 'boolean', 'object', 'array']), value: z.unknown() })).max(60) }),
+      // The VM tab: its runs' computer's size, internet, and the files (kept in Data) put in it.
+      z.object({
+        op: z.literal('set_computer'),
+        computer: z.object({
+          size: z.enum(['small', 'medium', 'large']),
+          internet: z.boolean(),
+          files: z.array(z.object({ id: z.string().max(40), name: z.string().max(255), size: z.number(), type: z.string().max(200).optional(), url: z.string().max(300).optional() })).max(MAX_COMPUTER_FILES),
+        }),
+      }),
     ])).max(200),
   }))
-  const { item } = requireItem(c.req.param('id'), requireActor(c), 'edit')
+  const actor = requireActor(c)
+  const { item } = requireItem(c.req.param('id'), actor, 'edit')
   if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
-  saveWorkflow(item, applyWorkflowOps(workflowData(item), b.ops))
+  const before = new Set((workflowData(item).computer?.files ?? []).map((f) => f.id))
+  const next = applyWorkflowOps(workflowData(item), b.ops)
+  // Files added to the VM: the person's own Data files.
+  const added = (next.computer?.files ?? []).filter((f) => !before.has(f.id))
+  for (const f of added) if (dataFile(f.id)?.userId !== actor.user.id) throw new HTTPException(400, { message: `"${f.name}" is not in your Data: add it there first.` })
+  saveWorkflow(item, next)
+  // Files added to the VM: into the computers of the runs going on now as well (new runs get them when theirs is made).
+  if (added.length) void RunComputer.giveToRunning(item.id, added).catch((err) => console.error(`[workflows] ${item.id}: the VM's new files were not given to its runs:`, (err as Error).message))
   return c.json({ ok: true })
 })
 
-/** A workflow as its page shows it: each block's outputs and handles, its schedule, and its last runs. */
-items.get('/items/:id/workflow', (c) => {
+/** A workflow as its page shows it: each block's outputs and handles, its schedule, its runs' computer, and its last runs. */
+items.get('/items/:id/workflow', async (c) => {
   const { item } = requireItem(c.req.param('id'), requireActor(c))
   if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
   const d = workflowData(item)
   return c.json({
+    // The VM panel: the computer's settings (the default when the workflow set none), where computers come from, and the
+    // computers of its runs going on now.
+    computer: d.computer ?? COMPUTER_DEFAULT,
+    vm: await RunComputer.ofWorkflow(item.id),
     description: d.description ?? '',
     blocks: Object.fromEntries(Object.entries(d.blocks).map(([id, b]) => [id, { ...b, reference: refName(b.name), outputs: outputsOf(b), handles: handlesOf(b) }])),
     edges: d.edges,

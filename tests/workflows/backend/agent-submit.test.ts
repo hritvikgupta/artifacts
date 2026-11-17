@@ -1,17 +1,37 @@
 /**
- * How an Agent with a Response Format delivers its answer (server/src/workflows/agent/record.ts, ported from AgentRun's
- * record core), with no model: each `submit` call decided against the format's schema.
- * - a record that fits is accepted, once; a second submit is answered "already";
- * - transport spellings are repaired first: a nested object or list sent as text, "5" for an integer, "true" for a
- *   boolean, "null" where the field admits null; a string an enum lists stays itself;
- * - a record that does not fit is rejected with each problem by its path, and every rejection spends one of the
- *   6 attempts; the sixth says the run stops; arguments that are not JSON are a rejection too;
- * - a schema whose top is not an object is refused before the agent runs;
- * - what the model is told: the tool's parameters (the whole schema) and the task's footer.
+ * How an Agent delivers its answer on pi: by one `submit` call, as AgentRun's node runner takes a node's record
+ * (agent/runtime/node-runner.ts, record-tool.ts, record.ts), through the Agent's Harness (agent/runtime/BlockRun.ts), with a
+ * scripted model and a database of its own (a scratch folder), not the app's.
+ * - With a Response Format, the answer is its fields; without one, its text (AnswerFormat.TEXT, `content`).
+ * - A record that fits is the answer, and ends the run: the model is asked nothing after it.
+ * - Transport spellings are repaired first: a nested object or list sent as text, "5" for an integer, "false" for a
+ *   boolean, "null" where the field admits null; a string an enum lists stays itself.
+ * - A record that does not fit goes back with each problem by its path, as one of its 6 delivery attempts; the next
+ *   that fits is the answer. With the 6 spent, the Agent fails for good (NodeFailure, final).
+ * - An answer in plain text, with no submit, is told to submit (a nudge, one attempt).
+ * - A provider that will not answer (its content filter) fails it as model_error, the failure the block tries its next
+ *   model on.
+ * - A schema whose top is not an object is refused before any request.
+ * - What the model is told: `submit` with the answer's fields, and the task's end with the whole schema and the block's
+ *   words on its answer.
  */
 import assert from 'node:assert/strict'
-import { describe, test } from 'node:test'
-import { DELIVERY_ATTEMPTS, deliver, deliveryText, deliveryTerminates, lintRecordRoot, nudgeText, type RecordState, submitDefinition, submitFooter, unparsedSubmission } from '../../../server/src/workflows/agent/record.ts'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after, describe, test } from 'node:test'
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-submit-'))
+process.env.ARTIFACTS_DATA_DIR = dir
+const { refused, runAgent, say, scriptedModels, submit, submitOffered, taskOf, toolResults } = await import('../lib/pi.ts')
+const { NodeFailure } = await import('../../../server/src/workflows/agent/runtime/node-runner.ts')
+const { lintRecordRoot } = await import('../../../server/src/workflows/agent/runtime/record.ts')
+const { AnswerFormat } = await import('../../../server/src/workflows/agent/prompt/AnswerFormat.ts')
+const models = scriptedModels()
+after(() => {
+  models.reset()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 const SCHEMA = {
   type: 'object',
@@ -25,87 +45,113 @@ const SCHEMA = {
   required: ['lead', 'kind', 'score', 'hot', 'tags'],
   additionalProperties: false,
 }
-const fresh = (): RecordState => ({ record: null, attempts: 0 })
+const RECORD = { lead: { name: 'Ana', city: 'Lisbon' }, kind: 'Sales', score: 4, hot: true, tags: ['inbound'] }
+let n = 0
+/** A run of its own for each Agent call (one journal each). */
+const fresh = () => `run_${++n}`
+/** The requests the next call makes. */
+const since = (from: number) => models.asked.slice(from)
 
 describe('a record that fits', () => {
-  test('is accepted as sent, and ends the run; a second submit is "already"', () => {
-    const state = fresh()
-    const record = { lead: { name: 'Ana', city: 'Lisbon' }, kind: 'Sales', score: 4, hot: true, tags: ['inbound'] }
-    const d = deliver(SCHEMA, state, record)
-    assert.deepEqual(d, { status: 'accepted', record })
-    assert.equal(deliveryText(d), 'Submitted. You are DONE; end your turn.')
-    assert.equal(deliveryTerminates(d), true)
-    assert.deepEqual(state, { record, attempts: 1 })
-    assert.deepEqual(deliver(SCHEMA, state, { ...record, score: 1 }), { status: 'already' })
-    assert.deepEqual(state.record, record)
+  test('is the answer, as sent, and the model is asked nothing after it', async () => {
+    const from = models.asked.length
+    models.script([submit(RECORD), say('never asked')])
+    const { record } = await runAgent({ runId: fresh(), schema: SCHEMA })
+    assert.deepEqual(record, RECORD)
+    assert.equal(since(from).length, 1)
   })
-  test('transport spellings are repaired before the check', () => {
-    const state = fresh()
-    const d = deliver(SCHEMA, state, { lead: '{"name": "Ana", "city": "null"}', kind: 'none', score: '5', hot: 'false', tags: '["a", "b"]' })
-    assert.equal(d.status, 'accepted')
+
+  test('without a Response Format, the answer is its text', async () => {
+    models.script([submit({ content: 'Added 2 leads.' }), say('never asked')])
+    const { record } = await runAgent({ runId: fresh() })
+    assert.deepEqual(record, { content: 'Added 2 leads.' })
+  })
+
+  test('transport spellings are repaired before the check', async () => {
+    models.script([submit({ lead: '{"name": "Ana", "city": "null"}', kind: 'none', score: '5', hot: 'false', tags: '["a", "b"]' }), say('never asked')])
+    const { record } = await runAgent({ runId: fresh(), schema: SCHEMA })
     // "none" is one of kind's own values, so it stays; city admits null, so "null" there is null.
-    assert.deepEqual(state.record, { lead: { name: 'Ana', city: null }, kind: 'none', score: 5, hot: false, tags: ['a', 'b'] })
+    assert.deepEqual(record, { lead: { name: 'Ana', city: null }, kind: 'none', score: 5, hot: false, tags: ['a', 'b'] })
   })
 })
 
 describe('a record that does not fit', () => {
-  test('is rejected with each problem by its path, and the agent is told to fix them', () => {
-    const state = fresh()
-    const d = deliver(SCHEMA, state, { lead: { name: 'Ana' }, kind: 'Other', score: 4.5, hot: true, tags: [] })
-    assert.equal(d.status, 'rejected')
-    if (d.status !== 'rejected') return
-    assert.equal(d.attempts, 1)
-    assert.equal(d.spent, false)
-    assert.ok(d.problems.some((p) => p.startsWith('/lead')), d.problems.join('\n'))
-    assert.ok(d.problems.some((p) => p.startsWith('/kind')), d.problems.join('\n'))
-    assert.ok(d.problems.some((p) => p.startsWith('/score')), d.problems.join('\n'))
-    assert.match(deliveryText(d), /^REJECTED \(1\/6\) — submission does not satisfy the schema: .* Fix exactly those and resubmit\.$/)
-    assert.equal(deliveryTerminates(d), false)
-    assert.equal(state.record, null)
+  test('goes back with each problem by its path; the next that fits is the answer', async () => {
+    const from = models.asked.length
+    models.script([submit({ lead: { name: 'Ana' }, kind: 'Other', score: 4.5, hot: true, tags: [] }), submit(RECORD), say('never asked')])
+    const { record } = await runAgent({ runId: fresh(), schema: SCHEMA })
+    assert.deepEqual(record, RECORD)
+    const asked = since(from)
+    assert.equal(asked.length, 2)
+    const [answer] = toolResults(asked[1].messages)
+    assert.equal(answer.name, 'submit')
+    assert.equal(answer.isError, true)
+    assert.match(answer.text, /^REJECTED \(1\/6\) — submission does not satisfy the schema: .* Fix exactly those and resubmit\.$/)
+    for (const field of ['/lead', '/kind', '/score']) assert.ok(answer.text.includes(field), `${field} in: ${answer.text}`)
   })
-  test('every rejection spends an attempt; the last one says the run stops', () => {
-    const state = fresh()
-    let last = deliver(SCHEMA, state, {})
-    for (let i = 1; i < DELIVERY_ATTEMPTS; i++) last = deliver(SCHEMA, state, {})
-    assert.equal(last.status, 'rejected')
-    if (last.status !== 'rejected') return
-    assert.equal(last.attempts, DELIVERY_ATTEMPTS)
-    assert.equal(last.spent, true)
-    assert.match(deliveryText(last), /The delivery attempts are spent; the run stops here\.$/)
-    assert.equal(deliveryTerminates(last), true)
+
+  test('6 that do not fit spend its delivery attempts: it fails for good', async () => {
+    const from = models.asked.length
+    models.script([...Array.from({ length: 6 }, () => submit({})), say('never asked')])
+    await assert.rejects(runAgent({ runId: fresh(), schema: SCHEMA }), (err) => err instanceof NodeFailure && err.final && !err.unanswered && /did not submit \(its delivery attempts are spent\)$/.test(err.message))
+    assert.equal(since(from).length, 6)
+    assert.match(toolResults(since(from)[5].messages).at(-1)!.text, /^REJECTED \(5\/6\)/)
   })
-  test('arguments that are not JSON (carried as their text) are a rejection, counted, that says how they end', () => {
-    const state = fresh()
-    const d = deliver(SCHEMA, state, unparsedSubmission('{"lead":{"name":"Ana","city":"Pune"},"kind":"Sales","score":'))
-    assert.equal(d.status, 'rejected')
-    if (d.status !== 'rejected') return
-    assert.equal(d.attempts, 1)
-    assert.equal(d.reason, 'the submission is not JSON')
-    assert.match(d.problems[0], /^the arguments are not JSON \(.+\); they end: ".*\\"score\\":"\. Send the whole record again as JSON/)
-    // A schema with a field of that name keeps it as its own: it is then decided as a record.
-    const own = { type: 'object', properties: { _raw: { type: 'string' } }, required: ['_raw'] }
-    assert.equal(deliver(own, fresh(), { _raw: 'text' }).status, 'accepted')
+})
+
+describe('an answer that is not a submit', () => {
+  test('in plain text: it is told to submit, and its submit is the answer', async () => {
+    const from = models.asked.length
+    models.script([say('I added both leads.'), submit({ content: 'I added both leads.' }), say('never asked')])
+    const { record } = await runAgent({ runId: fresh() })
+    assert.deepEqual(record, { content: 'I added both leads.' })
+    const asked = since(from)
+    assert.equal(asked.length, 2)
+    assert.equal(asked[1].messages.filter((m) => m.role === 'user').at(-1)!.content, 'You stopped without submitting. Call submit with your answer, complete.')
   })
-  test('a "null" where the field does not admit null is not repaired', () => {
-    const d = deliver(SCHEMA, fresh(), { lead: { name: 'Ana', city: 'x' }, kind: 'Sales', score: 1, hot: true, tags: ['null'] })
-    // tags' items are strings: "null" there is a value.
-    assert.equal(d.status, 'accepted')
+
+  test("refused by the provider (its content filter): it fails as model_error, and is not asked again", async () => {
+    const from = models.asked.length
+    models.script([refused(), say('never asked')])
+    await assert.rejects(runAgent({ runId: fresh() }), (err) => err instanceof NodeFailure && err.unanswered?.reason === 'model_error')
+    assert.equal(since(from).length, 1)
   })
 })
 
 describe('the schema and what the model is told', () => {
-  test('a schema whose top is not an object is refused', () => {
+  test('a schema whose top is not an object is refused before any request', async () => {
     assert.deepEqual(lintRecordRoot(SCHEMA), [])
     assert.deepEqual(lintRecordRoot({ type: 'array', items: { type: 'string' } }), ['the record schema\'s root type must be "object", not "array"'])
     assert.deepEqual(lintRecordRoot('x'), ['the record schema must be a JSON Schema object'])
+    const from = models.asked.length
+    models.script([say('never asked')])
+    await assert.rejects(runAgent({ runId: fresh(), schema: { type: 'array', items: { type: 'string' } } }), (err) => err instanceof NodeFailure && err.final && /cannot deliver a record of its schema/.test(err.message))
+    assert.equal(since(from).length, 0)
   })
-  test("the tool's parameters are the whole schema; the footer holds it too", () => {
-    const shown = submitDefinition({ schema: SCHEMA, label: 'your answer' })
-    assert.deepEqual(shown.parameters, SCHEMA)
-    assert.match(shown.description, /^Deliver your answer\./)
-    const footer = submitFooter({ schema: SCHEMA, label: 'your answer' })
-    assert.ok(footer.includes(`Required JSON Schema (authoritative): ${JSON.stringify(SCHEMA)}`))
-    assert.ok(footer.startsWith('When you are done, call the `submit` tool ONCE with your answer as its arguments.'))
-    assert.equal(nudgeText('your answer'), 'You stopped without submitting. Call submit with your answer, complete.')
+
+  test('submit offers the answer\'s fields; the task ends with the whole schema and the words on the answer', async () => {
+    const from = models.asked.length
+    models.script([submit(RECORD), submit({ content: 'x' })])
+    await runAgent({ runId: fresh(), schema: SCHEMA, system: 'SYSTEM TEXT', user: '# Task\nScore the lead.' })
+    await runAgent({ runId: fresh(), user: '# Task\nSay hi.' })
+    const [withFormat, withText] = since(from)
+    const offered = submitOffered(withFormat.messages)!
+    assert.match(offered.description, /^Deliver your answer\. Submit it inline as the tool arguments\./)
+    assert.deepEqual(Object.keys(offered.parameters.properties), Object.keys(SCHEMA.properties))
+    assert.deepEqual(offered.parameters.properties.kind, { type: 'string', description: 'What the lead wants' })
+    assert.deepEqual(withFormat.messages.find((m) => m.role === 'system')?.sections, { task: 'SYSTEM TEXT' })
+    assert.equal(
+      taskOf(withFormat.messages),
+      [
+        '# Task\nScore the lead.',
+        'When you are done, call the `submit` tool ONCE with your answer as its arguments. The arguments are validated against the required schema; if validation fails you get the problems back and may fix and resubmit.',
+        `Required JSON Schema (authoritative): ${JSON.stringify(SCHEMA)}`,
+        AnswerFormat.words(true),
+        'Only a successful `submit` call counts as delivering. Do not answer in plain text.',
+      ].join('\n'),
+    )
+    // Without a Response Format: its text, as `content`.
+    assert.deepEqual(Object.keys(submitOffered(withText.messages)!.parameters.properties), ['content'])
+    assert.ok(taskOf(withText.messages).includes(`Required JSON Schema (authoritative): ${JSON.stringify(AnswerFormat.TEXT)}\n${AnswerFormat.words(false)}\n`))
   })
 })

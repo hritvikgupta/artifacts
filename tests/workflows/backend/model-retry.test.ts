@@ -102,17 +102,6 @@ describe('a request through the retry', () => {
   })
 })
 
-describe('attempts a restart cut, carried (an Agent going on after it)', () => {
-  test('the next request has only the retries left; once it succeeds the next one has them all again', async () => {
-    const carry = { spent: 2 }
-    // FAST allows 3 retries: with 2 spent, one more failure is retried, a second is not.
-    await assert.rejects(generateText({ model: withRetry(model([httpError(503), httpError(503)]), 'test', FAST, carry), prompt: 'hi', maxRetries: 0 }), (e: unknown) => RetryError.isInstance(e) && e.errors.length === 2)
-    const ok = await generateText({ model: withRetry(model([httpError(503)]), 'test', FAST, carry), prompt: 'hi', maxRetries: 0 })
-    assert.equal(ok.text, 'the answer')
-    assert.equal(carry.spent, 0)
-  })
-})
-
 describe('a streamed request', () => {
   test('that fails to start is sent again; once streaming it is the answer', async () => {
     let n = 0

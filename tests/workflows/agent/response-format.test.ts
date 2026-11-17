@@ -1,5 +1,5 @@
 /**
- * Real runs of the workflow Agent (one AI SDK agent loop), on the local server, in the scratch space:
+ * Real runs of the workflow Agent (on pi, as AgentRun runs an agent node), on the local server, in the scratch space:
  * - it does its task with its tools first (here: adds a record to a database it was given), and only then
  *   gives its final answer, in the Response Format: nested groups, choices, a list of groups, a null;
  * - that answer's fields reach later blocks exactly, nested ones by their path: a Condition branches on one,

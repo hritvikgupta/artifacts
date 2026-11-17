@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Blocks, Bot, ChevronsUpDown, Home, LogOut, Plus, Search, Settings } from 'lucide-react'
+import { Blocks, Bot, ChevronsUpDown, Database, Home, LogOut, Plus, Search, Settings } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -20,7 +20,7 @@ import { type OpenSpace, useShell } from '@/lib/shell'
 import { FolioMark } from '@/components/FolioMark'
 
 /**
- * The app's left side, on every page: the account, search, Home and Agents, then every space as a
+ * The app's left side, on every page: the account, search, Home, Agents, Tool kit and Data, then every space as a
  * tree of its items. The space on screen is open; the others open on a click and stay as left.
  */
 export function AppSidebar({ current }: { current: OpenSpace | null }) {
@@ -111,6 +111,12 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
             <SidebarMenuButton render={<Link to="/toolkit" />} isActive={pathname === '/toolkit'}>
               <Blocks />
               <span>Tool kit</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton render={<Link to="/data" />} isActive={pathname === '/data'}>
+              <Database />
+              <span>Data</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

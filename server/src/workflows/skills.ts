@@ -4,9 +4,10 @@
  * a description, the instructions). A space has its own skills, picked on an Agent; Artifacts' built-in
  * ones (builtin-skills/) are available to every Agent without being picked.
  *
- * At run time an Agent's system message gains an <available_skills> list of the built-in skills and the
- * ones picked on it, with their names and descriptions, and it gets a load_skill tool that returns a skill's
- * full instructions (Sim's skills-resolver.ts, word for word). The model decides which to load.
+ * At run time an Agent gets a load_skill tool that returns a skill's full instructions (Sim's skills-resolver.ts,
+ * word for word). Its system message names the skills picked on it in a section of their own, which says to load
+ * each before it starts and how to use them (agent/prompt/SystemPrompt.ts), and lists the built-in ones in
+ * an <available_skills> list, with their names and descriptions, to load when they fit.
  */
 import fs from 'node:fs'
 import { HTTPException } from 'hono/http-exception'

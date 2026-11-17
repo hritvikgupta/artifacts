@@ -15,6 +15,7 @@ const SpacesPage = lazy(() => import('@/pages/SpacesPage').then((m) => ({ defaul
 const SpacePage = lazy(() => import('@/pages/SpacePage').then((m) => ({ default: m.SpacePage })))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const ToolkitPage = lazy(() => import('@/pages/ToolkitPage').then((m) => ({ default: m.ToolkitPage })))
+const DataPage = lazy(() => import('@/pages/DataPage').then((m) => ({ default: m.DataPage })))
 const RenderPage = lazy(() => import('@/pages/RenderPage').then((m) => ({ default: m.RenderPage })))
 const PublishedPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.PublishedPage })))
 const SharedLinkPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.SharedLinkPage })))
@@ -61,6 +62,7 @@ export function App() {
         <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
         <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
         <Route path="/toolkit" element={<RequireUser><ToolkitPage /></RequireUser>} />
+        <Route path="/data" element={<RequireUser><DataPage /></RequireUser>} />
         <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
         <Route path="/p/:slug" element={<PublishedPage />} />
         <Route path="/render/:spaceId/:itemId" element={<RequireUser><RenderPage /></RequireUser>} />

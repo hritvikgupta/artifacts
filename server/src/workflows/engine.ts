@@ -23,8 +23,9 @@ export class NonRetryableError extends Error {}
 
 /**
  * pi-durable's settings.restartLimit (default 5): restarts of Artifacts in a row that may cut one piece of work before
- * it is not run again. A block cut while it ran counts here (runNode); an Agent counts its own (agent/steps.ts), a
- * Workflow block its child run's blocks.
+ * it is not run again. A block cut while it ran counts here (runNode); an Agent with nothing of its work saved between
+ * (its journal took no entry), and pi counts each of its model requests and tool calls too, at this limit
+ * (agent/runtime/BlockRun.ts); a Workflow block's are counted by its child run's blocks.
  */
 export const RESTART_LIMIT = 5
 
@@ -38,8 +39,10 @@ export type BlockRunState = {
   error?: string
   /** How many tries it took, when it was retried. */
   tries?: number
-  /** While it runs: how many restarts of Artifacts cut it in this run (RESTART_LIMIT). */
+  /** While it runs: how many restarts of Artifacts in a row cut it in this run (RESTART_LIMIT). */
   restarts?: number
+  /** While it runs: how far its own saved work had got when it last started (an Agent: its journal's entries). */
+  progress?: number
 }
 /** A run's end; `from` is the block its output came from (a Response block, or the last block with no edge out to finish). */
 export type RunResult = { status: 'done' | 'failed'; error?: string; output?: unknown; from?: string }
@@ -67,7 +70,7 @@ export type BlockContext = {
   retry?: { attempt: number; maxTries: number }
   /**
    * A restart of Artifacts cut this block while it ran (or waited), and the run goes on: this is its first try
-   * since. An Agent goes on from its saved steps, a Workflow block with the child run it had started; any other
+   * since. An Agent goes on in its journal (agent/runtime/BlockRun.ts), a Workflow block with the child run it had started; any other
    * block runs again (a Human block asks again).
    */
   resumed?: boolean
@@ -252,6 +255,11 @@ export async function execute(
     given?: Map<string, BlockOutput>
     /** A run a restart cut, going on: its blocks as stored (onBlock is not called again for those it had finished). */
     replay?: Record<string, BlockRunState>
+    /**
+     * How far a block's own saved work has got in this run (an Agent: its journal's entries), for a block that keeps
+     * any: a block whose work moved on since it last started counts the restarts that cut it from 1 again.
+     */
+    progress?: (block: BlockState) => Promise<number | undefined>
     waitForPerson: (blockId: string, pause: unknown) => Promise<Record<string, unknown>>
   },
 ): Promise<RunResult> {
@@ -403,11 +411,15 @@ export async function execute(
       try {
         // A condition's expressions are bound when it runs (Sim formats them as code, not text).
         resolved = node.block.type === 'condition' ? values : resolveValues(node.block.type, values, lookup)
-        // A block a restart cut while it ran counts the restart (an Agent counts its own, a Workflow block its child
-        // run's blocks); cut RESTART_LIMIT times, it is not run again (pi-durable's restart limit).
-        const restarts = saved?.status === 'running' && node.block.type !== 'agent' && node.block.type !== 'workflow_input' ? (saved.restarts ?? 0) + 1 : undefined
-        set(id, { status: 'running', started_at, input: shown(resolved), ...(restarts ? { restarts } : {}) })
-        if (restarts && restarts >= RESTART_LIMIT) throw new NonRetryableError(`Artifacts restarted ${restarts} times in a row while this block was running, so it was not run again.`)
+        // A block a restart cut while it ran counts the restart (a Workflow block's are counted by its child run's blocks):
+        // in a row, so one whose own saved work moved on since it last started (an Agent's journal) counts from 1 again.
+        // Cut RESTART_LIMIT times in a row, it is not run again (pi-durable's restart limit).
+        const progress = await opts.progress?.(node.block)
+        const cut = saved?.status === 'running' && node.block.type !== 'workflow_input'
+        const restarts = cut ? (progress !== undefined && progress !== saved.progress ? 1 : (saved.restarts ?? 0) + 1) : undefined
+        set(id, { status: 'running', started_at, input: shown(resolved), ...(restarts ? { restarts } : {}), ...(progress !== undefined ? { progress } : {}) })
+        if (restarts && restarts >= RESTART_LIMIT)
+          throw new NonRetryableError(`Artifacts restarted ${restarts} times in a row while this block was running${progress !== undefined ? ', with nothing of its work saved between' : ''}, so it was not run again.`)
         const policy = retryPolicyOf(node.block)
         // Sim's Retry on fail: the whole block again, after a wait, until its tries run out; a stop or a
         // non-retryable failure ends it at once.

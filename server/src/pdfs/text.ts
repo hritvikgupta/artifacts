@@ -70,7 +70,12 @@ export async function findQuote(item: Item, quote: string, page?: number): Promi
 export async function readPdf(item: Item, pages?: number[]) {
   const fileId = item.data.fileId
   if (typeof fileId !== 'string' || !fs.existsSync(filePath(fileId))) throw new Error('This PDF has no file.')
-  const task = getDocument({ data: new Uint8Array(fs.readFileSync(filePath(fileId))), useSystemFonts: true })
+  return { title: item.title, ...(await readPdfBytes(new Uint8Array(fs.readFileSync(filePath(fileId))), pages)) }
+}
+
+/** A PDF's text from its bytes, page by page (read_pdf's reading, for a PDF that is a file rather than an item). */
+export async function readPdfBytes(data: Uint8Array, pages?: number[]) {
+  const task = getDocument({ data, useSystemFonts: true })
   const pdf = await task.promise
   try {
     const wanted = (pages?.length ? pages : Array.from({ length: pdf.numPages }, (_, i) => i + 1)).filter((n) => n >= 1 && n <= pdf.numPages)
@@ -86,7 +91,6 @@ export async function readPdf(item: Item, pages?: number[]) {
     const last = out.at(-1)?.page ?? 0
     const rest = wanted.filter((n) => n > last)
     return {
-      title: item.title,
       pages: pdf.numPages,
       text: out,
       ...(rest.length ? { not_read: `Stopped at about 60,000 characters; read pages ${rest[0]}–${rest.at(-1)} with pages.` } : {}),

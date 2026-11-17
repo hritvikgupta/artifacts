@@ -36,7 +36,10 @@ import {
   type VariableType,
   type WorkflowState,
   type WorkflowVariable,
+  computerOf,
+  type WorkflowComputer,
 } from '../../../shared/workflow-blocks/index.ts'
+import { dataFile } from '../assets/data.ts'
 import { getItem, type Item, setItemData } from '../spaces.ts'
 import { skillById } from './skills.ts'
 import { picksOf } from './app-pickers.ts'
@@ -52,8 +55,11 @@ export function workflowData(item: Item): WorkflowState {
   const blocks = d.blocks && typeof d.blocks === 'object' && !Array.isArray(d.blocks) ? d.blocks : {}
   const variables = d.variables && typeof d.variables === 'object' && !Array.isArray(d.variables) ? d.variables : {}
   const carried = scheduleIntoStart(Object.fromEntries(Object.entries(blocks).map(([id, b]) => [id, jsonFieldsAsJson(picksCarried(withoutFixedSettings(carriedOver(b))))])), Array.isArray(d.edges) ? d.edges : [])
-  return { description: typeof d.description === 'string' ? d.description : undefined, blocks: carried.blocks, edges: oneEdgeEach(carried.edges), variables, runsAs: typeof d.runsAs === 'string' ? d.runsAs : undefined }
+  return { description: typeof d.description === 'string' ? d.description : undefined, blocks: carried.blocks, edges: oneEdgeEach(carried.edges), variables, runsAs: typeof d.runsAs === 'string' ? d.runsAs : undefined, ...(d.computer !== undefined ? { computer: computerOf(d.computer) } : {}) }
 }
+
+/** The most files a workflow's computer is given. */
+export const MAX_COMPUTER_FILES = 50
 
 /** An Agent's memory settings (Memory, Sliding Window Size, Max Tokens) from before they were fixed: memory is always on. */
 const FIXED_AGENT_FIELDS = ['memoryType', 'slidingWindowSize', 'slidingWindowTokens']
@@ -252,8 +258,12 @@ export function saveWorkflow(item: Item, d: WorkflowState) {
     const fb = Array.isArray(v.fallbackModels) ? v.fallbackModels : []
     for (const m of fb) if (!FALLBACK_MODELS.some((f) => f.id === (typeof m === 'string' ? m : (m as { model?: string })?.model))) throw bad(`"${b.name}" falls back to "${JSON.stringify(m)}"; the fallback models are: ${FALLBACK_MODELS.map((f) => f.id).join(', ')}.`)
   }
+  // The computer's files: files kept in Data (a person's, from any of their spaces).
+  const files = d.computer?.files ?? []
+  if (files.length > MAX_COMPUTER_FILES) throw bad(`A workflow's computer takes at most ${MAX_COMPUTER_FILES} files.`)
+  for (const f of files) if (!dataFile(f.id)) throw bad(`The computer's file "${f.name}" is not in Data any more: add it again.`)
   for (const check of beforeSave) check(d)
-  setItemData(item.id, { ...(d.description ? { description: d.description.slice(0, 500) } : {}), blocks: d.blocks, edges: d.edges, variables: d.variables ?? {}, ...(d.runsAs ? { runsAs: d.runsAs } : {}) })
+  setItemData(item.id, { ...(d.description ? { description: d.description.slice(0, 500) } : {}), blocks: d.blocks, edges: d.edges, variables: d.variables ?? {}, ...(d.runsAs ? { runsAs: d.runsAs } : {}), ...(d.computer ? { computer: d.computer } : {}) })
   for (const fn of afterSave) fn(item, d)
 }
 
@@ -369,6 +379,7 @@ export type Op =
   | { op: 'add_edge'; edge: Record<string, unknown> }
   | { op: 'delete_edge'; id: string }
   | { op: 'set_variables'; variables: WorkflowVariable[] }
+  | { op: 'set_computer'; computer: WorkflowComputer }
 
 export function applyOps(d: WorkflowState, ops: Op[]): WorkflowState {
   let next = d
@@ -379,6 +390,7 @@ export function applyOps(d: WorkflowState, ops: Op[]): WorkflowState {
     else if (o.op === 'delete_block') next = removeBlocks(next, [o.id])
     else if (o.op === 'add_edge') next = addEdges(next, [o.edge])
     else if (o.op === 'set_variables') next = { ...next, variables: Object.fromEntries(o.variables.map((v) => [v.id, v])) }
+    else if (o.op === 'set_computer') next = { ...next, computer: computerOf(o.computer) }
     else next = removeEdges(next, [o.id])
   }
   return next

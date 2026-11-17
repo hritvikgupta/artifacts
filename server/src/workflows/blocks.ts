@@ -2,7 +2,7 @@
  * What each block does when a run reaches it: Sim's block handlers (apps/sim/executor/handlers/*),
  * rebuilt for Artifacts. Each takes what Sim's takes from its fields and hands on what Sim's hands on,
  * with Sim's errors. The Router and the Evaluator ask the model through model/request.ts (Sim's provider
- * request, on Artifacts' AI SDK setup); the Agent is agent/block.ts, with Artifacts' own tools, the
+ * request, on Artifacts' AI SDK setup); the Agent is agent/AgentBlock.ts, with Artifacts' own tools, the
  * person's connected apps (Composio) and web search, in place of Sim's integrations, custom tools and
  * MCP servers.
  */
@@ -17,7 +17,7 @@ import {
 import { type AppEventField } from '../../../shared/workflow-blocks/app.ts'
 import { type Actor } from '../auth.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
-import { agent } from './agent/block.ts'
+import { AgentBlock } from './agent/index.ts'
 import { type BlockContext, type BlockOutput, type Handler, NonRetryableError } from './engine.ts'
 import { type Picks } from './app-pickers.ts'
 import { evaluateExpression } from './expression.ts'
@@ -349,6 +349,11 @@ function convertProperty(p: Prop): unknown {
       return p.value
   }
 }
+/**
+ * A builder's rows (each a name, a type and a value) as the object they make, each value typed (Sim's structured data):
+ * a Response's data, and an Agent's Inputs. A value that is one tag keeps its value's type.
+ */
+export const structuredData = (rows: unknown) => parseObjectStrings(builderToJson(Array.isArray(rows) ? (rows as Prop[]) : [])) as Record<string, unknown>
 function builderToJson(props: Prop[]): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (!Array.isArray(props)) return out
@@ -520,7 +525,7 @@ function response(ctx: BlockContext): BlockOutput {
       if (typeof r.data === 'string') return { data: tryJson(r.data, r.data) }
       return { data: r.data }
     }
-    if (mode === 'structured' && r.builderData) return { data: parseObjectStrings(builderToJson(r.builderData as Prop[])) }
+    if (mode === 'structured' && r.builderData) return { data: structuredData(r.builderData) }
     return { data: r.data || {} }
   } catch (err) {
     return { data: { error: 'Response block execution failed', message: (err as Error).message || 'Unknown error' } }
@@ -544,7 +549,7 @@ export function handlerFor(actor: Actor, spaceId: string, itemUrl: string, input
         // Sim's TriggerBlockHandler: a trigger's output is what started the run (the webhook's payload, the feed item, the app's event).
         return input
       case 'agent':
-        return agent(ctx, actor, spaceId, deps, block.id, label)
+        return new AgentBlock({ ctx, actor, spaceId, deps, blockId: block.id, label }).run()
       case 'workflow_input':
         return workflowBlock(ctx, deps, block.id)
       case 'condition':

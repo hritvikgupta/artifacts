@@ -63,8 +63,38 @@ export type EdgeState = { id: string; source: string; target: string; sourceHand
 export type VariableType = 'plain' | 'number' | 'boolean' | 'object' | 'array'
 export const VARIABLE_TYPES: VariableType[] = ['plain', 'number', 'boolean', 'object', 'array']
 export type WorkflowVariable = { id: string; name: string; type: VariableType; value: unknown }
-/** `runsAs`: the person a run works as (their access, their connected apps): who the workflow was made for. */
-export type WorkflowState = { description?: string; blocks: Record<string, BlockState>; edges: EdgeState[]; variables?: Record<string, WorkflowVariable>; runsAs?: string }
+
+/**
+ * A workflow's computer (its VM): what each of its runs' computers is made with. Each run gets its own, shared by the
+ * run's Agents and deleted when the run ends; the workflow's files are kept in Data (the person's) and copied into every
+ * run's computer, under files/ in its folder.
+ * The sizes are shapes every VM service we use makes: Agent37 makes only 2 CPU / 4 GB, 4 / 8, 4 / 16 and 4 / 32; Docker
+ * makes any.
+ */
+export type ComputerSize = 'small' | 'medium' | 'large'
+export const COMPUTER_SIZES: Array<{ id: ComputerSize; label: string; cpus: number; memoryMb: number }> = [
+  { id: 'small', label: 'Small', cpus: 2, memoryMb: 4096 },
+  { id: 'medium', label: 'Medium', cpus: 4, memoryMb: 8192 },
+  { id: 'large', label: 'Large', cpus: 4, memoryMb: 16384 },
+]
+/** A file kept in Data (the person's, usable from any space), as Data answers it, given to every run's computer. */
+export type ComputerFile = { id: string; name: string; size: number; type?: string; url?: string }
+/** `internet`: whether the computer reaches the internet (packages install, pages load). */
+export type WorkflowComputer = { size: ComputerSize; internet: boolean; files: ComputerFile[] }
+export const COMPUTER_DEFAULT: WorkflowComputer = { size: 'small', internet: true, files: [] }
+/** A workflow's computer as stored, anything missing or unknown at its default. */
+export function computerOf(v: unknown): WorkflowComputer {
+  const r = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
+  const size = COMPUTER_SIZES.some((s) => s.id === r.size) ? (r.size as ComputerSize) : COMPUTER_DEFAULT.size
+  const files = (Array.isArray(r.files) ? r.files : [])
+    .filter((f): f is ComputerFile => !!f && typeof f === 'object' && typeof (f as ComputerFile).id === 'string' && typeof (f as ComputerFile).name === 'string')
+    .map((f) => ({ id: f.id, name: f.name, size: Number(f.size) || 0, ...(typeof f.type === 'string' ? { type: f.type } : {}), ...(typeof f.url === 'string' ? { url: f.url } : {}) }))
+  return { size, internet: typeof r.internet === 'boolean' ? r.internet : COMPUTER_DEFAULT.internet, files }
+}
+
+/** `runsAs`: the person a run works as (their access, their connected apps): who the workflow was made for. `computer`:
+ *  its runs' computer, when it was set (unset: the server's own size and network). */
+export type WorkflowState = { description?: string; blocks: Record<string, BlockState>; edges: EdgeState[]; variables?: Record<string, WorkflowVariable>; runsAs?: string; computer?: WorkflowComputer }
 
 /** A block's name as references spell it (Sim's normalizeWorkflowBlockName): "Agent 1" is <agent1.content>. */
 export const refName = (name: string) => name.toLowerCase().replace(/\s+/g, '').replace(/\./g, '')

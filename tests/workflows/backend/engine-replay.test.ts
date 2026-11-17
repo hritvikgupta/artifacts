@@ -2,7 +2,8 @@
  * A run a restart cut goes on (server/src/workflows/engine.ts, `replay`): the blocks it had finished hand on their
  * stored results without running again (a Variables block makes its assignments again), the blocks it was running or
  * waiting at run again, told so (`resumed`), and the run ends as it would have. A block cut while it ran counts the
- * restart, and cut RESTART_LIMIT times it is not run again (an Agent counts its own; a waiting block is not counted).
+ * restart, and cut RESTART_LIMIT times in a row it is not run again (an Agent in a row with nothing of its work saved
+ * between: its journal's entries; a waiting block is not counted).
  * The engine alone, with a stub handler.
  */
 import assert from 'node:assert/strict'
@@ -147,21 +148,68 @@ describe('a run going on after a restart', () => {
     assert.ok(!calls.some((c) => c.id === 'pause'))
   })
 
-  test('the engine does not count an Agent (it counts its own), nor a block waiting for a person', async () => {
-    const withAgent: WorkflowState = {
-      blocks: { start: block('start', 'start_trigger', 'Start'), agent: block('agent', 'agent', 'Agent'), ask: block('ask', 'human_in_the_loop', 'Ask') },
-      edges: [edge('start', 'agent'), edge('agent', 'ask')],
-    }
+  test('a block waiting for a person when the restart came is not counted', async () => {
+    const human: WorkflowState = { blocks: { start: block('start', 'start_trigger', 'Start'), ask: block('ask', 'human_in_the_loop', 'Ask') }, edges: [edge('start', 'ask')] }
     const states: BlockRunState[] = []
     const handler = async (b: BlockState, ctx: BlockContext) => (b.type === 'human_in_the_loop' ? { ...(await ctx.waitForPerson({ url: 'x' })) } : {})
-    const result = await execute(withAgent, handler, {
+    const result = await execute(human, handler, {
       signal: new AbortController().signal,
       root: 'start',
-      replay: { start: stored('done', {}, 1000), agent: { ...stored('running', undefined, 1001), restarts: 9 } as BlockRunState },
+      replay: { start: stored('done', {}, 1000), ask: { status: 'waiting', started_at: 1001, output: { url: 'x' }, restarts: 3 } },
       onBlock: (_id, s) => states.push(s),
       waitForPerson: async () => ({ ok: true }),
     })
-    assert.equal(result.status, 'done', result.error)
+    assert.equal(result.status, 'done', result.error ?? '')
     assert.ok(states.every((s) => s.restarts === undefined), JSON.stringify(states))
+  })
+
+  describe('an Agent (a block with saved work of its own: its journal)', () => {
+    const withAgent: WorkflowState = { blocks: { start: block('start', 'start_trigger', 'Start'), agent: block('agent', 'agent', 'Agent') }, edges: [edge('start', 'agent')] }
+    /** The Agent cut while it ran: `restarts` in a row before, at `progress` when it last started; its journal at `now`. */
+    const goOn = async (cut: { restarts?: number; progress?: number }, now: number) => {
+      const states: BlockRunState[] = []
+      const ran: string[] = []
+      const result = await execute(withAgent, async (b) => (ran.push(b.id), {}), {
+        signal: new AbortController().signal,
+        root: 'start',
+        replay: { start: stored('done', {}, 1000), agent: { ...stored('running', undefined, 1001), ...cut } },
+        progress: async (b) => (b.type === 'agent' ? now : undefined),
+        onBlock: (id, s) => id === 'agent' && states.push(s),
+        waitForPerson: async () => ({}),
+      })
+      return { result, ran, running: states.find((s) => s.status === 'running') }
+    }
+
+    test('its first start keeps how far its journal had got', async () => {
+      const states: BlockRunState[] = []
+      await execute(withAgent, async () => ({}), { signal: new AbortController().signal, root: 'start', progress: async (b) => (b.type === 'agent' ? 0 : undefined), onBlock: (id, s) => id === 'agent' && states.push(s), waitForPerson: async () => ({}) })
+      assert.deepEqual(
+        states.map((s) => [s.status, s.restarts, s.progress]),
+        [
+          ['running', undefined, 0],
+          ['done', undefined, undefined],
+        ],
+      )
+    })
+
+    test('cut with nothing of its work saved since it started (before pi took it on): the restarts count in a row', async () => {
+      const { result, ran, running } = await goOn({ restarts: 2, progress: 3 }, 3)
+      assert.equal(result.status, 'done', result.error ?? '')
+      assert.deepEqual([running?.restarts, running?.progress], [3, 3])
+      assert.deepEqual(ran, ['agent'])
+    })
+
+    test('cut after its journal took entries since it started: the count starts again', async () => {
+      const { result, running } = await goOn({ restarts: 4, progress: 3 }, 9)
+      assert.equal(result.status, 'done', result.error ?? '')
+      assert.deepEqual([running?.restarts, running?.progress], [1, 9])
+    })
+
+    test('cut 5 times in a row with nothing saved between: it is not run again, and the run fails saying so', async () => {
+      const { result, ran } = await goOn({ restarts: 4, progress: 3 }, 3)
+      assert.equal(result.status, 'failed')
+      assert.match(result.error ?? '', /"Agent" failed: Artifacts restarted 5 times in a row while this block was running, with nothing of its work saved between, so it was not run again\./)
+      assert.deepEqual(ran, [])
+    })
   })
 })

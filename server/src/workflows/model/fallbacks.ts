@@ -3,7 +3,6 @@
  * model, then each fallback model, until one answers. Each model's attempt is logged when it fails, with everything
  * known about why (modelFailure).
  */
-import { RecordNotDelivered } from '../agent/record.ts'
 import { cut, isRec } from './result.ts'
 import type { Attempt, BaseRequest, ModelResult, ToolCallRecord } from './types.ts'
 
@@ -50,8 +49,7 @@ export async function walkModels<R extends BaseRequest>(req: R, once: Attempt<R>
     try {
       return { ...(await logged({ ...req, model }, once)), failedModels }
     } catch (err) {
-      // An Agent that did not deliver its record did its task: another model would do it again.
-      if (req.signal.aborted || err instanceof RecordNotDelivered) throw err
+      if (req.signal.aborted) throw err
       failedModels.push(model)
       last = err
       if (model !== candidates.at(-1)) console.error(`[workflows] ${model} failed, trying the next model:`, (err as Error).message)
@@ -71,7 +69,7 @@ async function logged<R extends BaseRequest>(req: R, once: Attempt<R>): Promise<
   try {
     return await once(req, calls, stage)
   } catch (err) {
-    if (req.signal.aborted || err instanceof RecordNotDelivered) throw err
+    if (req.signal.aborted) throw err
     const f = modelFailure(err)
     console.error(
       `[workflows] ${req.label ?? 'workflow'} · model call failed: ${req.model}, at the ${stage.now}\n` +

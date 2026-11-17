@@ -6,9 +6,10 @@
  * A run waiting at a Human block is "paused" until a person resumes it from the workflow's page.
  *
  * When Artifacts restarts, the runs it had going or paused go on (resumeInterruptedRuns), each from where it was
- * (engine.ts replay): the blocks it had finished are not run again, an Agent goes on from its saved steps
- * (agent/steps.ts), a Human block asks again. A child run (a Workflow block's) goes on through its parent's Workflow
- * block. A block cut too often in a row is not run again (engine.ts RESTART_LIMIT; an Agent's own, agent/steps.ts).
+ * (engine.ts replay): the blocks it had finished are not run again, an Agent goes on in its journal
+ * (agent/runtime/BlockRun.ts), a Human block asks again. A child run (a Workflow block's) goes on through its parent's Workflow
+ * block. A block cut too often in a row is not run again (engine.ts RESTART_LIMIT: an Agent, with nothing of its work
+ * saved between; pi counts its model requests and tool calls at the same limit, agent/runtime/BlockRun.ts).
  */
 import { HTTPException } from 'hono/http-exception'
 import { nanoid } from 'nanoid'
@@ -17,6 +18,7 @@ import { db, now } from '../db.ts'
 import { emitSpace } from '../events.ts'
 import { getItem, type Item } from '../spaces.ts'
 import { handlerFor, type RunDeps, workflowItemUrl } from './blocks.ts'
+import { Journal, RunComputer } from './agent/index.ts'
 import { type BlockOutput, type BlockRunState, execute, NonRetryableError } from './engine.ts'
 import { findBlock, upstreamOf, workflowData } from './workflow.ts'
 import { appHasEvent, type BlockState, valuesOf, type WorkflowState } from '../../../shared/workflow-blocks/index.ts'
@@ -235,14 +237,20 @@ export function startRun(item: Item, opts: { startedBy: string; input?: Record<s
   return { run, done }
 }
 
+/** A run's computer deleted, now that the run has ended (agent/computer/RunComputer.ts). */
+const releaseComputer = (runId: string) => void RunComputer.release(runId).catch((err) => console.error(`[workflow] run ${runId}: its computer was not deleted:`, (err as Error).message))
+
 /** A run's end, written and announced. */
 function endRun(item: { id: string; title: string; space_id: string }, id: string, result: { status: 'done' | 'failed'; error?: string; output?: unknown; from?: string }) {
   db.prepare('UPDATE workflow_runs SET status = ?, error = ?, output = ?, result_block = ?, ended_at = ? WHERE id = ?').run(result.status, result.error ?? null, result.output === undefined ? null : JSON.stringify(result.output), result.from ?? null, now(), id)
-  // Child runs it started before a restart and did not go on with end with it. (Its Agents' saved steps stay: their log.)
+  // Child runs it started before a restart and did not go on with end with it. (Its Agents' journals stay: their log.)
   const left = (db.prepare("SELECT id FROM workflow_runs WHERE parent_run = ? AND status IN ('running', 'paused')").all(id) as Array<{ id: string }>).filter((r) => !going.has(r.id))
   for (const r of left) {
     db.prepare("UPDATE workflow_runs SET status = 'failed', error = ?, ended_at = ? WHERE id = ?").run('Artifacts restarted during this run, and the run that started it went on without it.', now(), r.id)
+    releaseComputer(r.id)
   }
+  // The run's computer, shared by its Agents, is deleted with it.
+  releaseComputer(id)
   emitSpace(item.space_id, { type: 'workflow', itemId: item.id })
 }
 
@@ -298,6 +306,8 @@ function launch(o: Launch): Promise<Run> {
     only: o.only,
     given: o.given,
     replay: o.replay,
+    // An Agent's saved work: its journal in this run.
+    progress: async (block) => (block.type === 'agent' ? Journal.of(id, block.id).entryCount() : undefined),
     onBlock: (blockId, state) => {
       run.blocks[blockId] = state
       if (state.status === 'failed') console.error(`[workflow] run ${id} of "${item.title}" (${item.id}): block "${d.blocks[blockId]?.name ?? blockId}" failed: ${state.error}`)
@@ -385,6 +395,11 @@ export function resumeInterruptedRuns() {
     }
     void continueRun(row, item)
   }
+  // The computers of runs that ended while Artifacts was down (or just now, above), deleted.
+  void RunComputer.releaseEnded().catch((err) => console.error('[workflow] ended runs\' computers were not deleted:', (err as Error).message))
+  // And every 10 minutes after: a computer whose delete failed (its provider did not answer) or whose run is gone (its
+  // workflow deleted) is not left running, and billing, until the next start.
+  setInterval(() => void RunComputer.releaseEnded().catch((err) => console.error('[workflow] ended runs\' computers were not deleted:', (err as Error).message)), 10 * 60_000).unref()
 }
 
 /** The App blocks connected to an Agent by an edge (enabled ones), with each one's app and picks: the Agent gets their tools and works with the picks. */

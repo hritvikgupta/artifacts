@@ -339,7 +339,13 @@ export type WorkflowView = {
   runs: WorkflowRun[]
   /** The workflow as the engine runs it: its saved JSON as loaded (description, blocks, edges, variables, who it runs as). The JSON tab shows it. */
   document?: import('@shared/workflow-blocks/index.ts').WorkflowState
+  /** Its runs' computer (the VM tab): size, internet, and the files (from Data) put in every run's computer. */
+  computer?: import('@shared/workflow-blocks/index.ts').WorkflowComputer
+  /** Where runs' computers come from (`docker`, a VM service; null: runs get none), and the computers of its runs going on now. */
+  vm?: { provider: string | null; running: Array<{ runId: string; name: string; provider: string; generation: number; createdAt: number }> }
 }
+/** A file in the person's Data (theirs, not a space's: a workflow in any of their spaces can use it), and the workflows whose runs get it. */
+export type DataFile = { id: string; name: string; type: string; size: number; url: string; createdAt: number; usedBy: Array<{ id: string; title: string; spaceId: string }> }
 export type DiagramEdge = { id: string; from: string; to: string; label?: string; style?: 'solid' | 'dashed'; arrow?: 'end' | 'both' | 'none' }
 export type DiagramGroup = { id: string; label: string }
 export type DiagramData = { subtitle?: string; direction: 'TB' | 'LR' | 'BT' | 'RL'; nodes: DiagramNode[]; edges: DiagramEdge[]; groups: DiagramGroup[] }

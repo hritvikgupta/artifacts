@@ -1,19 +1,20 @@
 /**
  * Runs that Artifacts restarts in the middle of go on (server/src/workflows/runs.ts resumeInterruptedRuns, engine.ts
- * replay, agent/steps.ts): real runs on the local server, which is restarted while each one is going.
+ * replay, agent/runtime/BlockRun.ts): real runs on the local server, which is restarted while each one is going.
  * - The blocks a run had finished are not run again, and the variables they set come back.
  * - A run waiting for a person still waits after the restart, and answering it finishes it.
  * - A child run (a Workflow block's) goes on through its parent's Workflow block, not as a second child run.
  * - A block cut while it ran counts the restart (it is not run again past 5); a block waiting for a person does not.
- * - An Agent goes on from its saved steps: what it did is kept, and nothing it did is done twice; its log is kept
- *   after the run.
+ * - An Agent goes on in its journal (pi): in the same try and attempt, what it did is kept, and nothing it did is done
+ *   twice; its log is kept after the run.
  * - A tool call that only reads (web_search), cut while it ran, runs again.
  */
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
+import { Journal } from '../../../server/src/workflows/agent/runtime/Journal.ts'
 import { account, removeItem, type Account } from '../lib/env.ts'
 import { mcpClient } from '../lib/mcp.ts'
-import { agentSteps, childRuns, restartDuring, storedRun, until } from '../lib/server.ts'
+import { agentCallRestarts, agentCalls, childRuns, restartDuring, storedRun, until } from '../lib/server.ts'
 
 let a: Account
 let mcp: ReturnType<typeof mcpClient>
@@ -147,7 +148,7 @@ describe('a child run cut by a restart goes on through its parent', () => {
   })
 })
 
-describe('an Agent cut by a restart goes on from its saved steps', () => {
+describe('an Agent cut by a restart goes on in its journal', () => {
   let item = ''
   let dbId = ''
   const PEOPLE = ['Ana Ruiz', 'Ravi Shah', 'Mei Lin', 'Omar Haddad']
@@ -179,15 +180,16 @@ describe('an Agent cut by a restart goes on from its saved steps', () => {
     made.push(item)
   })
 
-  test('the steps before the restart are kept, the agent finishes, every person is added once, and its log stays', async () => {
+  test('what it did before the restart is kept, the agent finishes, every person is added once, and its log stays', async () => {
     const runId = await start(item)
     // Cut it once it has added at least two people.
-    await until('two add_records calls', () => agentSteps(runId).filter((s) => s.kind === 'call' && s.data.name === 'add_records').length >= 2, 300)
+    await until('two add_records calls', () => agentCalls(runId, 'agent').filter((c) => c.name === 'add_records' && c.result).length >= 2, 300)
     const restartedAt = await restartDuring()
     const run = await ended(runId, 600)
     assert.equal(run.status, 'done', run.error ?? JSON.stringify(run.blocks.agent))
-    // It went on from its saved steps once.
-    assert.equal(agentSteps(runId).filter((s) => s.kind === 'resume').length, 1)
+    // It went on in its journal: one try, one attempt (a new try or model would be a conversation of its own).
+    const log = await Journal.of(runId, 'agent').transcript()
+    assert.equal(log.match(/^## Try /gm)?.length, 1, log)
     const out = run.blocks.agent.output!
     // Its record of tool calls holds the calls from before the restart.
     const calls: Array<{ name: string; startTime: string; error?: string }> = out.toolCalls.list
@@ -197,10 +199,7 @@ describe('an Agent cut by a restart goes on from its saved steps', () => {
     const names = (records.records as Array<{ Name: string }>).map((r) => r.Name).sort()
     assert.deepEqual(names, [...PEOPLE].sort())
     assert.equal(out.count, 4)
-    // Its log stays after the run ended, the restart in it.
-    const { AgentSteps } = await import('../../../server/src/workflows/agent/steps.ts')
-    const log = new AgentSteps(runId, 'agent').transcript()
-    assert.match(log, /## Artifacts restarted/)
+    // Its log stays after the run ended.
     for (const p of PEOPLE) assert.ok(log.includes(p), p)
   })
 })
@@ -233,26 +232,18 @@ describe('a tool call a restart cuts while it runs', () => {
 
   test('runs again (it only reads), with the same call, and the run finishes', async () => {
     const runId = await start(item)
-    const running = await until(
-      'web_search to be running',
-      () => {
-        const rows = agentSteps(runId)
-        const c = rows.find((r) => r.kind === 'call' && r.data.name === 'web_search')
-        return c && !rows.some((r) => r.kind === 'result' && r.data.id === c.data.id) && c
-      },
-      300,
-    )
+    const running = await until('web_search to be running', () => agentCalls(runId, 'agent').find((c) => c.name === 'web_search' && !c.result), 300)
     await restartDuring()
     const run = await ended(runId, 600)
     assert.equal(run.status, 'done', run.error ?? JSON.stringify(run.blocks.agent))
-    // The cut call was saved twice (cut, then run again after the restart), with one result: the second run's.
-    const rows = agentSteps(runId).filter((r) => r.data.id === running.data.id)
-    assert.deepEqual(rows.map((r) => r.kind), ['call', 'call', 'result'], 'the restart came after web_search had ended; run the test again')
-    assert.equal(rows[2].data.error, undefined)
-    assert.deepEqual(rows[1].data.input, running.data.input)
+    // pi gave the cut call's task the restart and ran it again: its one result is that run's, not an interruption.
+    assert.equal(agentCallRestarts(runId, 'agent').get(running.id), 1, 'the restart came after web_search had ended; run the test again')
+    const cut = agentCalls(runId, 'agent').find((c) => c.id === running.id)!
+    assert.equal(cut.result?.isError, false, JSON.stringify(cut.result))
+    assert.deepEqual(cut.arguments, running.arguments)
     // The block's record has it with its result.
     const calls: Array<{ name: string; arguments: unknown; error?: string; result?: unknown }> = run.blocks.agent.output!.toolCalls.list
-    const again = calls.filter((c) => c.name === 'web_search' && JSON.stringify(c.arguments) === JSON.stringify(running.data.input))
+    const again = calls.filter((c) => c.name === 'web_search' && JSON.stringify(c.arguments) === JSON.stringify(running.arguments))
     assert.ok(again.length >= 1 && again.every((c) => !c.error), JSON.stringify(again))
     assert.equal(run.blocks.agent.output!.year, 1889)
   })

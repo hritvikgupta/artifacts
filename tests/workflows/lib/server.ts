@@ -7,6 +7,7 @@ import path from 'node:path'
 import { API } from './env.ts'
 
 const { db } = await import('../../../server/src/db.ts')
+const { Journal } = await import('../../../server/src/workflows/agent/runtime/Journal.ts')
 const INDEX = path.resolve(import.meta.dirname, '../../../server/src/index.ts')
 
 export const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
@@ -30,8 +31,37 @@ export function storedRun(id: string): StoredRun {
 }
 /** The runs a run started from its Workflow blocks. */
 export const childRuns = (parentRunId: string) => (db.prepare('SELECT id FROM workflow_runs WHERE parent_run = ?').all(parentRunId) as Array<{ id: string }>).map((r) => storedRun(r.id))
-/** What a run's Agents have saved (agent/steps.ts), oldest first. */
-export const agentSteps = (runId: string) => (db.prepare('SELECT block_id, kind, data FROM workflow_agent_steps WHERE run_id = ? ORDER BY block_id, seq').all(runId) as Array<{ block_id: string; kind: string; data: string }>).map((r) => ({ ...r, data: JSON.parse(r.data) }))
+/** An entry of an Agent's journal as pi stores it: its kind, and its model message. */
+export type JournalEntry = { kind: string; model?: Array<{ role: string; content?: any; toolCallId?: string; toolName?: string; isError?: boolean }> }
+/** The entries of an Agent's journal in a run (agent/runtime/Journal.ts: its pi_ rows under `<run id>/<block id>`), oldest first. */
+export const agentEntries = (runId: string, blockId: string) => (db.prepare('SELECT record FROM pi_entries WHERE run_id = ? ORDER BY id').all(Journal.key(runId, blockId)) as Array<{ record: string }>).map((r) => JSON.parse(r.record) as JournalEntry)
+const textOf = (content: unknown): string => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((p) => (p?.type === 'text' ? p.text : '')).join('') : '')
+/** The task an Agent was given in a run: the first user message of its journal. */
+export const agentTask = (runId: string, blockId: string) => textOf(agentEntries(runId, blockId).find((e) => e.kind === 'pi.user')?.model?.[0]?.content)
+/** The tool calls an Agent made in a run, from its journal, in order: each with what came back, once it has. */
+export function agentCalls(runId: string, blockId: string) {
+  const calls: Array<{ id: string; name: string; arguments: unknown; result?: { text: string; isError: boolean } }> = []
+  for (const e of agentEntries(runId, blockId)) {
+    const m = e.model?.[0]
+    if (e.kind === 'pi.assistant') for (const p of (m?.content as Array<Record<string, any>>) ?? []) if (p.type === 'toolCall') calls.push({ id: p.id, name: p.name, arguments: p.arguments })
+    if (e.kind === 'pi.tool-result') {
+      const c = calls.find((x) => x.id === m?.toolCallId)
+      if (c) c.result = { text: textOf(m?.content), isError: !!m?.isError }
+    }
+  }
+  return calls
+}
+/** How many times a restart cut each of an Agent's tool calls in a run (the restarts pi gave its task), by call id. */
+export function agentCallRestarts(runId: string, blockId: string) {
+  const out = new Map<string, number>()
+  const rows = db.prepare("SELECT value FROM pi_commit_writes WHERE run_id = ? AND kind = 'task' ORDER BY seq").all(Journal.key(runId, blockId)) as Array<{ value: string }>
+  for (const { value } of rows) {
+    const task = JSON.parse(value) as { kind: string; input?: { callId?: string }; restarts?: number }
+    if (task.kind !== 'pi.tool' || !task.input?.callId) continue
+    out.set(task.input.callId, Math.max(out.get(task.input.callId) ?? 0, task.restarts ?? 0))
+  }
+  return out
+}
 
 const answers = async () => !!(await fetch(`${API}/health`, { signal: AbortSignal.timeout(1000) }).catch(() => null))?.ok
 /**

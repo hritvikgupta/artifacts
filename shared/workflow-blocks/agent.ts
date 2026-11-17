@@ -4,7 +4,7 @@
  * outputs. Changed for Artifacts:
  *
  * - Task, not messages: the block holds only the instruction. The agent's base prompt is fixed (the server's
- *   workflows/agent/prompt.ts): an autonomous workflow agent, connected to Artifacts' MCP server and its guide.
+ *   workflows/agent/prompt/base-prompt.ts): an autonomous workflow agent, connected to Artifacts' MCP server and its guide.
  *   What reached the block (the event, earlier blocks' answers) is put into its prompt by itself.
  * - Artifacts, not tools: what this step creates or updates in the space (a new report, sheet, database…, or
  *   an item that exists). The agent reads any item of the space and writes only these. Its answer lists the
@@ -61,7 +61,14 @@ export const AgentBlock: BlockConfig = {
       required: true,
       rows: 6,
       placeholder: 'What this step does, in plain words. E.g. "Go through every row of the deals sheet and write a pipeline report: totals by stage, the five biggest deals, and deals with no activity in 30 days."',
-      description: 'Only the instruction. What the blocks before it give (the event, earlier answers) reaches the agent by itself.',
+      description: 'Only the instruction. What the blocks before it give reaches the agent by itself: what its Inputs name, or, with none, the event and every earlier answer.',
+    },
+    {
+      id: 'inputs',
+      title: 'Inputs',
+      type: 'response-format',
+      description:
+        "What this step is given from the run, as AgentRun gives an agent node its state: each input a name and its value, usually one earlier answer's field (e.g. <readtheleads.leads>). The agent gets only these, as JSON. With none, it gets the event and every earlier step's answer.",
     },
     {
       id: 'artifacts',
