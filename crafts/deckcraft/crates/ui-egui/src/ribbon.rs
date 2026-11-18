@@ -117,7 +117,9 @@ fn contextual(app: &SlideApp) -> Vec<&'static str> {
     v
 }
 
-const TABS: [&str; 10] = ["Home", "Insert", "Draw", "Design", "Transitions", "Animations", "Slide Show", "Record", "Review", "View"];
+// Artifacts: no Review or View tab (comments live in Artifacts' own panel). A tab that is not shown
+// opens Home (`show`).
+const TABS: [&str; 8] = ["Home", "Insert", "Draw", "Design", "Transitions", "Animations", "Slide Show", "Record"];
 
 /// Tab row and the ribbon card.
 pub fn show(app: &mut SlideApp, ui: &mut Ui) {

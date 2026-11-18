@@ -698,9 +698,9 @@ fn figure_json(figure: Option<&sync::Figure>) -> String {
 /// The height of WordCraft's title bar in a browser (`chrome::title_bar`, not the macOS one).
 const TITLE_BAR: f32 = 38.0;
 
-/// The ribbon tabs a Folio document shows; WordCraft's others (Draw, Design, Mailings, Developer,
-/// Zotero, Help) are hidden. File stays: it opens Folio's menu.
-const SHOWN_TABS: [&str; 6] = ["Home", "Insert", "Layout", "References", "Review", "View"];
+/// The ribbon tabs a Folio document shows; WordCraft's others (Draw, Design, Mailings, Review,
+/// View, Developer, Zotero, Help) are hidden. File stays: it opens Folio's menu.
+const SHOWN_TABS: [&str; 4] = ["Home", "Insert", "Layout", "References"];
 
 fn folio_ribbon() -> wordcraft_engine::RibbonLayout {
     let tabs = wordcraft_engine::ribbon::TABS
