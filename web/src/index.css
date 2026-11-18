@@ -15,6 +15,11 @@
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    /* The landing page's type (its fonts load with the page): condensed capitals for headings, mono for words. */
+    --font-bebas: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+    --font-dmmono: 'DM Mono', ui-monospace, Menlo, monospace;
+    --font-display: 'Rethink Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-hand: 'Caveat', 'Comic Sans MS', cursive;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -285,6 +290,12 @@
 }
 [data-stage='armed'] .landing-reveal { opacity: 0; }
 [data-stage='play'] .landing-reveal { animation: landing-reveal 0.45s ease-out var(--d, 0s) both; }
+/* The hero's teammates: each cursor drifts to two places and back. */
+@keyframes landing-cursor {
+  0%, 100% { transform: translate(0, 0); }
+  40% { transform: translate(var(--cx1), var(--cy1)); }
+  75% { transform: translate(var(--cx2), var(--cy2)); }
+}
 @media (prefers-reduced-motion: reduce) {
   .landing-anim { animation: none !important; }
 }

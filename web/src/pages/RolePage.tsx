@@ -11,11 +11,10 @@ import { Link, Navigate, useParams } from 'react-router'
 import blogTitles from 'virtual:blog-titles'
 import { ArrowRight, ArrowUpRight, Copy, Plus } from 'lucide-react'
 import '@fontsource-variable/rethink-sans/wght.css'
-import '@fontsource/instrument-serif/400.css'
-import '@fontsource/instrument-serif/400-italic.css'
+import '@fontsource/dm-mono/400.css'
 import { RoleSample } from '@/components/landing/RoleSample'
 import { RoleChip } from '@/components/landing/RolesPicker'
-import { Band, copySetup, display, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { Band, copySetup, display, pill, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { ItemIcon, TYPE_LABEL } from '@/components/space/ItemIcon'
 import { buttonVariants } from '@/components/ui/button'
@@ -37,10 +36,10 @@ const titleCase = (words: string) => words.replace(/\b([a-z])([a-z-]*)/g, (word,
 /** The page's title (the role's own, when people search for it by name); the build puts it in the static page too (web/scripts/prerender.mjs). */
 const roleTitle = (slug: string, plural: string) => ROLE_SEO[slug]?.title ?? `AI for ${titleCase(plural)} | Artifacts`
 
-/** The sections' headings and eyebrows, as on the landing page. */
-const h2 = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[2rem] leading-[1.1] font-normal tracking-[-0.035em] sm:text-[2.6rem]"
+/** The sections' headings and eyebrows, in the landing page's type (headings in Rethink Sans, words in DM Mono). */
+const h2 = 'font-display text-[2rem] leading-[1.06] font-medium tracking-[-0.04em] sm:text-[2.6rem]'
 function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">{children}</p>
+  return <p className="font-dmmono text-xs tracking-widest text-muted-foreground uppercase">{children}</p>
 }
 
 /** The request that made the artifact, as it was sent in the space's chat. */
@@ -91,7 +90,7 @@ export function RolePage() {
   return (
     <div className="min-h-svh bg-background text-foreground">
       <SiteHeader />
-      <main className={display}>
+      <main className="font-dmmono">
         <Band className="grid gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10 lg:pt-16 lg:pb-24">
           <header data-role={role.slug}>
             <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
@@ -103,7 +102,7 @@ export function RolePage() {
                 {role.category.name}
               </Link>
             </nav>
-            <h1 className="mt-6 font-['Instrument_Serif',ui-serif,Georgia,serif] text-[3.2rem] leading-[0.98] font-normal tracking-[-0.02em] text-balance sm:text-[4.4rem]">
+            <h1 className="mt-6 font-display text-[3.2rem] leading-[1] font-medium tracking-[-0.045em] text-balance sm:text-[4.4rem]">
               AI for <span className="block">{role.plural}</span>
             </h1>
             <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-pretty text-zinc-600">{work.lede}</p>
@@ -116,7 +115,8 @@ export function RolePage() {
               </button>
             </div>
           </header>
-          <div className="relative min-w-0 lg:pb-20">
+          {/* The pictures keep the type they had. */}
+          <div className={cn('relative min-w-0 lg:pb-20', display)}>
             <RoleSample sample={work.sample} />
             <AskCard prompt={work.sample.prompt} space={space} className="relative z-10 mx-3 -mt-6 sm:mx-8 lg:absolute lg:right-[-1rem] lg:bottom-0 lg:mx-0 lg:mt-0 lg:w-[26rem]" />
           </div>
@@ -125,16 +125,12 @@ export function RolePage() {
         <Band className="px-4 py-20 sm:px-6 lg:py-24">
           <Eyebrow>Ask it for</Eyebrow>
           <h2 className={cn('mt-4 max-w-3xl', h2)}>
-            What {role.plural} ask{' '}
-            <Serif>
-              <em className="pr-[0.04em] italic">their agent</em>
-            </Serif>{' '}
-            for
+            What {role.plural} ask their agent for
           </h2>
           <ul className="mt-10 grid gap-3 md:grid-cols-2">
             {work.asks.map((a) => (
               <li key={a.file} className="flex flex-col rounded-2xl bg-[#f6f6f3] p-6 sm:p-7">
-                <p className="font-['Instrument_Serif',ui-serif,Georgia,serif] text-[1.45rem] leading-[1.28] tracking-[-0.005em] text-zinc-900">“{a.text}”</p>
+                <p className="font-display text-[1.35rem] leading-[1.3] font-medium tracking-[-0.025em] text-zinc-900">“{a.text}”</p>
                 <p className="mt-auto flex items-center gap-2 pt-6 text-[14px] text-zinc-600">
                   <ItemIcon type={a.type} className="size-4" />
                   <span className="truncate">{a.file}</span>
@@ -152,10 +148,7 @@ export function RolePage() {
           <div className="lg:sticky lg:top-24 lg:self-start">
             <Eyebrow>The work</Eyebrow>
             <h2 className={cn('mt-4', h2)}>
-              Task by{' '}
-              <Serif>
-                <em className="pr-[0.04em] italic">task</em>
-              </Serif>
+              Task by task
             </h2>
             <p className="mt-5 text-[15px] leading-relaxed text-pretty text-zinc-600">{facts.description}</p>
             {also.length > 0 && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Also called {also.join(', ')}.</p>}
@@ -193,10 +186,7 @@ export function RolePage() {
             <span className="rounded-full bg-[#eef2fd] px-2.5 py-0.5 text-xs font-medium text-[#1d3fae]">Coming soon</span>
           </div>
           <h2 className={cn('mt-4 max-w-3xl', h2)}>
-            Connected to the apps{' '}
-            <Serif>
-              <em className="pr-[0.04em] italic">you already use</em>
-            </Serif>
+            Connected to the apps you already use
           </h2>
           <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-zinc-600">
             Your agent will read from these and put what it makes in Artifacts. The first ones are the software O*NET lists for {facts.occupation}.
@@ -219,10 +209,7 @@ export function RolePage() {
             <div>
               <Eyebrow>FAQ</Eyebrow>
               <h2 className={cn('mt-4', h2)}>
-                <Serif>
-                  <em className="pr-[0.04em] italic">Questions,</em>
-                </Serif>{' '}
-                answered
+                Questions, answered
               </h2>
             </div>
             <Accordion className="w-auto border-t">
@@ -238,7 +225,7 @@ export function RolePage() {
         )}
 
         <Band className="px-4 py-16 sm:px-6">
-          <h2 className="text-[1.15rem] tracking-[-0.02em]">More in {role.category.name.toLowerCase()}</h2>
+          <h2 className="font-display text-[1.15rem] font-medium tracking-[-0.025em]">More in {role.category.name.toLowerCase()}</h2>
           <div className="mt-5 flex flex-wrap gap-2.5">
             {others.map((r) => (
               <RoleChip key={r.slug} slug={r.slug} name={r.name} />
@@ -253,7 +240,7 @@ export function RolePage() {
             </Link>
           </div>
           <div className="mt-10">
-            <h2 className="text-[1.15rem] tracking-[-0.02em]">Read more</h2>
+            <h2 className="font-display text-[1.15rem] font-medium tracking-[-0.025em]">Read more</h2>
             <ul className="mt-4 space-y-2">
               {industry.posts.map((slug) => (
                 <li key={slug}>

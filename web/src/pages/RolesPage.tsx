@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ArrowRight } from 'lucide-react'
+import '@fontsource-variable/rethink-sans/wght.css'
+import '@fontsource/dm-mono/400.css'
 import { RoleChip, RoleSearch } from '@/components/landing/RolesPicker'
-import { display, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { CATEGORIES, ROLES, searchRoles } from '@/lib/roles'
 import { industryOf } from '@/lib/roles/industries'
-import { cn } from '@/lib/utils'
 
 /** The page's title; the build puts it in the static page too (web/scripts/prerender.mjs). */
 const rolesTitle = () => `${ROLES.length} Roles and What AI Agents Make for Them | Artifacts`
@@ -31,14 +32,9 @@ export function RolesPage() {
   return (
     <div className="min-h-svh bg-background text-foreground">
       <SiteHeader />
-      <main className={cn('mx-auto max-w-7xl px-4 pb-20 sm:px-6', display)}>
+      <main className="mx-auto max-w-7xl px-4 pb-20 font-dmmono sm:px-6">
         <section className="mx-auto max-w-3xl pt-16 pb-8 text-center lg:pt-20">
-          <h1 className="text-balance text-4xl font-medium tracking-tight sm:text-5xl">
-            {ROLES.length} roles,{' '}
-            <Serif>
-              <em className="pr-[0.04em] italic">covered</em>
-            </Serif>
-          </h1>
+          <h1 className="font-display text-4xl font-medium tracking-[-0.04em] text-balance sm:text-5xl">{ROLES.length} roles, covered</h1>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
             {CATEGORIES.length} areas of work, from accounting to the public sector. Each role’s page shows what to ask your agent for, what it makes, and the role’s tasks it’s for.
           </p>
@@ -61,9 +57,9 @@ export function RolesPage() {
             {CATEGORIES.map((c) => (
               <section key={c.id} id={c.id} aria-labelledby={`area-${c.id}`} className="scroll-mt-20 py-10">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <h2 id={`area-${c.id}`} className="flex items-baseline gap-2.5 text-[1.35rem] tracking-[-0.02em]">
+                  <h2 id={`area-${c.id}`} className="flex items-baseline gap-2.5 font-display text-[1.35rem] font-medium tracking-[-0.025em]">
                     {c.name}
-                    <span className="font-mono text-xs text-zinc-400">{c.roles.length}</span>
+                    <span className="font-dmmono text-xs text-zinc-400">{c.roles.length}</span>
                   </h2>
                   <Link to={`/industries/${industryOf(c.id).slug}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-foreground hover:underline">
                     {industryOf(c.id).heading} <ArrowRight className="size-3.5" />

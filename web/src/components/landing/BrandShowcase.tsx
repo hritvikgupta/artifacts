@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { BrandHeader, BrandView } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BrandArt } from './FeatureArt'
+import { HandNote } from './HandNote'
 
 /**
  * Each Google Fonts family's part of a stylesheet address, as Folio's server builds it
@@ -168,7 +169,9 @@ export function BrandShowcase() {
   }
   return (
     <div className="grid items-center gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-8">
-      <div className="overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
+      {/* The settings, and a note under them. */}
+      <div>
+        <div className="overflow-hidden rounded-2xl border-2 border-black bg-background shadow-[5px_5px_0_#000]">
         <div className="px-4 pt-3.5 pb-3">
           <div className="text-[13px] font-medium">Brand</div>
           <div role="tablist" aria-label="Example brands" className="mt-2 flex gap-1.5">
@@ -184,7 +187,7 @@ export function BrandShowcase() {
                 }}
                 className={cn(
                   'flex h-8 flex-auto items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors',
-                  i === at ? 'border-foreground bg-foreground text-background' : 'text-foreground/75 hover:bg-muted/60 hover:text-foreground',
+                  i === at ? 'border-black bg-[#3764e0] text-white' : 'border-black/25 text-foreground/75 hover:border-black hover:text-foreground',
                 )}
               >
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: b.color }} />
@@ -244,8 +247,10 @@ export function BrandShowcase() {
             <Switch checked={look.copy} onCheckedChange={(v) => set('copy', v)} aria-label="Allow copies" />
           </Row>
         </Group>
+        </div>
+        <HandNote className="mt-4 pl-4">change the brand, the page changes with it</HandNote>
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 overflow-hidden rounded-xl border-2 border-black shadow-[6px_6px_0_#000]">
         <BrandArt view={brand} dark={look.dark} download={look.download} copy={look.copy} />
       </div>
     </div>

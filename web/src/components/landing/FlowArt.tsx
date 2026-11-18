@@ -1,12 +1,13 @@
 /**
  * The landing page's four steps from a prompt to a team: the request typed in Claude Code, the agent
  * building the dashboard in Artifacts, the share dialog, and the comments and chat around it. Each is a
- * picture of the screen it happens on, in the app's words and the demo space's Q4 budget, set on the
- * page's field of blue dots. The typing in the first and the replies in the last play once, when they come into view.
+ * picture of the screen it happens on, in the app's words and the demo space's Q4 budget, one window each with square
+ * corners. Only the first moves: the request is typed once, when it comes into view; the others are still.
  */
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
-import { ArrowUp, Bot, ChevronDown, Copy, LayoutDashboard, Link2, MessageSquare, MessagesSquare, X } from 'lucide-react'
-import { AgentBadge } from '@/components/AgentBadge'
+import { ChevronDown, Copy, CornerDownRight, LayoutDashboard, Link2, MessageSquare, MessagesSquare, Sparkles, X } from 'lucide-react'
+import { AgentAvatar } from '@/components/space/AgentAvatar'
+import { ItemIcon } from '@/components/space/ItemIcon'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import { DotField } from './DotField'
@@ -44,9 +45,6 @@ function useStage<T extends Element>() {
   return [ref, stage] as const
 }
 
-/** Shows once the picture plays, `at` seconds in (index.css: .landing-reveal). */
-const at = (seconds: number) => ({ '--d': `${seconds}s` }) as CSSProperties
-
 /** The picture's ground: the page's own field of blue dots (as in the hero), with the picture's cards on top. */
 export function DotStage({ children }: { children: ReactNode }) {
   return (
@@ -57,10 +55,10 @@ export function DotStage({ children }: { children: ReactNode }) {
   )
 }
 
-/** A white card on the dots. */
+/** A window: white, the landing page's black outline, square corners. */
 function Card({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
-    <div className={cn('min-w-0 bg-white text-[12.5px] text-zinc-900 shadow-[0_18px_40px_-14px_rgb(10_20_70/0.55)]', className)} style={style}>
+    <div className={cn('min-w-0 border-2 border-black bg-white text-[12.5px] text-zinc-900', className)} style={style}>
       {children}
     </div>
   )
@@ -138,46 +136,29 @@ const channels: Array<[string, number, number]> = [
   ['Community', 4980, 4500],
 ]
 
-/** One of the agent's calls to Artifacts, the way Claude Code prints an MCP tool and its result. */
-function Call({ tool, args, result }: { tool: string; args: string; result: string }) {
-  return (
-    <div>
-      <p className="flex gap-2">
-        <span style={{ color: TERM.done }}>●</span>
-        <span className="min-w-0 truncate">
-          <b className="font-semibold">artifacts - {tool}</b> (MCP)({args})
-        </span>
-      </p>
-      <p className="flex gap-2 pl-2" style={{ color: TERM.dim }}>
-        <span>⎿</span>
-        <span className="min-w-0 truncate">{result}</span>
-      </p>
-    </div>
-  )
-}
+/** The agent's calls to Artifacts that made the dashboard, as Claude Code prints each tool and its result. */
+const calls: Array<[string, string]> = [
+  ['create_sheet', 'Sheet made: 6 channels, plan and actual'],
+  ['create_dashboard', "Dashboard made: 4 tiles on 'Budget'!A1:C7"],
+  ['render_dashboard', 'Rendered; every tile is readable'],
+]
 
-/** 02 Build: the agent's calls to Artifacts in Claude Code, and the dashboard they made. */
+/** 02 Build: the dashboard the agent made, whole, with its calls to Artifacts under it. */
 export function BuildArt() {
   return (
-    <div className="flex flex-col gap-2.5">
-      <Terminal className="space-y-2">
-        <Said>I’ll put the numbers in a sheet first, then build the dashboard on it.</Said>
-        <Call tool="create_sheet" args={'title: "Q4 marketing budget"'} result="Sheet made: 6 channels, plan and actual" />
-        <Call tool="create_dashboard" args={'title: "Q4 marketing budget"'} result="Dashboard made: 4 tiles on 'Budget'!A1:C7" />
-        <Call tool="render_dashboard" args={'item_id: "db_7Hk2mQx9Lp"'} result="Rendered; every tile is readable" />
-      </Terminal>
-      <Card className="p-3.5">
-        <div className="flex items-center gap-1.5 text-[12px] font-medium">
-          <LayoutDashboard className="size-3.5 text-teal-600" /> Q4 marketing budget
-        </div>
-        <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+    <Card>
+      <div className="flex items-center gap-1.5 border-b px-3.5 py-2.5 text-[12.5px] font-medium">
+        <LayoutDashboard className="size-3.5 text-teal-600" /> Q4 marketing budget
+      </div>
+      <div className="p-3.5">
+        <div className="grid grid-cols-3 gap-1.5">
           {[
             ['Spent', '$58,730'],
             ['Plan', '$59,000'],
             ['Of plan', '99.5%'],
-          ].map(([label, value]) => (
-            <div key={label} className="border px-2.5 py-2">
-              <p className="text-[10.5px] text-zinc-500">{label}</p>
+          ].map(([name, value]) => (
+            <div key={name} className="border px-2.5 py-2">
+              <p className="text-[10.5px] text-zinc-500">{name}</p>
               <p className="mt-0.5 text-[15px] font-semibold tracking-tight tabular-nums">{value}</p>
             </div>
           ))}
@@ -202,71 +183,73 @@ export function BuildArt() {
             ))}
           </div>
         </div>
-      </Card>
-    </div>
+      </div>
+      <div className="space-y-1 border-t-2 border-black px-3.5 py-2.5 font-mono text-[10.5px] leading-4" style={{ background: TERM.bg, color: TERM.text }}>
+        {calls.map(([tool, result]) => (
+          <p key={tool} className="flex gap-2">
+            <span style={{ color: TERM.done }}>●</span>
+            <span className="min-w-0">
+              <b className="font-semibold">{tool}</b> <span style={{ color: TERM.dim }}>⎿ {result}</span>
+            </span>
+          </p>
+        ))}
+      </div>
+    </Card>
   )
 }
 
 /** A role picker, drawn closed. */
 function Role({ children }: { children: ReactNode }) {
   return (
-    <span className="flex w-[7.4rem] shrink-0 items-center justify-between rounded-md border px-2 py-1 text-[11.5px]">
+    <span className="flex w-[7.4rem] shrink-0 items-center justify-between border px-2 py-1 text-[11.5px]">
       {children}
       <ChevronDown className="size-3 text-zinc-400" />
     </span>
   )
 }
 
-/** 03 Share: the share dialog for the dashboard, and its page on the web. */
+/** 03 Share: the share dialog for the dashboard, whole: the link, the people, and its page on the web. */
 export function ShareStepArt() {
   return (
-    <>
-      <Card className="rounded-xl">
-        <div className="flex items-start justify-between px-4 pt-3.5">
-          <div>
-            <p className="text-[14px] font-semibold">Share</p>
-            <p className="mt-0.5 text-[12px] text-zinc-500">Q4 marketing budget</p>
-          </div>
-          <X className="size-3.5 text-zinc-400" />
+    <Card>
+      <div className="flex items-start justify-between px-4 pt-3.5">
+        <div>
+          <p className="text-[14px] font-semibold">Share</p>
+          <p className="mt-0.5 text-[12px] text-zinc-500">Q4 marketing budget</p>
         </div>
-        <div className="mt-3 flex gap-4 border-b px-4 text-[12px]">
-          <span className="border-b-2 border-zinc-900 pb-1.5 font-medium">This dashboard</span>
-          <span className="pb-1.5 text-zinc-500">Whole space</span>
-        </div>
-        <div className="space-y-2.5 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-              <Link2 className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12.5px] font-medium">Anyone with the link</p>
-              <p className="truncate text-[11px] text-zinc-500">Signs in and gets only this dashboard.</p>
-            </div>
-            <Role>Can comment</Role>
-          </div>
-          <p className="pt-1 text-[11px] font-medium text-zinc-500">People with only this dashboard · 2</p>
-          {[
-            ['TP', 'Theo Park', 'theo@northwind.co', THEO, 'Can edit'],
-            ['AL', 'Ana López', 'ana@northwind.co', ANA, 'Can comment'],
-          ].map(([initials, name, email, color, role]) => (
-            <div key={name} className="flex items-center gap-2.5">
-              <PersonFace initials={initials} color={color} chat />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12.5px] font-medium">{name}</p>
-                <p className="truncate text-[11px] text-zinc-500">{email}</p>
-              </div>
-              <Role>{role}</Role>
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center justify-between rounded-b-xl border-t bg-muted/40 px-4 py-2.5">
-          <span className="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11.5px] font-medium">
-            <Copy className="size-3" /> Copy link
+        <X className="size-3.5 text-zinc-400" />
+      </div>
+      <div className="mt-3 flex gap-4 border-b px-4 text-[12px]">
+        <span className="border-b-2 border-zinc-900 pb-1.5 font-medium">This dashboard</span>
+        <span className="pb-1.5 text-zinc-500">Whole space</span>
+      </div>
+      <div className="space-y-2.5 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Link2 className="size-4" />
           </span>
-          <span className="rounded-md bg-zinc-900 px-3 py-1 text-[11.5px] font-medium text-white">Done</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[12.5px] font-medium">Anyone with the link</p>
+            <p className="truncate text-[11px] text-zinc-500">Signs in and gets only this dashboard.</p>
+          </div>
+          <Role>Can comment</Role>
         </div>
-      </Card>
-      <Card className="flex items-center gap-2.5 rounded-xl px-4 py-3">
+        <p className="pt-1 text-[11px] font-medium text-zinc-500">People with only this dashboard · 2</p>
+        {[
+          ['TP', 'Theo Park', 'theo@northwind.co', THEO, 'Can edit'],
+          ['AL', 'Ana López', 'ana@northwind.co', ANA, 'Can comment'],
+        ].map(([initials, name, email, color, role]) => (
+          <div key={name} className="flex items-center gap-2.5">
+            <PersonFace initials={initials} color={color} chat />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-medium">{name}</p>
+              <p className="truncate text-[11px] text-zinc-500">{email}</p>
+            </div>
+            <Role>{role}</Role>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2.5 border-t px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="text-[12.5px] font-medium">Published</p>
           <p className="truncate text-[11px] text-zinc-500">tryartifacts.com/p/q4-marketing-budget</p>
@@ -274,14 +257,20 @@ export function ShareStepArt() {
         <span className="flex h-4 w-7 shrink-0 items-center justify-end rounded-full p-0.5" style={{ background: BLUE }}>
           <span className="size-3 rounded-full bg-white" />
         </span>
-      </Card>
-    </>
+      </div>
+      <div className="flex items-center justify-between border-t bg-muted/40 px-4 py-2.5">
+        <span className="flex items-center gap-1.5 border px-2.5 py-1 text-[11.5px] font-medium">
+          <Copy className="size-3" /> Copy link
+        </span>
+        <span className="bg-zinc-900 px-3 py-1 text-[11.5px] font-medium text-white">Done</span>
+      </div>
+    </Card>
   )
 }
 
-/** Member colours, as the server gives them (auth.ts). */
-const THEO = '#ea580c'
-const MAYA = '#2563eb'
+/** Member colours, as the server gave them to the demo space's people (auth.ts). */
+const THEO = '#2563eb'
+const MAYA = '#ea580c'
 const ANA = '#16a34a'
 
 /** A person's face in a comment (size-6) or the chat (size-8), as the app draws it. */
@@ -295,102 +284,89 @@ function PersonFace({ initials, color, chat }: { initials: string; color: string
   )
 }
 
-/** A message in the space's chat: the face, the name and time, the words (ChatPanel's layout). */
-function ChatLine({ initials, color, who, when, children }: { initials: string; color: string; who: string; when: string; children: ReactNode }) {
+/** One message in the Team chat, as ChatPanel draws it: the face, what it answers, the name and time, the words. */
+function TeamLine({ face, who, sub, when, quote, children }: { face: ReactNode; who: string; sub?: string; when: string; quote?: [string, string]; children: ReactNode }) {
   return (
-    <div className="mt-2 flex gap-2.5 rounded-lg px-1.5 py-1 first:mt-0">
-      <div className="w-8 shrink-0">
-        <PersonFace initials={initials} color={color} chat />
-      </div>
+    <div className="mt-2 flex gap-2.5 px-1.5 py-1 first:mt-0">
+      <div className="w-8 shrink-0">{face}</div>
       <div className="min-w-0 flex-1">
+        {quote && (
+          <div className="mb-0.5 flex min-w-0 items-center gap-1 text-[12px] text-ink-3">
+            <CornerDownRight className="size-3 shrink-0" />
+            <span className="shrink-0 font-medium">{quote[0]}</span>
+            <span className="truncate">{quote[1]}</span>
+          </div>
+        )}
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[13px] font-semibold">{who}</span>
-          <span className="text-[11px] text-muted-foreground">{when}</span>
+          <span className="text-[13px] font-medium text-ink">{who}</span>
+          {sub && <span className="text-[11.5px] text-ink-3">{sub}</span>}
+          <span className="text-[11px] text-ink-3 tabular-nums">{when}</span>
         </div>
-        <div className="text-sm leading-relaxed break-words">{children}</div>
+        <div className="text-[13px] leading-[1.625] break-words text-ink">{children}</div>
       </div>
     </div>
   )
 }
 
+/** An @mention in a message (MessageBody): violet for an agent. */
+function Mention({ children }: { children: ReactNode }) {
+  return <span className="rounded bg-violet-100 px-0.5 font-medium text-violet-800">{children}</span>
+}
+
 /**
- * 04 Discuss: the comment thread on the Events tile, as the Comments panel shows it, and the team talking
- * in the space's chat, with the message box, as the Chat panel shows them.
+ * 04 Discuss: the Team chat about the dashboard, a small copy of the app's (SidePanel's tabs, ChatPanel's messages,
+ * ChatComposer's box): Theo posts the invoice, Maya @mentions Claude, and Claude answers her with the dashboard.
  */
 export function TalkArt() {
-  const [ref, stage] = useStage<HTMLDivElement>()
   return (
-    <div ref={ref} data-stage={stage} className="flex flex-col gap-2.5 text-foreground">
-      <Card className="rounded-xl border border-amber-300 p-3 ring-2 ring-amber-200/60">
-        <div className="mb-2">
-          <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-800 ring-1 ring-teal-200 ring-inset">
-            <LayoutDashboard className="size-3 shrink-0" />
-            <span className="truncate">Events</span>
-          </span>
+    <Card className="bui bg-surface text-ink">
+      <div className="flex items-center gap-4 border-b bg-muted/20 px-3">
+        <span className="flex h-11 items-center gap-1.5 px-1 text-[13px] font-medium text-muted-foreground [&>svg]:size-4">
+          <Sparkles /> Agent
+        </span>
+        <span className="relative flex h-11 items-center gap-1.5 px-1 text-[13px] font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-foreground [&>svg]:size-4">
+          <MessagesSquare /> Team
+        </span>
+        <span className="flex h-11 items-center gap-1.5 px-1 text-[13px] font-medium text-muted-foreground [&>svg]:size-4">
+          <MessageSquare /> Comments <span className="rounded-full bg-muted px-1.5 text-[11px] leading-4 tabular-nums">1</span>
+        </span>
+        <X className="ml-auto size-3.5 text-muted-foreground" />
+      </div>
+      <div className="px-3 pt-2 pb-1">
+        <div className="mb-2 flex items-center gap-3 text-[11px] font-medium text-ink-3">
+          <span className="h-px flex-1 bg-line" />
+          Today
+          <span className="h-px flex-1 bg-line" />
         </div>
-        <ol className="space-y-3">
-          <li className="flex gap-2">
-            <PersonFace initials="TP" color={THEO} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
-                <span className="font-medium">Theo Park</span>
-                <span className="text-xs text-muted-foreground">5 minutes ago</span>
-              </div>
-              <p className="mt-0.5 text-sm break-words">Why is Events over plan?</p>
-            </div>
-          </li>
-          <li className="landing-reveal flex gap-2" style={at(0.8)}>
-            <Avatar className="size-6">
-              <AvatarFallback className="text-[10px] font-medium" style={{ background: '#ede9fe', color: '#6d28d9' }}>
-                <Bot className="size-3.5" />
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
-                <AgentBadge name="Claude" />
-                <span className="text-muted-foreground">for Maya</span>
-                <span className="text-xs text-muted-foreground">4 minutes ago</span>
-              </div>
-              <p className="mt-0.5 text-sm break-words">The $1,000 venue deposit for 4 December. Without it, Events spent $12,150 of its $12,000.</p>
-            </div>
-          </li>
-        </ol>
-      </Card>
-      <Card className="landing-reveal overflow-hidden rounded-xl border" style={at(1.6)}>
-        <div className="flex items-center gap-4 border-b px-3">
-          <span className="flex h-11 items-center gap-1.5 px-1 text-[13px] font-medium text-muted-foreground [&>svg]:size-4">
-            <MessageSquare /> Comments <span className="rounded-full bg-muted px-1.5 text-[11px] leading-4 tabular-nums">1</span>
+        <TeamLine face={<PersonFace initials="TP" color={THEO} chat />} who="Theo Park" when="2:04 PM">
+          Venue invoice came in: the $1,000 deposit is in Events.
+        </TeamLine>
+        <TeamLine face={<PersonFace initials="MC" color={MAYA} chat />} who="Maya Chen" when="2:06 PM">
+          <Mention>@Claude</Mention> which lines are over plan, and by how much?
+        </TeamLine>
+        <TeamLine face={<AgentAvatar className="size-8" />} who="Claude" sub="Maya Chen’s agent" when="2:07 PM" quote={['Maya Chen', '@Claude which lines are over plan, and by how much?']}>
+          Two, in{' '}
+          <span className="mx-px inline-flex max-w-full items-center gap-1 rounded-md border bg-background px-1.5 align-[-3px] text-[13px] leading-5 font-medium text-foreground">
+            <ItemIcon type="dashboard" className="size-3.5 shrink-0" />
+            <span className="truncate">Q4 marketing budget</span>
           </span>
-          <span className="relative flex h-11 items-center gap-1.5 px-1 text-[13px] font-medium after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-foreground [&>svg]:size-4">
-            <MessagesSquare /> Chat
-          </span>
-          <X className="ml-auto size-3.5 text-muted-foreground" />
-        </div>
-        <div className="px-3 py-2">
-          <ChatLine initials="AL" color={ANA} who="Ana López" when="2:10 PM">
-            Looks good. Are we showing it to finance on Friday?
-          </ChatLine>
-          <ChatLine initials="M" color={MAYA} who="Maya" when="2:12 PM">
-            Yes. <span className="rounded bg-blue-100 px-0.5 font-medium text-blue-800">@Theo Park</span> can you check the Events line before then?
-          </ChatLine>
-          <ChatLine initials="TP" color={THEO} who="Theo Park" when="2:14 PM">
-            On it. The deposit is the only surprise, and Claude’s note on the tile explains it.
-          </ChatLine>
-        </div>
-        <div className="px-3 pt-1 pb-3">
-          <div className="rounded-xl border bg-background shadow-xs">
-            <p className="min-h-9 truncate px-3 py-2 text-sm text-muted-foreground">Message about Q4 marketing budget</p>
-            <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
-              <span className="truncate pl-1 text-[11px] text-muted-foreground">
-                <kbd className="font-sans">@</kbd> to mention · <kbd className="font-sans">Enter</kbd> to send · <kbd className="font-sans">Shift+Enter</kbd> new line
-              </span>
-              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-                <ArrowUp className="size-3.5" />
-              </span>
-            </div>
+          : Events is $1,150 over and Community $480 over. I put the deposit on the Events tile as a note.
+        </TeamLine>
+      </div>
+      {/* The message box, as ChatComposer draws it with nothing typed. */}
+      <div className="px-3 pt-1 pb-3">
+        <div className="flex flex-col gap-2 rounded-control border border-line bg-field p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.035)]">
+          <p className="truncate text-[13px] text-ink-3">Message the team about Q4 marketing budget</p>
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-[11.5px] text-ink-3">@ to mention · Shift+Enter for a new line</span>
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px]" style={{ background: 'var(--line-strong)', color: 'var(--ink-2)' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </span>
           </div>
         </div>
-      </Card>
-    </div>
+      </div>
+    </Card>
   )
 }

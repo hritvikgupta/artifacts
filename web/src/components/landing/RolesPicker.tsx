@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, ChevronRight, Search } from 'lucide-react'
-import { display } from '@/components/landing/SiteChrome'
+import { btnLight, mono } from '@/components/landing/theme'
 import { CATEGORIES, ROLES, searchRoles } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 
@@ -26,9 +26,9 @@ export function RoleChip({ slug, name, className }: { slug: string; name: string
 }
 
 /** The search box both the landing page and /roles use. */
-export function RoleSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function RoleSearch({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) {
   return (
-    <label className="flex h-12 items-center gap-3 rounded-full border border-zinc-300 bg-background px-5 shadow-[0_1px_0_rgb(0_0_0/0.03)] focus-within:border-zinc-500">
+    <label className={cn('flex h-12 items-center gap-3 rounded-full border border-zinc-300 bg-background px-5 shadow-[0_1px_0_rgb(0_0_0/0.03)] focus-within:border-zinc-500', className)}>
       <Search className="size-4 shrink-0 text-zinc-500" />
       <span className="sr-only">Search roles</span>
       <input
@@ -50,8 +50,8 @@ export function RolesPicker() {
   const area = CATEGORIES.find((c) => c.id === open) ?? CATEGORIES[0]
 
   return (
-    <div className={display}>
-      <RoleSearch value={query} onChange={setQuery} />
+    <div className={cn(mono, 'text-black')}>
+      <RoleSearch value={query} onChange={setQuery} className="rounded-full border-2 border-black px-5 shadow-[3px_3px_0_#000] focus-within:border-black [&_input]:text-[15px] [&_input]:placeholder:text-zinc-500" />
       <div className="mt-8 grid gap-6 lg:mt-10 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)] lg:gap-10">
         {/* The areas: a column on a wide screen, a row to scroll on a phone. */}
         <div role="tablist" aria-label="Areas of work" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
@@ -68,13 +68,12 @@ export function RolesPicker() {
                   setOpen(c.id)
                 }}
                 className={cn(
-                  'flex shrink-0 items-baseline gap-2 rounded-full px-3.5 py-2 text-left text-[15px] whitespace-nowrap transition-colors lg:rounded-none lg:px-0 lg:py-2.5 lg:whitespace-normal',
-                  active ? 'bg-foreground text-background lg:bg-transparent lg:text-foreground' : 'text-zinc-600 hover:text-foreground',
+                  'flex shrink-0 items-baseline gap-2 rounded-full border-2 px-3.5 py-2 text-left text-[14px] whitespace-nowrap transition-colors lg:px-4 lg:whitespace-normal',
+                  active ? 'border-black bg-[#3764e0] text-white' : 'border-transparent text-zinc-600 hover:text-black',
                 )}
               >
-                <span aria-hidden className={cn('hidden size-1.5 shrink-0 -translate-y-[3px] rounded-full bg-foreground lg:block', !active && 'invisible')} />
                 <span>{c.name}</span>
-                <span className={cn('font-mono text-xs', active ? 'text-background/70 lg:text-zinc-500' : 'text-zinc-400')}>{c.roles.length}</span>
+                <span className={cn('text-xs', active ? 'text-white/70' : 'text-zinc-400')}>{c.roles.length}</span>
               </button>
             )
           })}
@@ -82,11 +81,11 @@ export function RolesPicker() {
         <div role="tabpanel" aria-label={searching ? 'Matching roles' : area.name} className="min-w-0">
           <div className="flex flex-wrap gap-2.5">
             {(searching ? found : area.roles).map((role) => (
-              <RoleChip key={role.slug} slug={role.slug} name={role.name} />
+              <RoleChip key={role.slug} slug={role.slug} name={role.name} className="rounded-full border-2 border-black py-1.5 pr-3 pl-4 text-[14px] shadow-[2px_2px_0_#000] hover:border-black hover:bg-[#eef2fd] [&_svg]:text-black" />
             ))}
           </div>
           {searching && !found.length && <p className="text-[15px] text-zinc-600">No role matches “{query.trim()}”. See every role below.</p>}
-          <Link to="/roles" className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-medium hover:underline">
+          <Link to="/roles" className={cn(btnLight, 'mt-8')}>
             See all {ROLES.length} roles <ArrowRight className="size-4" />
           </Link>
         </div>

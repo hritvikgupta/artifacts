@@ -1,177 +1,122 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, Check, ChevronsLeftRight, Copy, LayoutGrid, LoaderCircle, MessagesSquare, Play } from 'lucide-react'
-import * as Slider from 'react-compare-slider/components'
-import { useReactCompareSlider } from 'react-compare-slider/hooks'
+import { ArrowRight, Copy, LayoutGrid, LoaderCircle, MessagesSquare, Play } from 'lucide-react'
 import '@fontsource-variable/rethink-sans/wght.css'
 import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
-import { DotField } from '@/components/landing/DotField'
+import '@fontsource/bebas-neue/400.css'
+import '@fontsource/dm-mono/400.css'
 import { type Region, screenshotParts, useSwarmReveal } from '@/components/landing/SwarmReveal'
-import { DotMorph } from '@/components/landing/DotMorph'
 import { BrandShowcase } from '@/components/landing/BrandShowcase'
+import { HandNote } from '@/components/landing/HandNote'
 import { RolesPicker } from '@/components/landing/RolesPicker'
-import { Band, copySetup, display, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
-import { AskArt, BuildArt, DotStage, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
+import { copySetup, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { AskArt, BuildArt, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
+import { body, btnDark, btnLight, card, frame, h2, h3, h3Small, label, lede, mono, shotFrame, tabOff, tabOn } from '@/components/landing/theme'
 import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, PresenceArt, ShareArt, TeamArt } from '@/components/landing/FeatureArt'
 import { AgentAvatar } from '@/components/space/AgentAvatar'
 import { ItemIcon } from '@/components/space/ItemIcon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { buttonVariants } from '@/components/ui/button'
 import { LandingNotice } from '@/components/NoticeCard'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { ItemType } from '@/lib/api'
 import { hideUntilBuilt } from '@/lib/agentSwarm'
-import { addSheetFonts, fetchSheetFonts } from '@/lib/sheetFonts'
 import { useMe } from '@/lib/auth'
 import { ROLES } from '@/lib/roles'
 import { ENTITY_LINE, HOME_TITLE } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
-/** Every two-column section splits here (words left, picture right), so its line runs straight down the page. */
-const split = 'lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]'
+/** A section of the page: white, in the page's column, with room above and below (no rules between sections). */
+function Section({ id, hidden, className, children }: { id?: string; hidden?: boolean; className?: string; children: ReactNode }) {
+  return (
+    <section id={id} hidden={hidden} className="scroll-mt-14 bg-white text-black">
+      <div className={cn('mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24', className)}>{children}</div>
+    </section>
+  )
+}
 
-/** Type and button sizes the sections share: a step smaller than the space they sit in, so they read zoomed out. */
-const h2 = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[2rem] leading-[1.1] font-normal tracking-[-0.035em] sm:text-[2.6rem]"
-/** The cards' titles, in the headings' sans. */
-const h3 = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[1.35rem] leading-snug font-normal tracking-[-0.025em]"
-const cta = 'h-9 px-3.5 text-sm'
-/** The four steps' titles: between the sections' headings and the cards' titles. */
-const h3Step = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif] text-[1.75rem] leading-[1.12] font-normal tracking-[-0.03em] sm:text-[2.1rem]"
-/** On wide screens each section keeps the height it had at the larger type; the smaller contents sit centred in it. */
-const centred = 'lg:flex lg:flex-col lg:justify-center'
+/** A section's heading on the left with its words under it, and a button on the right of the last line on a wide screen. */
+function SectionHead({ title, text, action }: { title: ReactNode; text?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+      <div className="max-w-[50rem]">
+        <h2 className={h2}>{title}</h2>
+        {text && <p className={cn(lede, 'mt-5 max-w-[38rem] md:mt-6')}>{text}</p>}
+      </div>
+      {action && <div className="flex shrink-0 flex-wrap gap-5 pl-0.5">{action}</div>}
+    </div>
+  )
+}
+
+/**
+ * The teammates on the hero's sheet: where each one's cursor points (fractions of the picture), their colours as the
+ * app gives them, and the two places it drifts to and back. Near the right edge the name sits on the arrow's left on
+ * a phone, so it stays in the picture.
+ */
+const heroCursors = [
+  { name: 'Theo Park', color: '#2563eb', x: 0.75, y: 0.21, to: [['-20px', '10px'], ['12px', '-4px']], time: '9s', delay: '-2s', end: false },
+  { name: 'Priya Shah', color: '#7c3aed', x: 0.83, y: 0.47, to: [['-16px', '-12px'], ['10px', '8px']], time: '11s', delay: '-6s', end: true },
+  { name: 'Alex Rivera', color: '#16a34a', x: 0.56, y: 0.75, to: [['24px', '-10px'], ['-10px', '14px']], time: '10s', delay: '-4s', end: false },
+]
+
+/** The hero's picture: Maya's view of the Q4 budget sheet with the team's chat open, and her teammates' cursors over it. */
+function HeroShot() {
+  return (
+    <div className="relative">
+      <img
+        src="/landing/hero-app.webp"
+        alt="Artifacts with the Q4 launch space open: the team's chat, where Theo, Maya, Alex and Priya talk about the budget and ask the agent which lines are over plan, beside the Q4 budget spreadsheet with its budget table, spend by month and two charts; Theo, Priya and Alex have it open"
+        width={2880}
+        height={1800}
+        fetchPriority="high"
+        decoding="async"
+        className="block h-auto w-full"
+      />
+      {heroCursors.map((c) => (
+        <div
+          key={c.name}
+          aria-hidden
+          className="landing-anim pointer-events-none absolute"
+          style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, animation: `landing-cursor ${c.time} ease-in-out ${c.delay} infinite`, '--cx1': c.to[0][0], '--cy1': c.to[0][1], '--cx2': c.to[1][0], '--cy2': c.to[1][1] } as CSSProperties}
+        >
+          <svg viewBox="0 0 16 20" className="block h-4 w-[13px] drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.3)] sm:h-5 sm:w-4">
+            <path d="M1.5 1.5v15.2l4.1-3.9 2.8 6.2 2.7-1.2-2.7-6.1h5.8z" fill={c.color} stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
+          <span className={cn('absolute top-3.5 rounded-full px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-white shadow-[0_1px_2px_rgb(0_0_0/0.2)] sm:top-[18px] sm:left-3.5 sm:px-2 sm:py-0.5 sm:text-[12.5px]', c.end ? 'right-1 sm:right-auto' : 'left-2.5')} style={{ background: c.color }}>
+            {c.name}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Artifacts' agent (the app's robot face, in the brand's blues) on the hero's frame: animated WebPs with a see-through
+ * ground that play once, made in HyperFrames, each with a still of its last frame for people who turn motion off.
+ * - 1280 px and wider (the hero's layout is fixed there): it climbs onto the frame's top edge, waves and leans on it,
+ *   hops up, strolls right and jumps onto the "Get started" button, where it waves (~/artifacts-ad/videos/agent-walk:
+ *   1184 × 540 shown at half size, from 640 px into the frame and 250 px above it; the frame's edge at 500 of 540).
+ * - Narrower: it only climbs up and leans on the edge, at the frame's right (~/artifacts-ad/videos/agent-wave: the
+ *   frame's edge at 620 of 800, so the picture's top sits 77.5% of its height above the frame).
+ */
+function AgentClimb() {
+  return (
+    <picture aria-hidden className="pointer-events-none absolute -top-[100px] right-[4%] z-10 block aspect-square h-[130px] sm:-top-[140px] sm:h-[180px] xl:right-auto xl:-top-[250px] xl:left-[640px] xl:aspect-auto xl:h-[270px] xl:w-[592px]">
+      <source srcSet="/landing/agent-walk-last.webp" media="(min-width: 1280px) and (prefers-reduced-motion: reduce)" />
+      <source srcSet="/landing/agent-walk.webp" media="(min-width: 1280px)" />
+      <source srcSet="/landing/agent-wave-last.webp" media="(prefers-reduced-motion: reduce)" />
+      <img src="/landing/agent-wave.webp" alt="" width={480} height={480} className="block size-full" />
+    </picture>
+  )
+}
 
 /** Screenshots of the real app (a demo space), in /public/landing. */
 function Shot({ src, alt, width, height, className, eager }: { src: string; alt: string; width: number; height: number; className?: string; eager?: boolean }) {
   return (
-    <div className={cn('overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]', className)}>
+    <div className={cn('overflow-hidden', shotFrame, className)}>
       <img src={`/landing/${src}`} alt={alt} width={width} height={height} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block h-auto w-full" />
     </div>
-  )
-}
-
-/** What an agent prints in its terminal: the same numbers as the Q4 budget sheet on the other side. */
-const agentOutput =
-  'Here is the Q4 marketing budget by channel, plan against actual. Paid search spent $21,350 of a $22,000 plan, $650 under (97.0% of plan); in Q3 it spent $18,400. Events spent $13,150 of $12,000, $1,150 over (109.6%), most of it the $1,000 venue deposit for 4 December; Q3 was $9,600. Content spent $7,420 of $8,000, $580 under (92.8%); Q3 was $6,200. Partnerships spent $6,100 of $6,500, $400 under (93.8%); Q3 was $4,800. Community spent $4,980 of $4,500, $480 over (110.7%); Q3 was $3,100. Design and brand spent $5,730 of $6,000, $270 under (95.5%); Q3 was $5,400. In total Q4 spent $58,730 of the $59,000 plan, $270 under (99.5%), against $47,500 in Q3. Two lines are over plan, Events and Community; everything else is under. I’ve put it in an Artifacts sheet with a variance column and a chart of plan against actual, and shared the link with the team.'
-
-/** GridCraft's WebAssembly with its fonts, started once per page however often the hero mounts. */
-let gridModule: Promise<typeof import('@/vendor/grid/folio_grid_web.js')> | null = null
-const loadGrid = () =>
-  (gridModule ??= Promise.all([import('@/vendor/grid/folio_grid_web.js'), fetchSheetFonts()]).then(async ([grid]) => {
-    await grid.default()
-    await addSheetFonts((role, bytes) => grid.GridSheet.addFont(role, bytes))
-    return grid
-  }))
-
-/** The sheet's width in CSS pixels, from its row numbers to just past the chart (GridCraft's quiet look draws a sheet pixel as a CSS pixel). */
-const SHEET_WIDTH = 1540
-
-/**
- * The Q4 budget from the demo space, drawn by the same GridCraft engine as a sheet in Folio, read-only.
- * On wider screens it is zoomed so the table and its chart fill the frame's width; on phones, the table.
- * The engine sizes its canvas by layout, not by the transform, so it stays sharp. Its WebAssembly loads
- * after the page has drawn.
- */
-function LiveSheet() {
-  const box = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const [zoom, setZoom] = useState(0.8)
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  useEffect(() => {
-    let disposed = false
-    let sheet: { destroy: () => void } | null = null
-    void (async () => {
-      const [grid, book] = await Promise.all([loadGrid(), fetch('/landing/q4-budget.json').then((r) => r.arrayBuffer())])
-      if (disposed || !canvas.current) return
-      const s = new grid.GridSheet()
-      sheet = s
-      s.setReadOnly(true)
-      await s.start(canvas.current)
-      if (disposed) return
-      s.load(new Uint8Array(book))
-      setState('ready')
-    })().catch(() => !disposed && setState('failed'))
-    return () => {
-      disposed = true
-      sheet?.destroy()
-    }
-  }, [])
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setZoom(el.clientWidth < 600 ? 0.55 : el.clientWidth / SHEET_WIDTH))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return (
-    <div ref={box} className="relative size-full overflow-hidden bg-white" style={{ '--zoom': zoom } as CSSProperties}>
-      {/* Only to look at: inert, so the engine can't take the keyboard from the page. */}
-      <div inert className="pointer-events-none absolute top-0 left-0 h-[calc(100%/var(--zoom))] w-[calc(100%/var(--zoom))] origin-top-left scale-(--zoom)">
-        <canvas ref={canvas} tabIndex={-1} aria-hidden className="block size-full" />
-      </div>
-      {state !== 'ready' && (
-        <div className="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground">
-          {state === 'loading' ? 'Opening the Q4 budget…' : 'The spreadsheet could not load here.'}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** The divider: a line with a ring at each end and a grip in the middle. */
-function CompareHandle() {
-  return (
-    <div className="pointer-events-auto relative h-full w-0.5 cursor-ew-resize bg-[#3764e0]">
-      <span className="absolute top-1.5 left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#3764e0] bg-background" />
-      <span className="absolute top-1/2 left-1/2 grid size-7 -translate-1/2 place-items-center rounded-full bg-[#c3d2fa] text-[#1d3fae] shadow-sm ring-4 ring-background/70">
-        <ChevronsLeftRight className="size-4" />
-      </span>
-      <span className="absolute bottom-1.5 left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-[#3764e0] bg-background" />
-    </div>
-  )
-}
-
-/** The slider's halves without the GPU layer it gives them by default, which blurs text. */
-const flat: CSSProperties = { transform: 'none', willChange: 'auto', backfaceVisibility: 'visible', WebkitBackfaceVisibility: 'visible' }
-
-/**
- * The hero's picture, in a card with the file's name: drag the line to compare an agent's raw output
- * with the same work as an Artifacts sheet (the real engine, read-only).
- */
-function HeroSheet() {
-  const slider = useReactCompareSlider({ defaultPosition: 32 })
-  return (
-    <figure className="overflow-hidden rounded-2xl border bg-white text-left shadow-[0_1px_2px_rgb(0_0_0/0.04),0_28px_56px_-28px_rgb(0_0_0/0.25)]">
-      <Slider.Provider {...slider}>
-        <Slider.Root className="aspect-[4/3] sm:aspect-[980/450]" style={{ minHeight: '18rem' }}>
-          <Slider.Item item="itemOne" style={flat}>
-            <div className="relative size-full overflow-hidden bg-[#141416] text-left font-mono text-[12px] leading-[1.35rem] text-zinc-300 sm:text-[13px] sm:leading-6">
-              <p className="h-full p-5 [mask-image:linear-gradient(to_bottom,black_70%,transparent_92%)] sm:p-6">
-                {agentOutput}
-                <span className="landing-anim ml-0.5 inline-block h-[1.15em] w-[0.6em] translate-y-[0.2em] bg-orange-500" style={{ animation: 'landing-blink 1s steps(1) infinite' }} />
-              </p>
-              <span className="absolute bottom-3 left-3 rounded-md bg-white/10 px-2 py-1 font-sans text-xs font-medium text-zinc-200">Your agent’s output</span>
-            </div>
-          </Slider.Item>
-          <Slider.Item item="itemTwo" style={flat}>
-            {/* The Artifacts side has the file's name over the sheet; the terminal has none. */}
-            <div className="flex size-full flex-col">
-              <figcaption className="flex h-12 shrink-0 items-center justify-end gap-2.5 border-b bg-white px-4 text-[15px] text-foreground sm:px-5">
-                <ItemIcon type="sheet" className="size-4" />
-                <span className="truncate">Q4 marketing budget</span>
-              </figcaption>
-              <div className="relative min-h-0 flex-1">
-                <LiveSheet />
-              </div>
-            </div>
-            <span className="absolute right-3 bottom-3 rounded-md border bg-background px-2 py-1 text-xs font-medium shadow-sm">The same work in Artifacts</span>
-          </Slider.Item>
-          <Slider.HandleRoot>
-            <CompareHandle />
-          </Slider.HandleRoot>
-        </Slider.Root>
-      </Slider.Provider>
-    </figure>
   )
 }
 
@@ -184,7 +129,7 @@ const shot = (src: string, alt: string, x2 = true) => ({ src, alt, width: x2 ? 2
 const kinds: Kind[] = [
   {
     type: 'doc',
-    label: 'Documents',
+    label: 'Docs',
     shot: shot('doc.webp', 'An Artifacts document beside its team chat, where the team asks its agent to turn the timeline into a table and which goals they track'),
     ink: '#1b3dff',
     regions: [
@@ -198,7 +143,7 @@ const kinds: Kind[] = [
   },
   {
     type: 'sheet',
-    label: 'Spreadsheets',
+    label: 'Sheets',
     shot: shot('sheet.webp', 'An Artifacts spreadsheet with a budget table and charts beside its team chat, where the team asks its agent which lines are over plan'),
     ink: '#129a4b',
     regions: [
@@ -269,10 +214,10 @@ const moreKinds: Array<{ type: ItemType; label: string; shot: Shot }> = [
 
 /** One kind's screenshot, built by the swarm whenever its tab is picked. */
 function KindShot({ kind, active }: { kind: Kind; active: boolean }) {
-  const frame = useRef<HTMLDivElement>(null)
-  useSwarmReveal(frame, active, kind.ink, screenshotParts(`/landing/${kind.shot.src}`, kind.regions))
+  const box = useRef<HTMLDivElement>(null)
+  useSwarmReveal(box, active, kind.ink, screenshotParts(`/landing/${kind.shot.src}`, kind.regions))
   return (
-    <div ref={frame} className="relative overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
+    <div ref={box} className={cn('relative overflow-hidden', shotFrame)}>
       <img src={`/landing/${kind.shot.src}`} alt={kind.shot.alt} width={kind.shot.width} height={kind.shot.height} loading={active ? 'eager' : 'lazy'} decoding="async" className="block h-auto w-full" />
     </div>
   )
@@ -292,13 +237,13 @@ function MoreKinds({ active }: { active: boolean }) {
         {moreKinds.map((m) => (
           <div key={m.type} className="relative">
             {/* Where the card will be, until the swarm builds it. */}
-            <div className="absolute inset-0 rounded-xl border border-dashed border-zinc-300" />
-            <figure data-kind-card={m.label} className="relative overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_28px_-14px_rgb(0_0_0/0.2)]">
+            <div className="absolute inset-0 rounded-2xl border-2 border-dashed border-zinc-300" />
+            <figure data-kind-card={m.label} className={cn('relative overflow-hidden', card)}>
               <div className="aspect-[16/10] overflow-hidden">
                 {/* The work itself: the app's sidebar is cut off. */}
                 <img src={`/landing/${m.shot.src}`} alt={m.shot.alt} loading="lazy" decoding="async" className="block h-auto w-[122%] max-w-none -translate-x-[14.6%]" />
               </div>
-              <figcaption className="flex items-center gap-2 border-t px-3 py-2 text-[13px] font-medium">
+              <figcaption className={cn(mono, 'flex items-center gap-2 border-t-2 border-black px-3 py-2 text-[13px]')}>
                 <ItemIcon type={m.type} className="size-3.5" />
                 {m.label}
               </figcaption>
@@ -306,7 +251,7 @@ function MoreKinds({ active }: { active: boolean }) {
           </div>
         ))}
       </div>
-      <p className="mx-auto mt-6 max-w-2xl text-center text-[15px] text-pretty text-muted-foreground">
+      <p className={cn(body, 'mt-6 max-w-3xl')}>
         And diagrams, wikis, kanban boards, polls, calendars, invoices, reports, media, 3D scenes, weather and stock charts: 100+ more for real business use cases.
       </p>
     </div>
@@ -316,19 +261,27 @@ function MoreKinds({ active }: { active: boolean }) {
 /**
  * The workflow section's film (HyperFrames project ~/artifacts-ad/videos/workflow-loop, from captures of the app): a task
  * typed into the Home box, its workflow built and run, the report it answers with, other outputs, then thousands like it. Silent, it loops;
- * it plays while on screen, and stays on its poster for people who turn motion off.
+ * it plays from the start each time it comes on screen, and stays on its poster for people who turn motion off.
  */
 function WorkflowFilm() {
   const ref = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const v = ref.current
     if (!v || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const seen = new IntersectionObserver(([e]) => (e?.isIntersecting ? void v.play().catch(() => {}) : v.pause()), { threshold: 0.25 })
+    // Each time the section comes into view the film starts from the beginning; out of view it stops.
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        if (!e?.isIntersecting) return v.pause()
+        v.currentTime = 0
+        void v.play().catch(() => {})
+      },
+      { threshold: 0.25 },
+    )
     seen.observe(v)
     return () => seen.disconnect()
   }, [])
   return (
-    <div className="overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
+    <div className={cn('overflow-hidden', shotFrame)}>
       <video ref={ref} src="/landing/workflow-loop.mp4" poster="/landing/workflow-loop-poster.webp" muted loop playsInline preload="metadata" aria-label="A task typed into Artifacts becomes a workflow: two agents check the launch teams and the budget, a third writes the weekly launch report, which opens; then other workflows make a dashboard, a sheet and a document, and thousands more like them" className="block aspect-video w-full" />
     </div>
   )
@@ -337,25 +290,15 @@ function WorkflowFilm() {
 /** Office tasks as workflows: the heading and its paragraph on the left, the film on the right. */
 function WorkflowSection() {
   return (
-    <Band id="workflows" className={cn('grid', split)}>
-      <div className={cn('px-4 pt-20 sm:px-6 lg:border-r lg:py-24 lg:pr-10', centred)}>
-        <h2 className={cn('text-balance', h2)}>
-          Put your office tasks on{' '}
-          <Serif>
-            <em className="pr-[0.04em] italic">autopilot.</em>
-          </Serif>
-        </h2>
-        <p className="mt-5 text-[15px] leading-relaxed text-pretty text-muted-foreground">
+    <Section id="workflows" className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-14">
+      <div>
+        <h2 className={h2}>Put your office tasks on autopilot.</h2>
+        <p className={cn(lede, 'mt-5 md:mt-6')}>
           Describe a task your team does every week. artifact builds it as a workflow: agents that read your sheets and databases, work side by side and write the result into your space. It runs on a schedule, on a new email or row, or when you press Run.
         </p>
       </div>
-      <div className="relative overflow-hidden px-3 py-8 sm:px-8 sm:py-12 lg:flex lg:items-center lg:py-16">
-        <DotField className="absolute inset-0" />
-        <div className="relative w-full">
-          <WorkflowFilm />
-        </div>
-      </div>
-    </Band>
+      <WorkflowFilm />
+    </Section>
   )
 }
 
@@ -489,68 +432,58 @@ const steps: Array<{ title: string; text: string; art: ReactNode }> = [
 ]
 
 /** From a prompt to the team, step by step: what is asked, what the agent makes, how it is shared, how the team works on it. */
-const flow: Array<{ tag: string; title: ReactNode; text: string; points: string[]; art: ReactNode }> = [
+const flow: Array<{ tag: string; title: string; text: string; art: ReactNode }> = [
   {
     tag: 'Ask',
-    title: (
-      <>
-        Ask your agent in{' '}
-        <Serif>
-          <em className="pr-[0.04em] italic">plain</em>
-        </Serif>{' '}
-        words.
-      </>
-    ),
+    title: 'Ask your agent in plain words.',
     text: 'Tell Claude Code, Codex or any MCP agent what you need, from your own files and data. Connected once with its key, it has the Artifacts tools in every session.',
-    points: ['Claude Code, Codex or any MCP client', 'Your files, your data, your words', 'Connect once with your agent’s key'],
     art: <AskArt />,
   },
   {
     tag: 'Build',
-    title: (
-      <>
-        It builds the dashboard{' '}
-        <Serif>
-          <em className="pr-[0.04em] italic">in</em>
-        </Serif>{' '}
-        Artifacts.
-      </>
-    ),
+    title: 'It builds the dashboard in Artifacts.',
     text: 'The agent puts the numbers in a sheet, builds the dashboard’s tiles on it and checks a render of it before it sends you the link.',
-    points: ['A real sheet holds the numbers', 'Headline numbers, charts and tables as tiles', 'Checked before it reaches you'],
     art: <BuildArt />,
   },
   {
     tag: 'Share',
-    title: (
-      <>
-        Share it with your team, or{' '}
-        <Serif>
-          <em className="pr-[0.04em] italic">publish</em>
-        </Serif>{' '}
-        it.
-      </>
-    ),
+    title: 'Share it with your team, or publish it.',
     text: 'Send one link for the dashboard or for the whole space, and choose who can view, comment or edit. Publish it as a page with your brand for everyone else.',
-    points: ['One invite link, per item or per space', 'View, comment or edit, person by person', 'Publish as a page with your brand'],
     art: <ShareStepArt />,
   },
   {
     tag: 'Discuss',
-    title: (
-      <>
-        Comment, chat and ask for the{' '}
-        <Serif>
-          <em className="pr-[0.04em] italic">next</em>
-        </Serif>{' '}
-        pass.
-      </>
-    ),
+    title: 'Comment, chat and ask for the next pass.',
     text: 'Your team comments on the exact tile and @mentions the agent in the chat. It reads the thread, changes the dashboard and answers where you asked.',
-    points: ['Comment on a tile, a cell or a line', '@mention the agent in the chat', 'Changes show live for everyone'],
     art: <TalkArt />,
   },
 ]
+
+/**
+ * The four steps as cards in a 2×2 grid, with square corners: the step, its title and words on top, and its picture,
+ * whole, on a light blue ground below. Cards side by side are the same height. Stacked on a phone.
+ */
+function FlowPanels() {
+  return (
+    <ol className="mt-10 grid gap-6 sm:mt-12 lg:grid-cols-2 lg:gap-8">
+      {flow.map((step, i) => (
+        <li key={step.tag} className="flex min-w-0 flex-col overflow-hidden border-2 border-black bg-white shadow-[5px_5px_0_#000]">
+          {/* The same height in every card on a wide screen, so the four pictures start on one line. */}
+          <div className="p-6 sm:p-8 lg:min-h-[250px]">
+            <p className={label}>
+              {String(i + 1).padStart(2, '0')} / {step.tag}
+            </p>
+            <h3 className={cn(h3, 'mt-2.5')}>{step.title}</h3>
+            <p className={cn(body, 'mt-4')}>{step.text}</p>
+          </div>
+          <div aria-hidden className="flex flex-1 flex-col justify-center border-t-2 border-black bg-[#eef2fd] p-6 sm:p-8">
+            <div className="mx-auto w-full max-w-[460px]">{step.art}</div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 const questions = [
   ['What is Artifacts?', `${ENTITY_LINE} A shared workspace where AI agents publish their work and people take it further. Spreadsheets, documents, slides, PDFs, dashboards, databases, forms, comparisons, maps, timelines, diagrams, designs, code and working pages sit together in a space, with comments and a chat beside them.`],
@@ -585,36 +518,39 @@ export function LandingPage() {
       <SiteHeader />
 
       <main>
-        <section className="relative overflow-hidden border-b">
-          <DotMorph className="absolute inset-0" />
-          <div className="relative mx-auto flex min-h-[calc(100svh-3.5rem-2px)] max-w-7xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-6">
-            <div data-hero-copy className="mx-auto max-w-3xl text-center">
-              <h1 className="font-['Instrument_Serif',ui-serif,Georgia,serif] text-[3.1rem] leading-[1.02] font-normal tracking-[-0.02em] sm:text-[4.6rem]">The office for your AI agents.</h1>
-              <p className={cn('mx-auto mt-4 max-w-[40rem] text-base leading-relaxed text-zinc-600 sm:text-[17px]', display)}>
-                We rebuilt the office suite for AI agents: spreadsheets, documents, slides and 100+ more kinds of artifacts. All multiplayer: your team and agents edit them together, live.
-              </p>
-              <p className={cn('mx-auto mt-2.5 max-w-[46rem] text-sm text-zinc-500 sm:text-[15px]', display)}>Works with Claude Code, Codex and any MCP agent.</p>
-              <div className={cn('mt-6 flex flex-wrap items-center justify-center gap-2.5', display)}>
-                <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
-                  {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-                </Link>
-                <button type="button" onClick={copySetup} className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: pill }))}>
-                  Setup for agents <Copy />
-                </button>
-                <button type="button" onClick={() => setWatching(true)} className="inline-flex h-10 items-center gap-1.5 px-2 text-[15px] text-zinc-500 underline-offset-4 hover:text-foreground hover:underline">
+        {/* The hero: the heading in the sections' sans over mono text, then the app itself in a black frame. */}
+        <section className="bg-white text-black">
+          <div className="mx-auto max-w-7xl px-4 pt-12 pb-4 sm:px-6 sm:pt-[60px] lg:pb-0">
+            <h1 className="max-w-[40rem] font-display text-[2.75rem] leading-[1.02] font-medium tracking-[-0.045em] text-balance md:text-[4.25rem]">The office for your AI agents.</h1>
+            <div className="mt-5 flex flex-col gap-6 md:mt-6 lg:mt-[37px] xl:flex-row xl:items-end xl:justify-between">
+              <div className="max-w-[42rem] font-display text-[17px] leading-[1.5] tracking-[-0.01em] sm:text-[19px]">
+                <p>We rebuilt the office suite for AI agents: spreadsheets, documents, slides and 100+ more kinds of artifacts. All multiplayer: your team and agents edit them together, live.</p>
+                <p className="mt-3 text-[#4f4f4f]">Works with Claude Code, Codex and any MCP agent.</p>
+                <button type="button" onClick={() => setWatching(true)} className="mt-3 inline-flex items-center gap-2 text-[#4f4f4f] underline underline-offset-4 hover:text-black">
                   <Play className="size-4" /> Watch the 1-minute video
                 </button>
               </div>
-              <Dialog open={watching} onOpenChange={setWatching}>
-                <DialogContent className="gap-0 overflow-hidden bg-black p-0 ring-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:bg-black/60 [&_[data-slot=dialog-close]]:text-white [&_[data-slot=dialog-close]:hover]:bg-black/80 [&_[data-slot=dialog-close]:hover]:text-white">
-                  <DialogTitle className="sr-only">Artifacts launch video</DialogTitle>
-                  <video src="/landing/launch-video.mp4" poster="/landing/launch-video-poster.webp" controls autoPlay playsInline className="aspect-video w-full" />
-                </DialogContent>
-              </Dialog>
+              <div className="flex flex-wrap items-center gap-5 pl-0.5">
+                <Link to={start} className={btnDark}>
+                  {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+                </Link>
+                <button type="button" onClick={copySetup} className={btnLight}>
+                  Setup for agents <Copy />
+                </button>
+              </div>
             </div>
-            {/* Narrower on a short screen, so the whole split view shows with the words above it. */}
-            <div data-hero-demo className="mx-auto mt-6 w-full" style={{ maxWidth: 'min(980px, calc((100svh - 27rem) * 980 / 450))' }}>
-              <HeroSheet />
+            <Dialog open={watching} onOpenChange={setWatching}>
+              <DialogContent className="gap-0 overflow-hidden bg-black p-0 ring-0 sm:max-w-5xl [&_[data-slot=dialog-close]]:bg-black/60 [&_[data-slot=dialog-close]]:text-white [&_[data-slot=dialog-close]:hover]:bg-black/80 [&_[data-slot=dialog-close]:hover]:text-white">
+                <DialogTitle className="sr-only">Artifacts launch video</DialogTitle>
+                <video src="/landing/launch-video.mp4" poster="/landing/launch-video-poster.webp" controls autoPlay playsInline className="aspect-video w-full" />
+              </DialogContent>
+            </Dialog>
+            {/* The app from the demo space at 2x: the team's chat beside the Q4 budget sheet, three teammates on it. */}
+            <div className="relative mt-10 sm:mt-12">
+              <AgentClimb />
+              <div className={cn('overflow-hidden', frame)}>
+                <HeroShot />
+              </div>
             </div>
           </div>
         </section>
@@ -622,372 +558,252 @@ export function LandingPage() {
         <WorkflowSection />
 
         {/* Hidden for now: "Three steps. From your agent to your team." */}
-        <Band id="connect" hidden>
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <h2 className={cn('max-w-3xl', h2)}>
-              <Serif>
-                <em className="pr-[0.04em] italic">Three</em> steps.
-              </Serif>{' '}
-              <span className="text-muted-foreground">From your agent to your team.</span>
-            </h2>
-          </div>
-          <div className="grid gap-3 px-4 pt-12 pb-20 sm:px-6 md:grid-cols-3 lg:pb-24">
+        <Section id="connect" hidden>
+          <SectionHead title="Three steps. From your agent to your team." />
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
             {steps.map((f, i) => (
-              <div key={f.title} className="min-w-0 rounded-[18px] bg-[#eef2fd] p-1.5">
-                <article className="flex h-full flex-col rounded-xl border border-[#dfe6fb] bg-background p-6 lg:p-7">
-                  <p className="font-mono text-xs tracking-widest text-[#3764e0] uppercase">Step {i + 1}</p>
-                  <h3 className={cn('mt-2', h3)}>{f.title}</h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{f.text}</p>
-                  <div className="mt-auto pt-8" aria-hidden>
-                    {f.art}
-                  </div>
-                </article>
-              </div>
+              <article key={f.title} className={cn('flex flex-col overflow-hidden', card)}>
+                <div aria-hidden className="border-b-2 border-black bg-[#eef2fd] p-6">
+                  {f.art}
+                </div>
+                <div className="p-6">
+                  <p className={label}>Step {i + 1}</p>
+                  <h3 className={cn(h3Small, 'mt-2')}>{f.title}</h3>
+                  <p className={cn(body, 'mt-3')}>{f.text}</p>
+                </div>
+              </article>
             ))}
           </div>
-        </Band>
+        </Section>
 
-        <Band id="product">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={cn('text-balance', h2)}>
-                Agents create{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">every</em>
-                </Serif>{' '}
-                kind of artifact for your data and use case.
-              </h2>
-            </div>
-            {/* One row of tabs from edge to edge of the section, split by the page's own lines. */}
-            <div role="tablist" aria-label="Kinds of work" className="-mx-4 mt-10 flex divide-x overflow-x-auto border-y [scrollbar-width:none] sm:-mx-6">
-              {kinds.map((k, i) => (
-                <button
-                  key={k.type}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === kind}
-                  aria-controls={`kind-${k.type}`}
-                  onClick={() => setKind(i)}
-                  className={cn(
-                    'flex min-w-[6.5rem] flex-1 flex-col items-center gap-1.5 px-2 py-3 text-[12px] font-medium whitespace-nowrap transition-colors lg:min-w-0 xl:text-[13px]',
-                    i === kind ? 'bg-foreground text-background' : 'text-foreground/70 hover:bg-muted/60 hover:text-foreground',
-                  )}
-                >
-                  <ItemIcon type={k.type} className={cn('size-4', i === kind && 'text-background')} />
-                  {k.label}
-                </button>
-              ))}
+        <Section id="product">
+          <SectionHead title="Agents create every kind of artifact for your data and use case." />
+          {/* One row of tabs in a black bar, then the open kind's picture. */}
+          <div role="tablist" aria-label="Kinds of work" className="mt-10 flex overflow-x-auto border-2 border-black bg-white font-display [scrollbar-width:none] sm:mt-12">
+            {kinds.map((k, i) => (
               <button
+                key={k.type}
                 type="button"
                 role="tab"
-                aria-selected={kind === kinds.length}
-                aria-controls="kind-more"
-                onClick={() => setKind(kinds.length)}
+                aria-selected={i === kind}
+                aria-controls={`kind-${k.type}`}
+                onClick={() => setKind(i)}
                 className={cn(
-                  'flex min-w-[6.5rem] flex-1 flex-col items-center gap-1.5 px-2 py-3 text-[12px] font-medium whitespace-nowrap transition-colors lg:min-w-0 xl:text-[13px]',
-                  kind === kinds.length ? 'bg-foreground text-background' : 'text-foreground/70 hover:bg-muted/60 hover:text-foreground',
+                  'flex min-w-[6.5rem] flex-1 flex-col items-center gap-1.5 border-r-2 border-black px-2 py-3 text-[15px] font-medium tracking-[-0.015em] whitespace-nowrap transition-colors lg:min-w-0 xl:text-base',
+                  i === kind ? tabOn : tabOff,
                 )}
               >
-                <LayoutGrid className="size-4" />
-                100+ more
+                <ItemIcon type={k.type} className={cn('size-4', i === kind && 'text-white')} />
+                {k.label}
               </button>
-            </div>
-            {kinds.map((k, i) => (
-              <div key={k.type} id={`kind-${k.type}`} role="tabpanel" hidden={i !== kind} className="relative -mx-4 overflow-hidden px-3 py-8 sm:-mx-6 sm:px-10 sm:py-12">
-                <DotField className="absolute inset-0" />
-                <div className="relative mx-auto max-w-5xl">
-                  <KindShot kind={k} active={i === kind} />
-                </div>
-              </div>
             ))}
-            <div id="kind-more" role="tabpanel" hidden={kind !== kinds.length} className="relative -mx-4 overflow-hidden px-3 py-8 sm:-mx-6 sm:px-10 sm:py-12">
-              <DotField className="absolute inset-0" />
-              <div className="relative mx-auto max-w-5xl">
-                <MoreKinds active={kind === kinds.length} />
-              </div>
-            </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={kind === kinds.length}
+              aria-controls="kind-more"
+              onClick={() => setKind(kinds.length)}
+              className={cn(
+                'flex min-w-[6.5rem] flex-1 flex-col items-center gap-1.5 px-2 py-3 text-[15px] font-medium tracking-[-0.015em] whitespace-nowrap transition-colors lg:min-w-0 xl:text-base',
+                kind === kinds.length ? tabOn : tabOff,
+              )}
+            >
+              <LayoutGrid className="size-4" />
+              100+ more
+            </button>
           </div>
-        </Band>
+          <HandNote className="mt-3 justify-center">click to switch between kinds of artifacts</HandNote>
+          {kinds.map((k, i) => (
+            <div key={k.type} id={`kind-${k.type}`} role="tabpanel" hidden={i !== kind} className="mt-6">
+              <KindShot kind={k} active={i === kind} />
+            </div>
+          ))}
+          <div id="kind-more" role="tabpanel" hidden={kind !== kinds.length} className="mt-6">
+            <MoreKinds active={kind === kinds.length} />
+          </div>
+        </Section>
 
-        <Band id="flow">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={cn('text-balance', h2)}>
-                One prompt. A dashboard your{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">whole</em>
-                </Serif>{' '}
-                team works in.
-              </h2>
-            </div>
-          </div>
-          {/* Each step a dashed box, words beside the picture; its number sits outside it on alternate sides, joined by a line to the box above. */}
-          <ol className="space-y-16 px-4 pt-14 pb-20 sm:px-6 lg:pb-24">
-            {flow.map((step, i) => {
-              const left = i % 2 === 0
-              const number = String(i + 1).padStart(2, '0')
-              return (
-                <li key={step.tag} className={cn('relative', left ? 'lg:pl-28' : 'lg:pr-28')}>
-                  <div aria-hidden className={cn('absolute inset-y-0 hidden w-28 lg:block', left ? 'left-0' : 'right-0')}>
-                    {i > 0 && <span className="absolute -top-16 bottom-1/2 left-1/2 w-px -translate-x-1/2 bg-zinc-300" />}
-                    <span className={cn('absolute top-1/2 h-px bg-zinc-300', left ? 'right-0 left-1/2' : 'right-1/2 left-0')} />
-                    <span className="absolute top-1/2 left-1/2 -translate-1/2 bg-zinc-950 px-3.5 py-2 font-mono text-sm text-white">{number}</span>
-                  </div>
-                  <div className="grid items-center gap-8 border border-dashed border-zinc-300 p-4 sm:p-6 lg:grid-cols-2 lg:gap-10 lg:p-7">
-                    <div className="min-w-0 lg:pl-5">
-                      <p className="flex items-center gap-2">
-                        <span className="bg-zinc-950 px-2 py-1 font-mono text-xs text-white lg:hidden">{number}</span>
-                        <span className="bg-zinc-100 px-2.5 py-1 text-sm">{step.tag}</span>
-                      </p>
-                      <h3 className={cn('mt-5', h3Step)}>{step.title}</h3>
-                      <p className="mt-4 text-[15px] leading-relaxed text-pretty text-muted-foreground">{step.text}</p>
-                      <ul className="mt-7 space-y-2.5">
-                        {step.points.map((p) => (
-                          <li key={p} className="flex items-center gap-3 border border-dashed border-zinc-300 bg-zinc-50 px-4 py-3 text-[15px]">
-                            <Check className="size-4 shrink-0" />
-                            {p}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <DotStage>{step.art}</DotStage>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </Band>
-
-        <Band id="use-cases">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={cn('text-balance', h2)}>
-                Six use cases,{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">one</em>
-                </Serif>{' '}
-                office for your agents’ work.
-              </h2>
-              <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
-                Each is a real space in Artifacts: an agent made every item in it, and the team comments, approves and asks for the next pass.
-              </p>
-            </div>
-          </div>
-          {/* A row of tabs, then the open use case: what was asked, the agent, what it made (pick one to see it) and the picture. */}
-          <div className="px-4 pt-10 pb-20 sm:px-6 lg:pb-24">
-            <div className="flex justify-center">
-              <div role="tablist" aria-label="Use cases" className="flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-[#f1f1ef] p-1.5 [scrollbar-width:none]">
-                {useCases.map((u, i) => (
-                  <button
-                    key={u.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === useCase}
-                    aria-controls="use-case-panel"
-                    onClick={() => {
-                      setUseCase(i)
-                      setUseCaseItem(0)
-                    }}
-                    className={cn(
-                      'h-10 shrink-0 rounded-xl px-4 text-[14px] whitespace-nowrap transition-colors sm:h-11 sm:px-5 sm:text-[15px]',
-                      display,
-                      i === useCase ? 'bg-white text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_6px_rgb(0_0_0/0.04)]' : 'text-foreground/60 hover:text-foreground',
-                    )}
-                  >
-                    {u.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {/* Every tab the same size: the picture's frame is fixed, and the cards beside it fit inside its height. */}
-            <div id="use-case-panel" role="tabpanel" aria-label={picked.label} className="mt-6 rounded-[28px] p-4 transition-colors duration-300 sm:p-8 lg:h-[570px] lg:p-10" style={{ background: picked.tint }}>
-              <div className="grid h-full items-center gap-5 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10">
-                {/* The space's chat, small: the team asks its agent, it answers with what it made (pick one to see it), and the team talks about it. */}
-                <div className={cn('flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_36px_-18px_rgb(0_0_0/0.3)] lg:h-[490px]', display)}>
-                  <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4 text-[13px]">
-                    <MessagesSquare className="size-4 text-muted-foreground" />
-                    <span className="font-medium">Chat</span>
-                    <span className="ml-auto truncate text-[12px] text-muted-foreground">{picked.label}</span>
-                  </div>
-                  <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 py-3">
-                    {picked.thread.map((m, k) => (
-                      <div key={k} className="flex gap-2.5">
-                        {m.agent ? (
-                          <AgentAvatar className="size-7" />
-                        ) : (
-                          <span className="grid size-7 shrink-0 place-items-center rounded-full text-[10.5px] font-medium text-white" style={{ background: m.color }}>
-                            {m.initials}
-                          </span>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="flex items-baseline gap-1.5 text-[12.5px] leading-tight">
-                            <span className="font-semibold">{m.agent ? 'Claude Code' : m.name}</span>
-                            {m.agent && <span className="text-[11px] text-muted-foreground">agent</span>}
-                            <span className="text-[11px] text-muted-foreground">{m.time}</span>
-                          </p>
-                          <p className="mt-0.5 text-[12.5px] leading-snug">
-                            {!m.agent && m.mention && <span className="mr-1 rounded-[4px] bg-[#ede9fe] px-1 text-[#6d28d9]">@{m.mention}</span>}
-                            {m.text}
-                          </p>
-                          {m.agent && m.made && (
-                            <div role="tablist" aria-label={`${picked.label}: what the agent made`} className="mt-1.5 flex flex-col gap-1">
-                              {picked.items.map((it, j) => (
-                                <button
-                                  key={it.label}
-                                  type="button"
-                                  role="tab"
-                                  aria-selected={j === useCaseItem}
-                                  onClick={() => setUseCaseItem(j)}
-                                  className={cn(
-                                    'flex items-center gap-2 rounded-lg border px-2 py-1 text-left text-[12.5px] transition-colors',
-                                    j === useCaseItem ? 'border-foreground/30 bg-muted/70' : 'hover:bg-muted/40',
-                                  )}
-                                >
-                                  <ItemIcon type={it.type} className="size-3.5" />
-                                  <span className="min-w-0 truncate">{it.label}</span>
-                                  <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{KIND_NAME[it.type] ?? ''}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          {!m.agent && m.working && (
-                            <p className="mt-1 flex items-center gap-1.5 text-[12px] text-[#7c3aed]">
-                              <LoaderCircle className="size-3 animate-spin" /> Claude Code is working on it…
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="shrink-0 border-t p-2.5">
-                    <div className="rounded-lg border px-3 py-1.5 text-[12px] text-muted-foreground">Message about {picked.items[useCaseItem].label}</div>
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <Shot key={picked.items[useCaseItem].shot.src} {...picked.items[useCaseItem].shot} />
-                </div>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-center">
-              <Link to={start} className={cn('inline-flex items-center gap-1.5 text-[15px] font-medium hover:underline', display)}>
-                Start your own space <ArrowRight className="size-4" />
+        <Section id="flow">
+          <SectionHead
+            title="One prompt. A dashboard your whole team works in."
+            action={
+              <Link to={start} className={btnDark}>
+                {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
               </Link>
-            </div>
-          </div>
-        </Band>
+            }
+          />
+          <FlowPanels />
+        </Section>
 
-        <Band id="roles">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="max-w-3xl">
-              <h2 className={cn('text-balance', h2)}>
-                Built for{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">{ROLES.length}</em>
-                </Serif>{' '}
-                roles across your company.
-              </h2>
-              <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
-                <span className="font-medium text-foreground">From accounting to the public sector.</span> Each role has its own page: what to ask your agent for, what it makes, and the role’s tasks it’s for.
-              </p>
+        <Section id="use-cases">
+          <SectionHead
+            title="Six use cases, one office for your agents’ work."
+            text="Each is a real space in Artifacts: an agent made every item in it, and the team comments, approves and asks for the next pass."
+            action={
+              <Link to={start} className={btnLight}>
+                Start your own space <ArrowRight />
+              </Link>
+            }
+          />
+          {/* A row of tabs, then the open use case: what was asked, the agent, what it made (pick one to see it) and the picture. */}
+          <div role="tablist" aria-label="Use cases" className={cn(mono, 'mt-10 flex max-w-full gap-1 overflow-x-auto rounded-full border-2 border-black bg-white p-1 [scrollbar-width:none] sm:mt-12 sm:w-fit')}>
+            {useCases.map((u, i) => (
+              <button
+                key={u.key}
+                type="button"
+                role="tab"
+                aria-selected={i === useCase}
+                aria-controls="use-case-panel"
+                onClick={() => {
+                  setUseCase(i)
+                  setUseCaseItem(0)
+                }}
+                className={cn(
+                  'h-9 shrink-0 rounded-full px-4 text-[14px] whitespace-nowrap transition-colors sm:h-10 sm:px-5',
+                  i === useCase ? tabOn : tabOff,
+                )}
+              >
+                {u.label}
+              </button>
+            ))}
+          </div>
+          <HandNote className="mt-3 pl-6">pick a use case to see what its agent made</HandNote>
+          {/* Every tab the same size: the picture's frame is fixed, and the cards beside it fit inside its height. */}
+          <div id="use-case-panel" role="tabpanel" aria-label={picked.label} className="mt-6 rounded-[24px] border-2 border-black p-4 shadow-[6px_6px_0_#000] transition-colors duration-300 sm:p-8 lg:h-[574px] lg:p-10" style={{ background: picked.tint }}>
+            <div className="grid h-full items-center gap-5 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10">
+              {/* The space's chat, small: the team asks its agent, it answers with what it made (pick one to see it), and the team talks about it. */}
+              <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border-2 border-black bg-white lg:h-[490px]">
+                <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4 text-[13px]">
+                  <MessagesSquare className="size-4 text-muted-foreground" />
+                  <span className="font-medium">Chat</span>
+                  <span className="ml-auto truncate text-[12px] text-muted-foreground">{picked.label}</span>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 py-3">
+                  {picked.thread.map((m, k) => (
+                    <div key={k} className="flex gap-2.5">
+                      {m.agent ? (
+                        <AgentAvatar className="size-7" />
+                      ) : (
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full text-[10.5px] font-medium text-white" style={{ background: m.color }}>
+                          {m.initials}
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-baseline gap-1.5 text-[12.5px] leading-tight">
+                          <span className="font-semibold">{m.agent ? 'Claude Code' : m.name}</span>
+                          {m.agent && <span className="text-[11px] text-muted-foreground">agent</span>}
+                          <span className="text-[11px] text-muted-foreground">{m.time}</span>
+                        </p>
+                        <p className="mt-0.5 text-[12.5px] leading-snug">
+                          {!m.agent && m.mention && <span className="mr-1 rounded-[4px] bg-[#ede9fe] px-1 text-[#6d28d9]">@{m.mention}</span>}
+                          {m.text}
+                        </p>
+                        {m.agent && m.made && (
+                          <div role="tablist" aria-label={`${picked.label}: what the agent made`} className="mt-1.5 flex flex-col gap-1">
+                            {picked.items.map((it, j) => (
+                              <button
+                                key={it.label}
+                                type="button"
+                                role="tab"
+                                aria-selected={j === useCaseItem}
+                                onClick={() => setUseCaseItem(j)}
+                                className={cn(
+                                  'flex items-center gap-2 rounded-lg border px-2 py-1 text-left text-[12.5px] transition-colors',
+                                  j === useCaseItem ? 'border-black bg-muted/70' : 'hover:bg-muted/40',
+                                )}
+                              >
+                                <ItemIcon type={it.type} className="size-3.5" />
+                                <span className="min-w-0 truncate">{it.label}</span>
+                                <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{KIND_NAME[it.type] ?? ''}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {!m.agent && m.working && (
+                          <p className="mt-1 flex items-center gap-1.5 text-[12px] text-[#7c3aed]">
+                            <LoaderCircle className="size-3 animate-spin" /> Claude Code is working on it…
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="shrink-0 border-t p-2.5">
+                  <div className="rounded-lg border px-3 py-1.5 text-[12px] text-muted-foreground">Message about {picked.items[useCaseItem].label}</div>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <Shot key={picked.items[useCaseItem].shot.src} {...picked.items[useCaseItem].shot} />
+              </div>
             </div>
           </div>
-          <div className="px-4 pt-10 pb-20 sm:px-6 lg:pb-24">
+        </Section>
+
+        <Section id="roles">
+          <SectionHead
+            title={`Built for ${ROLES.length} roles across your company.`}
+            text="From accounting to the public sector. Each role has its own page: what to ask your agent for, what it makes, and the role’s tasks it’s for."
+          />
+          <div className="mt-10 sm:mt-12">
             <RolesPicker />
           </div>
-        </Band>
+        </Section>
 
-        <Band id="publish">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={cn('text-balance', h2)}>
-                Your agent can also create your{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">brand</em>
-                </Serif>{' '}
-                and apply it to any artifact.
-              </h2>
-              <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
-                Ask your agent for a document, a deck or a report. It makes it, publishes it as a page with your logo, colours and fonts, and sends you the link. Whoever opens it sees your company, not Artifacts.
-              </p>
-            </div>
+        <Section id="publish">
+          <SectionHead
+            title="Your agent can also create your brand and apply it to any artifact."
+            text="Ask your agent for a document, a deck or a report. It makes it, publishes it as a page with your logo, colours and fonts, and sends you the link. Whoever opens it sees your company, not Artifacts."
+          />
+          <div className="mt-10 sm:mt-12">
+            <BrandShowcase />
           </div>
-          <div className="relative mt-12 overflow-hidden border-t px-3 py-8 sm:px-10 sm:py-10">
-            <DotField className="absolute inset-0" />
-            <div className="relative mx-auto max-w-6xl">
-              <BrandShowcase />
-            </div>
-          </div>
-        </Band>
+        </Section>
 
-        <Band id="agents">
-          <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={cn('text-balance', h2)}>
-                Your team and its agents, in{' '}
-                <Serif>
-                  <em className="pr-[0.04em] italic">one</em> space.
-                </Serif>
-              </h2>
-            </div>
-          </div>
-          {/* Cards three to a row: the title and one line on top, the drawing in its panel below. */}
-          <div className="grid gap-3 px-4 pt-12 pb-20 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 lg:pb-24">
+        <Section id="agents">
+          <SectionHead title="Your team and its agents, in one space." />
+          {/* Cards three to a row: the drawing on a light blue ground on top, the title and its words below. */}
+          <div className="mt-10 grid gap-6 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
-              <div key={f.title} className="rounded-[18px] bg-[#eef2fd] p-1.5">
-                <article className="flex h-full flex-col rounded-xl border border-[#dfe6fb] bg-background p-6 lg:p-7">
-                  <h3 className={h3}>{f.title}</h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{f.text}</p>
-                  <div className="mt-auto pt-8" aria-hidden>
-                    {f.art}
-                  </div>
-                </article>
-              </div>
+              <article key={f.title} className={cn('flex flex-col overflow-hidden', card)}>
+                <div aria-hidden className="border-b-2 border-black bg-[#eef2fd] p-6">
+                  {f.art}
+                </div>
+                <div className="p-6">
+                  <h3 className={h3Small}>{f.title}</h3>
+                  <p className={cn(body, 'mt-3')}>{f.text}</p>
+                </div>
+              </article>
             ))}
           </div>
-        </Band>
+        </Section>
 
-        <Band id="faq" className={cn('grid lg:min-h-[538px]', split)}>
-          <div className={cn('px-4 pt-20 sm:px-6 lg:border-r lg:py-24', centred)}>
-            <h2 className={cn(h2)}>
-              <Serif>
-                <em className="pr-[0.04em] italic">Questions,</em>
-              </Serif>{' '}
-              answered.
-            </h2>
-          </div>
-          <Accordion className="mx-4 mt-10 mb-20 w-auto border-t sm:mx-6 lg:mx-12 lg:my-24 lg:self-center">
+        <Section id="faq" className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-14">
+          <h2 className={h2}>Questions, answered.</h2>
+          <Accordion className={cn(mono, 'w-auto border-t-2 border-black')}>
             {questions.map(([q, a]) => (
-              <AccordionItem key={q} value={q}>
-                <AccordionTrigger className="py-3.5 text-sm">{q}</AccordionTrigger>
+              <AccordionItem key={q} value={q} className="border-b-2 border-black">
+                <AccordionTrigger className="py-4 text-[15px] text-black">{q}</AccordionTrigger>
                 {/* Closed answers stay in the page (hidden until found), so search engines and the browser's find read them. */}
-                <AccordionContent hiddenUntilFound className="text-sm leading-relaxed text-muted-foreground">{a}</AccordionContent>
+                <AccordionContent hiddenUntilFound className="text-sm leading-relaxed text-[#3d3d3d]">{a}</AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
-        </Band>
+        </Section>
 
-        <Band className="relative overflow-hidden">
-          <DotField className="absolute inset-0" />
-          <div className={cn('relative px-4 py-24 text-center sm:px-6 lg:min-h-[383px]', centred)}>
-            <h2 className={cn(h2, 'sm:text-[3rem]')}>
-              Give your agents an{' '}
-              <Serif>
-                <em className="pr-[0.04em] italic">office.</em>
-              </Serif>
-            </h2>
-            <p className="mx-auto mt-5 max-w-xl text-base font-medium">
-              <span className="box-decoration-clone bg-background/90 px-2">One link for the work, the team and the agents doing it.</span>
-            </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-2.5">
-              <Link to={start} className={cn(buttonVariants({ size: 'lg', className: cta }))}>
-                {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-              </Link>
-              <button type="button" onClick={copySetup} className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: cta }))}>
-                Setup for agents <Copy />
-              </button>
-            </div>
+        <Section className="flex flex-col gap-8 pb-20 xl:flex-row xl:items-end xl:justify-between lg:pb-28">
+          <div>
+            <h2 className="font-display text-[2.75rem] leading-[1] font-medium tracking-[-0.045em] text-balance md:text-[4rem] lg:text-[5rem]">Give your agents an office.</h2>
+            <p className={cn(lede, 'mt-5 md:mt-6')}>One link for the work, the team and the agents doing it.</p>
           </div>
-        </Band>
+          <div className="flex shrink-0 flex-wrap gap-5 pl-0.5">
+            <Link to={start} className={btnDark}>
+              {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+            </Link>
+            <button type="button" onClick={copySetup} className={btnLight}>
+              Setup for agents <Copy />
+            </button>
+          </div>
+        </Section>
       </main>
 
       <SiteFooter />
