@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef } from 'react'
+import { Fragment, type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, CornerDownRight, MessagesSquare, MousePointer2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -138,80 +138,46 @@ function MentionStatus({ message, inbox, agents }: { message: ChatMessage; inbox
 }
 
 /**
- * A document's chat (or the space's own, with no document open): everyone in the space and their
- * agents, like a group chat about it. An @mention hands an
- * agent the request; its status shows under the message until it answers.
+ * A chat's messages, as Slack shows them (one name over a run of messages from the same author), with where an agent
+ * stands under each request, then `footer` (the box to write in). The Team chat and a private session with artifact (the
+ * Agent tab) both show their messages with it.
  */
-export function ChatPanel({ detail, item, meId, onAnchor }: {
-  detail: SpaceDetail
+export function ChatThread({ spaceId, item, items, agents, messages, inbox, loaded, empty, footer, quotes = true, onAnchor }: {
+  spaceId: string
   item: Item | null
-  meId: string
+  items: Item[]
+  agents: SpaceDetail['agents']
+  messages: ChatMessage[]
+  inbox: InboxEntry[]
+  /** The messages are in (an empty chat shows `empty`). */
+  loaded: boolean
+  empty: ReactNode
+  footer: ReactNode
+  /** A reply shows the message it answers above it (a group chat's); a one-to-one session's follows its request. */
+  quotes?: boolean
   /** A message's selection was clicked: show it in the item. */
   onAnchor?: (anchor: ChatAnchor) => void
 }) {
-  const { space, role, members, agents, items } = detail
-  const queryClient = useQueryClient()
-  const key = chatKey(space.id, item?.id ?? null)
-  const chat = useQuery({ queryKey: key, queryFn: () => api.get<ChatPage>(`/spaces/${space.id}/messages?limit=100${item ? `&item=${item.id}` : ''}`) })
   const scroller = useRef<HTMLDivElement>(null)
-  const messages = chat.data?.messages ?? []
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
   const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
 
   // New messages, and an agent's new steps, scroll into view.
-  const steps = chat.data?.inbox.reduce((n, e) => n + e.steps.length, 0) ?? 0
+  const steps = inbox.reduce((n, e) => n + e.steps.length, 0)
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
   }, [messages.length, steps])
 
-  const candidates: Candidate[] = useMemo(
-    () => [
-      ...agents.map((a) => ({
-        id: a.id,
-        kind: 'agent' as const,
-        label: a.name,
-        detail: a.kind === 'artifact' ? 'Artifacts agent · works with your access' : `${a.owner.id === meId ? 'Your' : `${a.owner.name}’s`} ${AGENT_KIND_LABEL[a.kind]}`,
-        status: a.status,
-      })),
-      ...members.filter((m) => m.id !== meId).map((m) => ({ id: m.id, kind: 'user' as const, label: m.name, detail: m.email, color: m.color })),
-    ],
-    [agents, members, meId],
-  )
-
-  async function send(out: Outgoing) {
-    try {
-      const message = await api.post<ChatMessage>(`/spaces/${space.id}/messages`, { ...out, item_id: item?.id })
-      queryClient.setQueryData<ChatPage>(key, (page) =>
-        page && !page.messages.some((m) => m.id === message.id) ? { ...page, messages: [...page.messages, message] } : page,
-      )
-    } catch (err) {
-      toast.error((err as Error).message)
-      throw err
-    }
-  }
-
-  const canPost = atLeast(role as Role, 'comment')
-
   return (
     <div className="bui flex min-h-0 flex-1 flex-col bg-surface text-ink">
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {chat.isSuccess && !messages.length && (
-          <div className="flex flex-col items-center px-6 py-14 text-center" style={{ animation: 'fade-up 320ms cubic-bezier(0.23,1,0.32,1) both' }}>
-            <span className="flex size-9 items-center justify-center rounded-card bg-inset text-ink-2 shadow-[0_0_0_1px_var(--line)]">
-              <MessagesSquare className="size-4" />
-            </span>
-            <p className="mt-3 text-[13px] font-medium text-ink">{item ? `Chat about ${item.title}` : `Chat about ${space.title}`}</p>
-            <p className="mt-1 max-w-64 text-[12.5px] leading-relaxed text-ink-3">
-              {agents.length ? `Everyone in the space can read it. Type @ to mention someone, or ask @${agents[0].name} to do something.` : 'Everyone in the space can read it. Type @ to mention someone.'}
-            </p>
-          </div>
-        )}
+        {loaded && !messages.length && empty}
         {messages.map((m, i) => {
           const prev = messages[i - 1]
           const newDay = !prev || day(prev.created_at) !== day(m.created_at)
           const sameAuthor = prev && !newDay && prev.author.id === m.author.id && prev.author.agent_id === m.author.agent_id && m.created_at - prev.created_at < GROUP_MS && !m.reply_to
-          const replyTo = m.reply_to ? byId.get(m.reply_to) : null
+          const replyTo = quotes && m.reply_to ? byId.get(m.reply_to) : null
           return (
             <Fragment key={m.id}>
               {newDay && (
@@ -252,22 +218,98 @@ export function ChatPanel({ detail, item, meId, onAnchor }: {
                       <span className="truncate">{anchorLabel(m.anchor)}</span>
                     </button>
                   )}
-                  <MessageBody message={m} spaceId={space.id} items={itemsById} />
+                  <MessageBody message={m} spaceId={spaceId} items={itemsById} />
                   {/* Where an agent stands on a request (the server sends only the agents this person is shown). */}
-                  <MentionStatus message={m} inbox={chat.data?.inbox ?? []} agents={agents} />
+                  <MentionStatus message={m} inbox={inbox} agents={agents} />
                 </div>
               </div>
             </Fragment>
           )
         })}
       </div>
-      <div className="shrink-0 px-3 pt-1 pb-3">
-        {canPost ? (
-          <ChatComposer candidates={candidates} placeholder={`Message about ${item?.title ?? space.title}`} onSend={send} />
+      <div className="shrink-0 px-3 pt-1 pb-3">{footer}</div>
+    </div>
+  )
+}
+
+/** A chat's empty state: its icon, what it is, and how to start. */
+export function ChatEmpty({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-14 text-center" style={{ animation: 'fade-up 320ms cubic-bezier(0.23,1,0.32,1) both' }}>
+      <span className="flex size-9 items-center justify-center rounded-card bg-inset text-ink-2 shadow-[0_0_0_1px_var(--line)] [&>svg]:size-4">{icon}</span>
+      <p className="mt-3 text-[13px] font-medium text-ink">{title}</p>
+      <p className="mt-1 max-w-64 text-[12.5px] leading-relaxed text-ink-3">{children}</p>
+    </div>
+  )
+}
+
+/**
+ * A document's chat (or the space's own, with no document open): everyone in the space and their
+ * agents, like a group chat about it. An @mention hands an
+ * agent the request; its status shows under the message until it answers.
+ */
+export function ChatPanel({ detail, item, meId, onAnchor }: {
+  detail: SpaceDetail
+  item: Item | null
+  meId: string
+  /** A message's selection was clicked: show it in the item. */
+  onAnchor?: (anchor: ChatAnchor) => void
+}) {
+  const { space, role, members, agents, items } = detail
+  const queryClient = useQueryClient()
+  const key = chatKey(space.id, item?.id ?? null)
+  const chat = useQuery({ queryKey: key, queryFn: () => api.get<ChatPage>(`/spaces/${space.id}/messages?limit=100${item ? `&item=${item.id}` : ''}`) })
+
+  const candidates: Candidate[] = useMemo(
+    () => [
+      ...agents.map((a) => ({
+        id: a.id,
+        kind: 'agent' as const,
+        label: a.name,
+        detail: a.kind === 'artifact' ? 'Artifacts agent · works with your access' : `${a.owner.id === meId ? 'Your' : `${a.owner.name}’s`} ${AGENT_KIND_LABEL[a.kind]}`,
+        status: a.status,
+      })),
+      ...members.filter((m) => m.id !== meId).map((m) => ({ id: m.id, kind: 'user' as const, label: m.name, detail: m.email, color: m.color })),
+    ],
+    [agents, members, meId],
+  )
+
+  async function send(out: Outgoing) {
+    try {
+      const message = await api.post<ChatMessage>(`/spaces/${space.id}/messages`, { ...out, item_id: item?.id })
+      queryClient.setQueryData<ChatPage>(key, (page) =>
+        page && !page.messages.some((m) => m.id === message.id) ? { ...page, messages: [...page.messages, message] } : page,
+      )
+    } catch (err) {
+      toast.error((err as Error).message)
+      throw err
+    }
+  }
+
+  const canPost = atLeast(role as Role, 'comment')
+
+  return (
+    <ChatThread
+      spaceId={space.id}
+      item={item}
+      items={items}
+      agents={agents}
+      messages={chat.data?.messages ?? []}
+      inbox={chat.data?.inbox ?? []}
+      loaded={chat.isSuccess}
+      onAnchor={onAnchor}
+      empty={
+        <ChatEmpty icon={<MessagesSquare />} title={item ? `Team chat about ${item.title}` : `Team chat about ${space.title}`}>
+          {agents.length ? `Everyone in the space can read it. Type @ to mention someone, or ask @${agents[0].name} to do something.` : 'Everyone in the space can read it. Type @ to mention someone.'}
+        </ChatEmpty>
+      }
+      footer={
+        canPost ? (
+          <ChatComposer candidates={candidates} placeholder={`Message the team about ${item?.title ?? space.title}`} onSend={send} />
         ) : (
           <p className="rounded-control border border-line bg-field px-3 py-2 text-center text-[12.5px] text-ink-3">You can read this chat; ask the owner for comment access to write in it.</p>
-        )}
-      </div>
-    </div>
+        )
+      }
+    />
   )
 }

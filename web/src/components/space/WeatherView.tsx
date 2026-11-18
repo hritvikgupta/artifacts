@@ -4,9 +4,10 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // MapLibre finds its worker next to its own file, which Vite's pre-bundling moves; Vite bundles it here instead.
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { CloudSun, Crosshair, Plus } from 'lucide-react'
+import { ChevronDown, CloudSun, Crosshair, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { api, atLeast, type Item, type Role, type Thread } from '@/lib/api'
@@ -14,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { ForecastPanel } from './weather/ForecastPanel'
 import { type Frame, type GridsState, isobars, loadFrame, paint, PICTURE_CORNERS, sample, windArrows, windFrom } from './weather/grids'
 import { compass, type Forecast, forecastUrl, type FoundPlace, gradient, iconUrl, type Layer, LAYERS, type Moment, pressureText, rainText, SCALES, symbolName, tempText, type Units, type WeatherData, type WeatherPlace, windText } from './weather/weather'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 maplibregl.setWorkerUrl(mapWorkerUrl)
 
@@ -506,19 +508,35 @@ export function WeatherView({ item, role, threads, activeThreadId, onFocusThread
   const today = dayKey(Date.now())
   const tomorrow = dayKey(Date.now() + 24 * 3600_000)
 
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, data.subtitle)
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+      <ItemBar itemId={item.id} className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2.5">
+        {!inRow && <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {data.subtitle ?? (places.length ? `${places.length} place${places.length === 1 ? '' : 's'}${data.area ? ` · ${data.area.name}` : ''}` : 'Click the map for the weather anywhere')}
-        </p>
-        <div className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5 [scrollbar-width:none]" role="radiogroup" aria-label="Heat map">
+        </p>}
+        <div className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5 [scrollbar-width:none] @max-[900px]/artifact:hidden" role="radiogroup" aria-label="Heat map">
           {LAYERS.map((l) => (
             <button key={l.id} type="button" role="radio" aria-checked={layer === l.id} onClick={() => chooseLayer(l.id)} className={cn('shrink-0 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors', layer === l.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
               {l.label}
             </button>
           ))}
         </div>
+        {/* A narrow row: the heat map as one menu. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button size="sm" variant="outline" className="hidden gap-1 @max-[900px]/artifact:inline-flex" aria-label="Heat map" />}>
+            {LAYERS.find((l) => l.id === layer)?.label} <ChevronDown className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-36">
+            {LAYERS.map((l) => (
+              <DropdownMenuItem key={l.id} onClick={() => chooseLayer(l.id)}>
+                {l.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div className="flex rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Units">
           {(['metric', 'imperial'] as const).map((u) => (
             <button key={u} type="button" role="radio" aria-checked={units === u} onClick={() => chooseUnits(u)} className={cn('rounded-md px-2 py-1 text-[13px] font-medium transition-colors', units === u ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
@@ -529,10 +547,10 @@ export function WeatherView({ item, role, threads, activeThreadId, onFocusThread
         {canEdit && <AddPlace onAdd={addFound} />}
         {canEdit && (
           <Button variant="ghost" size="sm" onClick={saveView} title="Open the map on what is in view now">
-            <Crosshair className="size-3.5" /> Use this view
+            <Crosshair className="size-3.5" /> <span className="@max-[1100px]/artifact:sr-only">Use this view</span>
           </Button>
         )}
-      </div>
+      </ItemBar>
 
       <div className="relative min-h-[16rem] flex-1">
         {/* MapLibre makes its container position: relative, so the container fills a positioned box. */}
@@ -679,8 +697,8 @@ function AddPlace({ onAdd }: { onAdd: (p: FoundPlace) => Promise<void> }) {
   const found = useQuery({ queryKey: ['weather-places', debounced], queryFn: () => api.get<FoundPlace[]>(`/weather/places?q=${encodeURIComponent(debounced)}`), enabled: debounced.length > 1, staleTime: 3600_000 })
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="sm" />}>
-        <Plus className="size-3.5" /> Add place
+      <PopoverTrigger render={<Button size="sm" title="Add place" />}>
+        <Plus className="size-3.5" /> <span className="@max-[1100px]/artifact:sr-only">Add place</span>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
         <Command shouldFilter={false}>

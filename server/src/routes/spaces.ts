@@ -45,7 +45,16 @@ spaces.get('/spaces/:id', (c) => {
 
 spaces.patch('/spaces/:id', async (c) => {
   const actor = requireActor(c)
-  const b = await body(c, z.object({ title: z.string().min(1).max(200).optional(), description: z.string().max(2000).optional(), share_role: z.enum(SHARE_ROLES).optional() }))
+  const b = await body(
+    c,
+    z.object({
+      title: z.string().min(1).max(200).optional(),
+      description: z.string().max(2000).optional(),
+      share_role: z.enum(SHARE_ROLES).optional(),
+      // A Lucide icon's name ("rocket", "chart-bar"), or null for the initial.
+      icon: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(64).nullable().optional(),
+    }),
+  )
   const { role } = requireSpace(c.req.param('id'), actor, 'edit')
   if (b.share_role && role !== 'owner') throw new HTTPException(403, { message: 'Only the owner changes link access.' })
   return c.json(updateSpace(c.req.param('id'), b))

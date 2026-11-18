@@ -16,9 +16,9 @@ export const display = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sa
 export const pill = 'h-10 rounded-full px-5 text-[15px] font-medium'
 
 /** A full-width band with the page's column lines. */
-export function Band({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
+export function Band({ id, className, hidden, children }: { id?: string; className?: string; hidden?: boolean; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-14 border-b">
+    <section id={id} hidden={hidden} className="scroll-mt-14 border-b">
       <div className={cn('mx-auto max-w-7xl xl:border-x', className)}>{children}</div>
     </section>
   )
@@ -31,7 +31,7 @@ export function Serif({ children }: { children: ReactNode }) {
 
 /** The site's pages outside the app (landing, pricing): the landing page's sections are on /, so their links name it. */
 const NAV: Array<[string, string]> = [
-  ['/#connect', 'How it works'],
+  ['/#flow', 'How it works'],
   ['/#product', 'Product'],
   ['/#use-cases', 'Use cases'],
   ['/examples', 'Examples'],

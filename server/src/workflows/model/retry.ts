@@ -107,8 +107,8 @@ export function retryMiddleware(policy: RetryPolicy = MODEL_RETRY, label = 'work
 export const withRetry = (model: LanguageModel, label?: string, policy: RetryPolicy = MODEL_RETRY) =>
   wrapLanguageModel({ model: model as Parameters<typeof wrapLanguageModel>[0]['model'], middleware: retryMiddleware(policy, label) })
 
-/** The workflow's model by its OpenRouter id (Artifacts' AI SDK setup, artifact/agent.ts), with the retry around it. */
+/** The workflow's model by its OpenRouter id (openrouter.ts), with the retry around it. */
 export async function workflowModel(id: string, label?: string) {
-  const { openrouter } = await import('../../artifact/agent.ts')
+  const { openrouter } = await import('./openrouter.ts')
   return withRetry(openrouter(id), label, MODEL_RETRY)
 }

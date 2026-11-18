@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Gantt, type IApi, type IScaleConfig, type ITask, Willow } from '@svar-ui/react-gantt'
 import '@svar-ui/react-gantt/all.css'
-import { Diamond, GanttChart, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Diamond, GanttChart, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { api, atLeast, type Item, type Role, type Thread, type TimelineEntry } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { EntryDialog, type EntryForm, type Kind, type Op } from './timeline/EntryDialog'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: an entry. */
 export type TimelineSelection = { id: string; title: string }
@@ -379,17 +380,22 @@ export function TimelineView({ item, role, threads, activeThreadId, onFocusThrea
   // For a screenshot the chart is as tall as its rows; in the app it fills the view.
   const rowsHeight = tasks.length * 38 + 2 * 32 + 2 + (overflow ? 14 : 0)
   const chosen = entries.find((e) => e.id === selected)
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, item.data.subtitle)
   return (
     <div className={cn('flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={item.data.subtitle}>
-          {item.data.subtitle ?? (span ? `${fmt(toDay(addDays(span.from, 3)), { month: 'short', day: 'numeric', year: 'numeric' })} – ${fmt(toDay(addDays(span.to, -4)), { month: 'short', day: 'numeric', year: 'numeric' })}` : '')}
-        </p>
+      <ItemBar itemId={item.id} className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
+        {!inRow && (
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={item.data.subtitle}>
+            {item.data.subtitle ?? (span ? `${fmt(toDay(addDays(span.from, 3)), { month: 'short', day: 'numeric', year: 'numeric' })} – ${fmt(toDay(addDays(span.to, -4)), { month: 'short', day: 'numeric', year: 'numeric' })}` : '')}
+          </p>
+        )}
         {canEdit && (
           <div className="flex shrink-0 items-center gap-1.5">
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="sm" />}>
-                <Plus /> Add
+              <DropdownMenuTrigger render={<Button size="sm" title="Add" />}>
+                <Plus /> <span className="@max-[760px]/artifact:sr-only">Add</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem onClick={() => add('task')}>Task</DropdownMenuItem>
@@ -398,7 +404,7 @@ export function TimelineView({ item, role, threads, activeThreadId, onFocusThrea
               </DropdownMenuContent>
             </DropdownMenu>
             <Button size="sm" variant="outline" disabled={!chosen} title={chosen ? `Edit “${chosen.title}”` : 'Select an entry to edit it'} onClick={() => chosen && setForm({ mode: 'edit', id: chosen.id })}>
-              <Pencil /> Edit
+              <Pencil /> <span className="@max-[1100px]/artifact:sr-only">Edit</span>
             </Button>
             <Button size="icon-sm" variant="outline" disabled={!chosen} aria-label={chosen ? `Delete “${chosen.title}”` : 'Select an entry to delete it'} title={chosen ? `Delete “${chosen.title}”` : 'Select an entry to delete it'} onClick={() => chosen && remove(chosen.id)}>
               <Trash2 />
@@ -406,7 +412,7 @@ export function TimelineView({ item, role, threads, activeThreadId, onFocusThrea
           </div>
         )}
         {view === 'chart' && !render && (
-          <div className="flex shrink-0 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label="Zoom">
+          <div className="flex shrink-0 rounded-lg bg-muted p-0.5 @max-[760px]/artifact:hidden" role="radiogroup" aria-label="Zoom">
             {(Object.keys(ZOOMS) as Zoom[]).map((z) => (
               <button
                 key={z}
@@ -414,12 +420,27 @@ export function TimelineView({ item, role, threads, activeThreadId, onFocusThrea
                 role="radio"
                 aria-checked={zoom === z}
                 onClick={() => setZoom(z)}
-                className={cn('rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors', zoom === z ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors @max-[1100px]/artifact:px-2', zoom === z ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}
               >
                 {ZOOMS[z]}
               </button>
             ))}
           </div>
+        )}
+        {/* A narrow row: the zoom as one menu. */}
+        {view === 'chart' && !render && (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button size="sm" variant="outline" className="hidden gap-1 @max-[760px]/artifact:inline-flex" aria-label={`Zoom: ${ZOOMS[zoom]}`} />}>
+              {ZOOMS[zoom]} <ChevronDown className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-32">
+              {(Object.keys(ZOOMS) as Zoom[]).map((z) => (
+                <DropdownMenuItem key={z} onClick={() => setZoom(z)}>
+                  {ZOOMS[z]}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         <div className="flex shrink-0 rounded-lg bg-muted p-0.5" role="tablist">
           {(['chart', 'list'] as const).map((v) => (
@@ -429,13 +450,13 @@ export function TimelineView({ item, role, threads, activeThreadId, onFocusThrea
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={cn('rounded-md px-3 py-1 text-[13px] font-medium transition-colors', view === v ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+              className={cn('rounded-md px-3 py-1 text-[13px] font-medium transition-colors @max-[1100px]/artifact:px-2', view === v ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}
             >
               {v === 'chart' ? 'Chart' : 'List'}
             </button>
           ))}
         </div>
-      </div>
+      </ItemBar>
       {view === 'chart' ? (
         <div className={cn(!render && 'min-h-0 flex-1')}>
         <div ref={box} className="folio-gantt h-full bg-background" style={render ? { height: rowsHeight } : undefined}>

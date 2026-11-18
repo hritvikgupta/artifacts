@@ -225,6 +225,7 @@ function DataGridFilterMenuImpl<TData extends RowData>({
             <Button
               dir={dir}
               variant="outline"
+              title="Filter"
               onKeyDown={onTriggerKeyDown}
               disabled={disabled}
             />
@@ -232,7 +233,8 @@ function DataGridFilterMenuImpl<TData extends RowData>({
         >
           <ListFilter
             className="text-muted-foreground" />
-          Filter
+          {/* Icon only in a narrow toolbar, or a narrow item row (a database's, beside its side panel). */}
+          <span className="@max-[600px]/toolbar:sr-only @max-[1100px]/artifact:sr-only">Filter</span>
           {columnFilters.length > 0 && (
             <Badge
               variant="secondary"

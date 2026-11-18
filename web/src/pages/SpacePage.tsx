@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Download, Globe, MessageSquare, MessagesSquare, MoreHorizontal, Plus, Share2, Trash2 } from 'lucide-react'
+import { Download, Globe, MessageSquare, MessagesSquare, Pencil, Plus, Share2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentBadge } from '@/components/AgentBadge'
 import { AppShell } from '@/components/shell/AppShell'
 import { SpaceMark } from '@/components/shell/SpaceTree'
-import { TopBar } from '@/components/shell/TopBar'
+import { SidebarOpener, TopBar } from '@/components/shell/TopBar'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type AskAbout, AskBox } from '@/components/space/chat/AskBox'
 import { findAskRect } from '@/components/space/chat/askTarget'
+import { AgentPanel } from '@/components/space/chat/AgentPanel'
 import { ChatPanel } from '@/components/space/chat/ChatPanel'
 import { CommentsPanel, type CommentDraft } from '@/components/space/CommentsPanel'
 import { type CompareSelection, CompareView } from '@/components/space/CompareView'
@@ -36,14 +37,17 @@ import { type FormSelection, FormView } from '@/components/space/FormView'
 import { type DiagramSelection, DiagramView } from '@/components/space/DiagramView'
 import { WorkflowView } from '@/components/space/WorkflowView'
 import { type TimelineSelection, TimelineView } from '@/components/space/TimelineView'
-import { type PanelTab, RightPanel } from '@/components/space/RightPanel'
+import { type PanelTab, SidePanel } from '@/components/space/SidePanel'
+import { type ItemDownload, ItemControls, ItemFrame, useItemZoom } from '@/components/space/ItemFrame'
+import { ArtifactBar } from '@/components/space/ArtifactBar'
+import { ItemRowProvider } from '@/components/space/ItemBar'
+import { RenameSpaceDialog } from '@/components/space/RenameSpaceDialog'
 import { type DesignSelection, DesignView } from '@/components/space/DesignView'
 import { CodeView, type PagePart } from '@/components/space/CodeView'
 import { PageView } from '@/components/space/PageView'
 import { type CodeSelection, linesLabel } from '@/components/space/code/CodeWorkspace'
 import { type DocTarget, WordView } from '@/components/space/WordView'
 import { EditableTitle } from '@/components/space/EditableTitle'
-import { ItemIcon } from '@/components/space/ItemIcon'
 import { MapView } from '@/components/space/MapView'
 import { NewItemMenu } from '@/components/space/NewItemMenu'
 import { type PdfSelection, PdfView } from '@/components/space/PdfView'
@@ -100,8 +104,16 @@ export function SpacePage() {
 
   const [shareOpen, setShareOpen] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
+  // The open item's ⋯ menu (its File tab, in a doc or a deck, opens it too).
   const [moreOpen, setMoreOpen] = useState(false)
-  const [panel, setPanel] = useState<PanelTab | null>('comments')
+  // Where the open item's own controls go: its one row (ItemBar).
+  const [itemBarSlot, setItemBarSlot] = useState<HTMLDivElement | null>(null)
+  const [renamingSpace, setRenamingSpace] = useState(false)
+  // What the open item says about itself (its description), for its row's ⋯ menu.
+  const [itemAbout, setItemAbout] = useState<string | null>(null)
+  const itemRow = useMemo(() => ({ itemId: itemId ?? '', slot: itemBarSlot, setAbout: setItemAbout }), [itemId, itemBarSlot])
+  // The panel on the left of the item: the person's sessions with artifact (what it opens on), the team chat, or its comments.
+  const [panel, setPanel] = useState<PanelTab | null>('agent')
   const [draft, setDraft] = useState<CommentDraft | null>(null)
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [sheetSelection, setSheetSelection] = useState<SheetSelection | null>(null)
@@ -144,6 +156,9 @@ export function SpacePage() {
   // The ask box over a selection: the item's area it stays in, where a canvas view says its
   // selection is, and the selection it was closed on (Escape, or sent).
   const [itemArea, setItemArea] = useState<HTMLDivElement | null>(null)
+  // The item in full screen (its frame's button); another item opens as usual.
+  const [full, setFull] = useState(false)
+  useEffect(() => setFull(false), [itemId])
   const askRect = useRef<(() => DOMRect | null) | null>(null)
   const onAskRect = useCallback((fn: (() => DOMRect | null) | null) => {
     askRect.current = fn
@@ -152,6 +167,8 @@ export function SpacePage() {
 
   const items = detail.data?.items
   const item = items?.find((i) => i.id === itemId) ?? null
+  // The open item's zoom (its controls in the top bar, beside Share).
+  const itemZoom = useItemZoom(item?.type)
 
   // What the ask box is about: the selection in the open item, as its view reports it (what "Comment
   // on …" is on), in a few words and what it is. A caret in text being typed is not a selection.
@@ -250,11 +267,12 @@ export function SpacePage() {
     }
   })()
   const askKey = askAbout ? `${item?.id}:${JSON.stringify(askAbout.anchor)}` : null
-  // Closed on a selection, the box comes back once the selection goes (and is made again).
+  // Closed on a selection (Escape), the box comes back as soon as the selection changes: another one, or none and
+  // then the same one again.
   const [lastAskKey, setLastAskKey] = useState(askKey)
   if (askKey !== lastAskKey) {
     setLastAskKey(askKey)
-    if (!askKey) setAskDismissed(null)
+    setAskDismissed(null)
   }
 
   useEffect(() => {
@@ -348,157 +366,276 @@ export function SpacePage() {
   const canEdit = atLeast(spaceRole, 'edit')
   const role: Role = item?.role ?? spaceRole ?? 'view'
 
-  const canAsk = !!askAbout && !guest && atLeast(role, 'comment') && (detail.data?.agents.length ?? 0) > 0 && askDismissed !== askKey
+  // The box over a selection: wherever the person may comment; asking an agent too where the space's chat is theirs.
+  const canAsk = !!askAbout && atLeast(role, 'comment') && askDismissed !== askKey
+  const canChat = !guest && (detail.data?.agents.length ?? 0) > 0
   const canEditItem = atLeast(role, 'edit')
   const openComments = itemThreads.filter((t) => !t.resolved).length
 
+  // What the open item downloads as (in its ⋯ menu).
+  const downloads: ItemDownload[] = !item
+    ? []
+    : item.type === 'pdf'
+      ? [{ label: 'Open original', href: `/api/items/${item.id}/file` }]
+      : item.type === 'sheet'
+        ? [
+            { label: 'Download Excel (.xlsx)', href: `/api/items/${item.id}/sheet/export?format=xlsx` },
+            { label: `Download CSV${sheetSelection ? ` (${sheetSelection.tab})` : ''}`, href: `/api/items/${item.id}/sheet/export?format=csv${sheetSelection ? `&tab=${encodeURIComponent(sheetSelection.tab)}` : ''}` },
+          ]
+        : item.type === 'slides'
+          ? [
+              { label: 'Download PowerPoint (.pptx)', href: `/api/items/${item.id}/slides/export?format=pptx` },
+              { label: 'Download PDF', href: `/api/items/${item.id}/slides/export?format=pdf` },
+            ]
+          : item.type === 'doc'
+            ? [
+                { label: 'Download Word (.docx)', href: `/api/items/${item.id}/doc/export?format=docx` },
+                { label: 'Download PDF', href: `/api/items/${item.id}/doc/export?format=pdf` },
+              ]
+            : item.type === 'page' || item.type === 'report'
+              ? [{ label: `Download ${item.type} (.html)`, href: `/api/items/${item.id}/page/export` }]
+              : []
+
+  // Share, Publish, and the comments and chat toggles: an empty space's bar has them as buttons (actions); an open
+  // item's ⋯ menu as its first items (actionItems), the same on every item.
+  const panelTabs = guest ? (['comments'] as const) : (['agent', 'chat', 'comments'] as const)
+  const PANEL_NAME: Record<PanelTab, string> = { agent: 'agent', chat: 'team chat', comments: 'comments' }
+  const panelIcon = (tab: PanelTab) => (tab === 'comments' ? <MessageSquare /> : tab === 'agent' ? <Sparkles /> : <MessagesSquare />)
+  const publishLabel = item?.published && publishInfo.data?.changed ? 'Publish changes' : item?.published ? 'Published' : 'Publish'
+  const actions = (
+    <>
+      <Button size="sm" variant="outline" className="h-7" onClick={() => setShareOpen(true)}>
+        <Share2 /> Share
+      </Button>
+      {item && spaceRole === 'owner' && (
+        <Button size="sm" variant="outline" className="h-7" onClick={() => setPublishOpen(true)}>
+          {item.published && publishInfo.data?.changed ? <span className="size-1.5 rounded-full bg-amber-500" /> : <Globe className={item.published ? 'text-emerald-600' : undefined} />} {publishLabel}
+        </Button>
+      )}
+      {panelTabs.map((tab) => (
+        <Tooltip key={tab}>
+          <TooltipTrigger
+            render={
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={panel === tab}
+                aria-label={`${panel === tab ? 'Hide' : 'Show'} ${PANEL_NAME[tab]}`}
+                className={cn('h-7 gap-1.5 px-2 text-muted-foreground', panel === tab && 'bg-muted text-foreground')}
+                onClick={() => setPanel((p) => (p === tab ? null : tab))}
+              />
+            }
+          >
+            {panelIcon(tab)}
+            {tab === 'comments' && openComments > 0 && <span className="tabular-nums">{openComments}</span>}
+          </TooltipTrigger>
+          <TooltipContent>{panel === tab ? 'Hide' : 'Show'} {PANEL_NAME[tab]}</TooltipContent>
+        </Tooltip>
+      ))}
+    </>
+  )
+  const actionItems = (
+    <>
+      <DropdownMenuItem onClick={() => setShareOpen(true)}>
+        <Share2 /> Share
+      </DropdownMenuItem>
+      {item && spaceRole === 'owner' && (
+        <DropdownMenuItem onClick={() => setPublishOpen(true)}>
+          <Globe /> {publishLabel}
+        </DropdownMenuItem>
+      )}
+      {panelTabs.map((tab) => (
+        <DropdownMenuItem key={tab} onClick={() => setPanel((p) => (p === tab ? null : tab))}>
+          {panelIcon(tab)} {panel === tab ? 'Hide' : 'Show'} {PANEL_NAME[tab]}
+          {tab === 'comments' && openComments > 0 ? ` (${openComments})` : ''}
+        </DropdownMenuItem>
+      ))}
+    </>
+  )
+  const peopleStack = <PeopleStack people={people} agents={detail.data.agents} itemTitles={itemTitles} />
+
   return (
     <AppShell space={openSpace}>
-      <TopBar
-        actions={
-          <>
-            <PeopleStack people={people} agents={detail.data.agents} itemTitles={itemTitles} />
-            <Button size="sm" variant="outline" className="ml-2 h-7" onClick={() => setShareOpen(true)}>
-              <Share2 /> Share
-            </Button>
-            {item && spaceRole === 'owner' && (
-              <Button size="sm" variant="outline" className="h-7" onClick={() => setPublishOpen(true)}>
-                {item.published && publishInfo.data?.changed ? (
-                  <>
-                    <span className="size-1.5 rounded-full bg-amber-500" /> Publish changes
-                  </>
-                ) : (
-                  <>
-                    <Globe className={item.published ? 'text-emerald-600' : undefined} /> {item.published ? 'Published' : 'Publish'}
-                  </>
-                )}
-              </Button>
+      {/* An empty space: its own bar (its name, Share, comments and chat). An item open: its one row, below. */}
+      {!item && (
+        <TopBar
+          actions={
+            <>
+              {peopleStack}
+              {actions}
+            </>
+          }
+        >
+          <SpaceMark space={space} />
+          <EditableTitle
+            value={space.title}
+            editable={canEdit}
+            className="font-medium text-muted-foreground"
+            onSave={async (title) => {
+              await api.patch(`/spaces/${space.id}`, { title })
+              queryClient.invalidateQueries({ queryKey: ['space', space.id] })
+              queryClient.invalidateQueries({ queryKey: ['spaces'] })
+            }}
+          />
+          {role !== 'owner' && <span className="ml-1 shrink-0 rounded border px-1.5 text-[11px] leading-4 text-muted-foreground">{ROLE_LABEL[role]}</span>}
+        </TopBar>
+      )}
+
+      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `${panel ? '22rem ' : ''}minmax(0,1fr)` }}>
+        {panel && (
+          <SidePanel tab={guest && panel !== 'comments' ? 'comments' : panel} onTab={setPanel} onClose={() => setPanel(null)} comments={openComments} chat={!guest} lead={item ? <SidebarOpener /> : null}>
+            {panel === 'agent' && !guest ? (
+              <AgentPanel key={space.id} detail={detail.data} item={item} onAnchor={goToAsked} />
+            ) : panel === 'chat' && !guest ? (
+              <ChatPanel detail={detail.data} item={item} meId={me.id} onAnchor={goToAsked} />
+            ) : !item ? (
+              <p className="px-6 py-12 text-center text-[13px] text-muted-foreground">Open an item to see its comments.</p>
+            ) : (
+              <CommentsPanel
+                item={item}
+                threads={itemThreads}
+                role={role}
+                me={me}
+                draft={draft}
+                onDraftDone={() => setDraft(null)}
+                activeId={activeThreadId}
+                onActivate={setActiveThreadId}
+                newCommentTarget={
+                  item.type === 'doc' && docTarget
+                    ? docTarget.kind === 'figure'
+                      ? { label: `Comment on ${docTarget.label}`, start: () => startComment({ anchor: docTarget }) }
+                      : { label: `Comment on “${docTarget.quote.replace(/\s+/g, ' ').slice(0, 40)}${docTarget.quote.length > 40 ? '…' : ''}”`, start: () => startComment({ anchor: { kind: 'text', quote: docTarget.quote.trim().slice(0, 500) } }) }
+                    : item.type === 'sheet' && sheetSelection
+                    ? {
+                        label: `Comment on ${sheetSelection.object ? sheetSelection.object.kind : sheetSelection.cell}`,
+                        start: () => startComment({ anchor: selectionAnchor(sheetSelection) }),
+                      }
+                    : item.type === 'slides' && slideSelection
+                      ? {
+                          label: `Comment on ${slideTarget(slideSelection)}`,
+                          start: () => startComment({ anchor: slideAnchor(slideSelection) }),
+                        }
+                      : item.type === 'design' && designSelection
+                        ? {
+                            label: 'Comment on element',
+                            start: () => startComment({ anchor: { kind: 'element', board: designSelection.board, path: designSelection.path, label: designSelection.label } }),
+                          }
+                        : item.type === 'map' && mapPlace
+                          ? { label: `Comment on ${mapPlace.title}`, start: () => startComment({ anchor: { kind: 'place', id: mapPlace.id, label: mapPlace.title } }) }
+                          : item.type === 'compare' && compareSelection
+                            ? {
+                                label: `Comment on ${compareSelection.label}`,
+                                start: () =>
+                                  startComment({ anchor: { kind: 'option', id: compareSelection.option, criterion: compareSelection.criterion, label: compareSelection.label } }),
+                              }
+                            : item.type === 'dashboard' && dashboardTile
+                              ? { label: `Comment on ${dashboardTile.title}`, start: () => startComment({ anchor: { kind: 'tile', id: dashboardTile.id, label: dashboardTile.title } }) }
+                              : item.type === 'form' && formQuestion
+                                ? { label: `Comment on “${formQuestion.title}”`, start: () => startComment({ anchor: { kind: 'question', name: formQuestion.name, label: formQuestion.title } }) }
+                                : item.type === 'diagram' && diagramNode
+                                  ? { label: `Comment on ${diagramNode.label}`, start: () => startComment({ anchor: { kind: 'node', id: diagramNode.id, label: diagramNode.label } }) }
+                                  : item.type === 'timeline' && timelineEntry
+                                    ? { label: `Comment on ${timelineEntry.title}`, start: () => startComment({ anchor: { kind: 'entry', id: timelineEntry.id, label: timelineEntry.title } }) }
+                                    : item.type === 'database' && databaseRecord
+                                      ? { label: `Comment on ${databaseRecord.title}`, start: () => startComment({ anchor: { kind: 'record', id: databaseRecord.id, label: databaseRecord.title } }) }
+                                    : item.type === 'catalog' && product
+                                      ? { label: `Comment on ${product.title}`, start: () => startComment({ anchor: { kind: 'product', id: product.id, label: product.title } }) }
+                                    : item.type === 'poll' && pollOption
+                                      ? { label: `Comment on ${pollOption.title}`, start: () => startComment({ anchor: { kind: 'option', id: pollOption.id, label: pollOption.title } }) }
+                                    : item.type === 'kanban' && kanbanCard
+                                      ? { label: `Comment on ${kanbanCard.title}`, start: () => startComment({ anchor: { kind: 'card', id: kanbanCard.id, label: kanbanCard.title } }) }
+                                    : item.type === 'media' && mediaSpot
+                                      ? mediaSpot.kind === 'moment'
+                                        ? { label: `Comment at ${timeLabel(mediaSpot.at)}`, start: () => startComment({ anchor: { kind: 'moment', at: mediaSpot.at, label: timeLabel(mediaSpot.at) } }) }
+                                        : { label: 'Comment on this spot', start: () => startComment({ anchor: { kind: 'spot', x: mediaSpot.x, y: mediaSpot.y, label: 'On the picture' } }) }
+                                    : item.type === 'weather' && weatherPlace
+                                      ? { label: `Comment on ${weatherPlace.name}`, start: () => startComment({ anchor: { kind: 'place', id: weatherPlace.id, label: weatherPlace.name } }) }
+                                    : item.type === 'stock' && stockTicker
+                                      ? { label: `Comment on ${stockTicker.symbol}`, start: () => startComment({ anchor: { kind: 'ticker', id: stockTicker.id, label: `${stockTicker.symbol} · ${stockTicker.name}` } }) }
+                                    : item.type === 'scene' && scenePoint
+                                      ? { label: `Comment on ${scenePoint.name}`, start: () => startComment({ anchor: { kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name } }) }
+                                    : item.type === 'invoice' && invoiceLine
+                                      ? { label: `Comment on ${invoiceLine.label}`, start: () => startComment({ anchor: { kind: 'clause', id: invoiceLine.id, label: invoiceLine.label } }) }
+                                    : item.type === 'wiki' && wikiBlock
+                                      ? { label: `Comment on ${wikiBlock.label}`, start: () => startComment({ anchor: { kind: 'block', id: wikiBlock.id, label: wikiBlock.label } }) }
+                                    : item.type === 'whiteboard' && boardPick
+                                      ? { label: `Comment on ${boardPick.label}`, start: () => startComment({ anchor: { kind: 'node', id: boardPick.ids[0], ...(boardPick.ids.length > 1 ? { ids: boardPick.ids } : {}), label: boardPick.label } }) }
+                                    : item.type === 'calendar' && calendarEvent
+                                      ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
+                                    : (item.type === 'page' || item.type === 'report') && pagePart
+                                      ? { label: `Comment on ${pagePart.label}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: pagePart.path, label: pagePart.label } }) }
+                                    : (item.type === 'code' || item.type === 'page' || item.type === 'report') && codeSelection
+                                      ? {
+                                          label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,
+                                          start: () => startComment({ anchor: { kind: 'lines', path: codeSelection.path, from: codeSelection.from, to: codeSelection.to, quote: '' } }),
+                                        }
+                                      : item.type === 'page' || item.type === 'report'
+                                        ? { label: `Comment on the whole ${item.type}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: 'body', label: item.type === 'report' ? 'The report' : 'The page' } }) }
+                                        : null
+                }
+              />
             )}
-            {(guest ? (['comments'] as const) : (['comments', 'chat'] as const)).map((tab) => (
-              <Tooltip key={tab}>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-pressed={panel === tab}
-                      className={cn('h-7 gap-1.5 px-2 text-muted-foreground', panel === tab && 'bg-muted text-foreground')}
-                      onClick={() => setPanel((p) => (p === tab ? null : tab))}
-                    />
-                  }
-                >
-                  {tab === 'comments' ? <MessageSquare /> : <MessagesSquare />}
-                  {tab === 'comments' && openComments > 0 && <span className="tabular-nums">{openComments}</span>}
-                </TooltipTrigger>
-                <TooltipContent>{panel === tab ? 'Hide' : 'Show'} {tab === 'comments' ? 'comments' : 'chat'}</TooltipContent>
-              </Tooltip>
-            ))}
-            {item && (canEditItem || item.type === 'pdf' || item.type === 'doc' || item.type === 'sheet' || item.type === 'slides' || item.type === 'page' || item.type === 'report') && (
-              <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
-                <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label="More" />}>
-                  <MoreHorizontal />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  {item.type === 'pdf' && (
-                    <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/file`, '_blank')}>
-                      <Download /> Open original
-                    </DropdownMenuItem>
-                  )}
-                  {item.type === 'sheet' && (
+          </SidePanel>
+        )}
+        <div className={cn('flex min-h-0 min-w-0 flex-col', full && 'fixed inset-0 z-40 bg-background')}>
+          {item ? (
+            <>
+            <ArtifactBar
+              item={item}
+              onRename={
+                canEditItem
+                  ? async (title) => {
+                      await api.patch(`/items/${item.id}`, { title })
+                      queryClient.invalidateQueries({ queryKey: ['space', space.id] })
+                    }
+                  : null
+              }
+              lead={!panel && !full ? <SidebarOpener /> : null}
+              slot={setItemBarSlot}
+              controls={<ItemControls zoom={itemZoom} full={full} onFull={setFull} />}
+              people={peopleStack}
+              menuOpen={moreOpen}
+              onMenuOpen={setMoreOpen}
+              menu={
+                <>
+                  {actionItems}
+                  {downloads.length > 0 && (
                     <>
-                      <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/sheet/export?format=xlsx`, '_blank')}>
-                        <Download /> Download Excel (.xlsx)
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/sheet/export?format=csv${sheetSelection ? `&tab=${encodeURIComponent(sheetSelection.tab)}` : ''}`, '_blank')}>
-                        <Download /> Download CSV{sheetSelection ? ` (${sheetSelection.tab})` : ''}
-                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      {downloads.map((d) => (
+                        <DropdownMenuItem key={d.href} onClick={() => window.open(d.href, '_blank')}>
+                          <Download /> {d.label}
+                        </DropdownMenuItem>
+                      ))}
                     </>
                   )}
-                  {item.type === 'slides' && (
-                    <>
-                      <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/slides/export?format=pptx`, '_blank')}>
-                        <Download /> Download PowerPoint (.pptx)
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/slides/export?format=pdf`, '_blank')}>
-                        <Download /> Download PDF
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {item.type === 'doc' && (
-                    <>
-                      <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/doc/export?format=docx`, '_blank')}>
-                        <Download /> Download Word (.docx)
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/doc/export?format=pdf`, '_blank')}>
-                        <Download /> Download PDF
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {(item.type === 'page' || item.type === 'report') && (
-                    <DropdownMenuItem onClick={() => window.open(`/api/items/${item.id}/page/export`, '_blank')}>
-                      <Download /> Download {item.type} (.html)
-                    </DropdownMenuItem>
-                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                      In <SpaceMark space={space} className="size-3.5 text-[8px]" /> <span className="truncate">{space.title}</span>
+                    </DropdownMenuLabel>
+                    {item.created_by_agent && (
+                      <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                        Made by <AgentBadge name={item.created_by_agent} />
+                      </DropdownMenuLabel>
+                    )}
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Edited {timeAgo(item.updated_at)}</DropdownMenuLabel>
+                    {role !== 'owner' && <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">You: {ROLE_LABEL[role]}</DropdownMenuLabel>}
+                    {itemAbout && <DropdownMenuLabel className="line-clamp-4 text-xs font-normal whitespace-normal text-muted-foreground">{itemAbout}</DropdownMenuLabel>}
+                  </DropdownMenuGroup>
                   {canEdit && (
                     <>
-                      {item.type !== 'design' && item.type !== 'code' && <DropdownMenuSeparator />}
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={async () => {
-                          if (!confirm(`Delete “${item.title}” for everyone?`)) return
-                          await api.del(`/items/${item.id}`)
-                          await queryClient.invalidateQueries({ queryKey: ['space', space.id] })
-                          await queryClient.invalidateQueries({ queryKey: ['spaces'] })
-                          navigate(`/s/${space.id}`)
-                        }}
-                      >
-                        <Trash2 /> Delete
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => setRenamingSpace(true)}>
+                        <Pencil /> Rename space…
                       </DropdownMenuItem>
                     </>
                   )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </>
-        }
-      >
-        <SpaceMark space={space} />
-        <EditableTitle
-          value={space.title}
-          editable={canEdit}
-          className="font-medium text-muted-foreground"
-          onSave={async (title) => {
-            await api.patch(`/spaces/${space.id}`, { title })
-            queryClient.invalidateQueries({ queryKey: ['space', space.id] })
-            queryClient.invalidateQueries({ queryKey: ['spaces'] })
-          }}
-        />
-        {item && (
-          <>
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
-            <ItemIcon type={item.type} />
-            <EditableTitle
-              value={item.title}
-              editable={canEditItem}
-              className="font-medium"
-              onSave={async (title) => {
-                await api.patch(`/items/${item.id}`, { title })
-                queryClient.invalidateQueries({ queryKey: ['space', space.id] })
-              }}
+                </>
+              }
             />
-            <span className="ml-2 hidden min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground xl:flex">
-              {item.created_by_agent ? <AgentBadge name={item.created_by_agent} /> : null}
-              <span className="truncate">Edited {timeAgo(item.updated_at)}</span>
-            </span>
-          </>
-        )}
-        {role !== 'owner' && <span className="ml-1 shrink-0 rounded border px-1.5 text-[11px] leading-4 text-muted-foreground">{ROLE_LABEL[role]}</span>}
-      </TopBar>
-
-      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `minmax(0,1fr)${panel ? ' 22rem' : ''}` }}>
-        <div className="flex min-h-0 min-w-0 flex-col">
-          {item ? (
-            <div ref={setItemArea} className="min-h-0 flex-1">
+            <ItemRowProvider value={itemRow}>
+            <ItemFrame zoom={itemZoom} areaRef={setItemArea}>
               {item.type === 'sheet' && (
                 <SheetView
                   key={item.id}
@@ -651,7 +788,9 @@ export function SpacePage() {
                   onSelection={setPdfSelection}
                 />
               )}
-            </div>
+            </ItemFrame>
+            </ItemRowProvider>
+            </>
           ) : (
             <div className="grid flex-1 place-items-center px-6 text-center">
               <div className="max-w-sm">
@@ -689,114 +828,19 @@ export function SpacePage() {
             about={askAbout}
             boundary={itemArea}
             getRect={() => findAskRect(askAbout.anchor, itemArea, askRect.current)}
-            onSent={() => {
-              setAskDismissed(askKey)
-              setPanel('chat')
+            chat={canChat}
+            // Sent or commented, the box stays on the selection, empty, for the next one (Escape closes it).
+            onCommented={(threadId) => {
+              setPanel('comments')
+              setActiveThreadId(threadId)
             }}
+            onSent={() => setPanel('chat')}
             onDismiss={() => setAskDismissed(askKey)}
           />
         )}
-
-        {panel && (
-          <RightPanel tab={guest && panel === 'chat' ? 'comments' : panel} onTab={setPanel} onClose={() => setPanel(null)} comments={openComments} chat={!guest}>
-            {panel === 'chat' && !guest ? (
-              <ChatPanel
-                detail={detail.data}
-                item={item}
-                meId={me.id}
-                onAnchor={goToAsked}
-              />
-            ) : !item ? (
-              <p className="px-6 py-12 text-center text-[13px] text-muted-foreground">Open an item to see its comments.</p>
-            ) : (
-              <CommentsPanel
-                item={item}
-                threads={itemThreads}
-                role={role}
-                me={me}
-                draft={draft}
-                onDraftDone={() => setDraft(null)}
-                activeId={activeThreadId}
-                onActivate={setActiveThreadId}
-                newCommentTarget={
-                  item.type === 'doc' && docTarget
-                    ? docTarget.kind === 'figure'
-                      ? { label: `Comment on ${docTarget.label}`, start: () => startComment({ anchor: docTarget }) }
-                      : { label: `Comment on “${docTarget.quote.replace(/\s+/g, ' ').slice(0, 40)}${docTarget.quote.length > 40 ? '…' : ''}”`, start: () => startComment({ anchor: { kind: 'text', quote: docTarget.quote.trim().slice(0, 500) } }) }
-                    : item.type === 'sheet' && sheetSelection
-                    ? {
-                        label: `Comment on ${sheetSelection.object ? sheetSelection.object.kind : sheetSelection.cell}`,
-                        start: () => startComment({ anchor: selectionAnchor(sheetSelection) }),
-                      }
-                    : item.type === 'slides' && slideSelection
-                      ? {
-                          label: `Comment on ${slideTarget(slideSelection)}`,
-                          start: () => startComment({ anchor: slideAnchor(slideSelection) }),
-                        }
-                      : item.type === 'design' && designSelection
-                        ? {
-                            label: 'Comment on element',
-                            start: () => startComment({ anchor: { kind: 'element', board: designSelection.board, path: designSelection.path, label: designSelection.label } }),
-                          }
-                        : item.type === 'map' && mapPlace
-                          ? { label: `Comment on ${mapPlace.title}`, start: () => startComment({ anchor: { kind: 'place', id: mapPlace.id, label: mapPlace.title } }) }
-                          : item.type === 'compare' && compareSelection
-                            ? {
-                                label: `Comment on ${compareSelection.label}`,
-                                start: () =>
-                                  startComment({ anchor: { kind: 'option', id: compareSelection.option, criterion: compareSelection.criterion, label: compareSelection.label } }),
-                              }
-                            : item.type === 'dashboard' && dashboardTile
-                              ? { label: `Comment on ${dashboardTile.title}`, start: () => startComment({ anchor: { kind: 'tile', id: dashboardTile.id, label: dashboardTile.title } }) }
-                              : item.type === 'form' && formQuestion
-                                ? { label: `Comment on “${formQuestion.title}”`, start: () => startComment({ anchor: { kind: 'question', name: formQuestion.name, label: formQuestion.title } }) }
-                                : item.type === 'diagram' && diagramNode
-                                  ? { label: `Comment on ${diagramNode.label}`, start: () => startComment({ anchor: { kind: 'node', id: diagramNode.id, label: diagramNode.label } }) }
-                                  : item.type === 'timeline' && timelineEntry
-                                    ? { label: `Comment on ${timelineEntry.title}`, start: () => startComment({ anchor: { kind: 'entry', id: timelineEntry.id, label: timelineEntry.title } }) }
-                                    : item.type === 'database' && databaseRecord
-                                      ? { label: `Comment on ${databaseRecord.title}`, start: () => startComment({ anchor: { kind: 'record', id: databaseRecord.id, label: databaseRecord.title } }) }
-                                    : item.type === 'catalog' && product
-                                      ? { label: `Comment on ${product.title}`, start: () => startComment({ anchor: { kind: 'product', id: product.id, label: product.title } }) }
-                                    : item.type === 'poll' && pollOption
-                                      ? { label: `Comment on ${pollOption.title}`, start: () => startComment({ anchor: { kind: 'option', id: pollOption.id, label: pollOption.title } }) }
-                                    : item.type === 'kanban' && kanbanCard
-                                      ? { label: `Comment on ${kanbanCard.title}`, start: () => startComment({ anchor: { kind: 'card', id: kanbanCard.id, label: kanbanCard.title } }) }
-                                    : item.type === 'media' && mediaSpot
-                                      ? mediaSpot.kind === 'moment'
-                                        ? { label: `Comment at ${timeLabel(mediaSpot.at)}`, start: () => startComment({ anchor: { kind: 'moment', at: mediaSpot.at, label: timeLabel(mediaSpot.at) } }) }
-                                        : { label: 'Comment on this spot', start: () => startComment({ anchor: { kind: 'spot', x: mediaSpot.x, y: mediaSpot.y, label: 'On the picture' } }) }
-                                    : item.type === 'weather' && weatherPlace
-                                      ? { label: `Comment on ${weatherPlace.name}`, start: () => startComment({ anchor: { kind: 'place', id: weatherPlace.id, label: weatherPlace.name } }) }
-                                    : item.type === 'stock' && stockTicker
-                                      ? { label: `Comment on ${stockTicker.symbol}`, start: () => startComment({ anchor: { kind: 'ticker', id: stockTicker.id, label: `${stockTicker.symbol} · ${stockTicker.name}` } }) }
-                                    : item.type === 'scene' && scenePoint
-                                      ? { label: `Comment on ${scenePoint.name}`, start: () => startComment({ anchor: { kind: 'part', id: scenePoint.id, at: scenePoint.at, label: scenePoint.name } }) }
-                                    : item.type === 'invoice' && invoiceLine
-                                      ? { label: `Comment on ${invoiceLine.label}`, start: () => startComment({ anchor: { kind: 'clause', id: invoiceLine.id, label: invoiceLine.label } }) }
-                                    : item.type === 'wiki' && wikiBlock
-                                      ? { label: `Comment on ${wikiBlock.label}`, start: () => startComment({ anchor: { kind: 'block', id: wikiBlock.id, label: wikiBlock.label } }) }
-                                    : item.type === 'whiteboard' && boardPick
-                                      ? { label: `Comment on ${boardPick.label}`, start: () => startComment({ anchor: { kind: 'node', id: boardPick.ids[0], ...(boardPick.ids.length > 1 ? { ids: boardPick.ids } : {}), label: boardPick.label } }) }
-                                    : item.type === 'calendar' && calendarEvent
-                                      ? { label: `Comment on ${calendarEvent.title}`, start: () => startComment({ anchor: { kind: 'event', id: calendarEvent.id, label: calendarEvent.title } }) }
-                                    : (item.type === 'page' || item.type === 'report') && pagePart
-                                      ? { label: `Comment on ${pagePart.label}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: pagePart.path, label: pagePart.label } }) }
-                                    : (item.type === 'code' || item.type === 'page' || item.type === 'report') && codeSelection
-                                      ? {
-                                          label: `Comment on ${linesLabel(codeSelection)} of ${codeSelection.path}`,
-                                          start: () => startComment({ anchor: { kind: 'lines', path: codeSelection.path, from: codeSelection.from, to: codeSelection.to, quote: '' } }),
-                                        }
-                                      : item.type === 'page' || item.type === 'report'
-                                        ? { label: `Comment on the whole ${item.type}`, start: () => startComment({ anchor: { kind: 'element', board: 'index.html', path: 'body', label: item.type === 'report' ? 'The report' : 'The page' } }) }
-                                        : null
-                }
-              />
-            )}
-          </RightPanel>
-        )}
       </div>
 
+      <RenameSpaceDialog space={space} open={renamingSpace} onOpenChange={setRenamingSpace} />
       <ShareDialog key={item?.id ?? 'space'} detail={detail.data} item={item} open={shareOpen} onOpenChange={setShareOpen} />
       {item && spaceRole === 'owner' && <PublishDialog key={`publish-${item.id}`} detail={detail.data} item={item} open={publishOpen} onOpenChange={setPublishOpen} />}
     </AppShell>

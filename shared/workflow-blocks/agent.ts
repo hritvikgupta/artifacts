@@ -41,11 +41,12 @@ export const AgentBlock: BlockConfig = {
   name: 'Agent',
   description: 'An agent that does one task of the workflow and makes its artifacts',
   longDescription:
-    'The Agent does one step of the workflow on its own: it gets the task, what reached it (the event that started the run, the answers of the blocks before it), the tools of the App blocks connected to it, web search and Artifacts. It creates or updates the artifacts picked here (a report, a sheet, a database…), and answers with what it made, in the Response Format\'s fields if one is set.',
+    'The Agent does one step of the workflow on its own: it gets the task, what reached it (the event that started the run, the answers of the blocks before it), the tools of the App blocks connected to it, web search, Artifacts, and the run\'s VM when the server has a VM service (read, write, edit and bash in a Linux machine shared by every Agent of the run, with the workflow\'s Data files in files/). It creates or updates the artifacts picked here (a report, a sheet, a database…), and answers with what it made, in the Response Format\'s fields if one is set.',
   bestPractices: `
   - Task: only the instruction, in plain words. What the blocks before it give reaches the agent by itself; a tag such as <gmail.subject> is still allowed to point at one field.
   - Artifacts: pick what this step creates or updates. The agent reads any item of the space and writes only these.
   - Apps: connect an App block to the Agent; the Agent gets that app's tools. Without one it has no apps.
+  - Files to work on (a CSV, a spreadsheet): the person's Data files, set on the workflow's VM (computer.files), are in files/ of the run's folder; name them in the task by that path (files/orders.csv).
   - Response Format: the fields of the answer as a JSON Schema; later blocks read them at root level, e.g. <agent1.field>. Without it the answer is <agent1.content>. Every answer also has <agent1.artifacts>: the items it created or changed.
   `,
   docsLink: 'https://docs.sim.ai/workflows/blocks/agent',

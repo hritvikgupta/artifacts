@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import type { HocuspocusProvider } from '@hocuspocus/provider'
-import { type AgentStep, type ChatMessage, type ChatPage, chatKey, type User } from '@/lib/api'
+import { type AgentStep, type ChatMessage, type ChatPage, chatKey, sessionKey, sessionsKey, type User } from '@/lib/api'
 import { announceAgentWrote } from '@/lib/agentSwarm'
 import { openChannel } from '@/lib/collab'
 
@@ -9,7 +9,12 @@ export type Presence = { user: Pick<User, 'id' | 'name' | 'color'>; itemId: stri
 
 /** Refetches whatever another person or an agent just changed, from a channel's change notice. */
 function onChange(queryClient: QueryClient, spaceId: string, payload: string) {
-  const event = JSON.parse(payload) as { type: string; itemId?: string; message?: ChatMessage; messageId?: string; agentId?: string; steps?: AgentStep[]; agent?: string; records?: string[] }
+  const event = JSON.parse(payload) as { type: string; itemId?: string; message?: ChatMessage; messageId?: string; agentId?: string; steps?: AgentStep[]; agent?: string; records?: string[]; sessionId?: string }
+  // Something changed in a private session with artifact: its owner's open Agent tab reads it again (nobody else has it).
+  if (event.type === 'session' && event.sessionId) {
+    queryClient.invalidateQueries({ queryKey: sessionKey(event.sessionId) })
+    return void queryClient.invalidateQueries({ queryKey: sessionsKey(spaceId) })
+  }
   if (event.type === 'chat' && event.message) {
     // The message itself comes along: its chat, if open, adds it without asking the server.
     const message = event.message

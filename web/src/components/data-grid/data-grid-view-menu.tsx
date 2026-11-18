@@ -64,6 +64,7 @@ export function DataGridViewMenu<TData extends RowData>({
             render={
               <Button
                 aria-label="Toggle columns"
+                title="View: the columns shown"
                 role="combobox"
                 dir={dir}
                 variant="outline"
@@ -74,7 +75,8 @@ export function DataGridViewMenu<TData extends RowData>({
           >
             <Settings2
               className="text-muted-foreground" />
-            View
+            {/* Icon only in a narrow toolbar, or a narrow item row (a database's, beside its side panel). */}
+            <span className="@max-[600px]/toolbar:sr-only @max-[1100px]/artifact:sr-only">View</span>
           </FacetedTrigger>
           <FacetedContent
             dir={dir}

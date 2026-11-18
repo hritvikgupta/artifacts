@@ -25,6 +25,8 @@ export type Space = {
   share_role: Role
   /** The brand its public pages and shared links show (one of its owner's brands), or none. */
   brand_id: string | null
+  /** Its icon: a Lucide icon's name (lucide.dev), or none (its initial shows). */
+  icon: string | null
   created_at: number
   updated_at: number
 }
@@ -75,6 +77,7 @@ export function createSpace(actor: Actor, title: string, description = ''): Spac
     created_by_agent: actor.agent,
     share_token: crypto.randomBytes(12).toString('base64url'),
     share_role: 'comment',
+    icon: null,
     // A new space wears its owner's default brand.
     brand_id: (db.prepare('SELECT id FROM brands WHERE owner_id = ? AND is_default = 1').get(actor.user.id) as { id: string } | undefined)?.id ?? null,
     created_at: t,
@@ -168,7 +171,7 @@ export function requireSpace(spaceId: string, who: Who, min: Role = 'view'): { s
   return { space, role }
 }
 
-const SPACE_COLUMNS = `s.id, s.title, s.description, s.owner_id, s.created_by_agent, s.share_role, s.brand_id, s.created_at, s.updated_at,
+const SPACE_COLUMNS = `s.id, s.title, s.description, s.owner_id, s.created_by_agent, s.share_role, s.brand_id, s.icon, s.created_at, s.updated_at,
   (SELECT COUNT(*) FROM items i WHERE i.space_id = s.id) AS item_count,
   (SELECT COUNT(*) FROM members mm WHERE mm.space_id = s.id) AS member_count,
   (SELECT COUNT(*) FROM agent_members am WHERE am.space_id = s.id) AS agent_count,
@@ -190,7 +193,7 @@ export function listSpaces(who: Who) {
   // Spaces where only some items were shared with them: those items, and nothing about the rest.
   const guest = db
     .prepare(
-      `SELECT s.id, s.title, s.description, s.owner_id, s.created_by_agent, s.share_role, s.brand_id, s.created_at, s.updated_at,
+      `SELECT s.id, s.title, s.description, s.owner_id, s.created_by_agent, s.share_role, s.brand_id, s.icon, s.created_at, s.updated_at,
          COUNT(g.item_id) AS item_count, 0 AS member_count, 0 AS agent_count,
          (SELECT name FROM users u WHERE u.id = s.owner_id) AS owner_name, NULL AS role, 1 AS guest
        FROM item_members g JOIN items i ON i.id = g.item_id JOIN spaces s ON s.id = i.space_id
@@ -222,11 +225,11 @@ export function joinWithToken(spaceId: string, token: string, userId: string): R
   return space.share_role
 }
 
-export function updateSpace(spaceId: string, patch: { title?: string; description?: string; share_role?: Role }) {
+export function updateSpace(spaceId: string, patch: { title?: string; description?: string; share_role?: Role; icon?: string | null }) {
   const space = getSpace(spaceId)!
   const next = { ...space, ...patch, updated_at: now() }
-  db.prepare('UPDATE spaces SET title = ?, description = ?, share_role = ?, updated_at = ? WHERE id = ?').run(
-    next.title, next.description, next.share_role, next.updated_at, spaceId,
+  db.prepare('UPDATE spaces SET title = ?, description = ?, share_role = ?, icon = ?, updated_at = ? WHERE id = ?').run(
+    next.title, next.description, next.share_role, next.icon ?? null, next.updated_at, spaceId,
   )
   emitSpace(spaceId, { type: 'space' })
   return next

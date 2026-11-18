@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, atLeast, type InvoiceData, type InvoiceInfo, type InvoiceParty, type InvoicePayment, type Item, type Role, type Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 export type InvoiceSelection = { id: string; label: string }
 type Changes = Record<string, unknown>
@@ -138,6 +139,7 @@ export function InvoiceView({ item, role, threads, activeThreadId, onFocusThread
     <div className="flex h-full flex-col bg-muted/40">
       {!source && own.data && (
         <StatusBar
+          itemId={item.id}
           info={own.data}
           editor={editor}
           inApp={inApp}
@@ -351,7 +353,8 @@ export function InvoiceView({ item, role, threads, activeThreadId, onFocusThread
 }
 
 /** In the app, above the page: where it stands and what to do next, the space's invoice list, its page, and Mark paid. */
-function StatusBar({ info, editor, inApp, onLink, onPaid, onUndo, guideOpen, onGuide }: {
+function StatusBar({ itemId, info, editor, inApp, onLink, onPaid, onUndo, guideOpen, onGuide }: {
+  itemId: string
   info: InvoiceInfo
   editor: boolean
   inApp: boolean
@@ -373,36 +376,39 @@ function StatusBar({ info, editor, inApp, onLink, onPaid, onUndo, guideOpen, onG
         : p.changed
           ? ['Changes not published', 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200', 'The client still sees the version published last. Publish changes to send this one.']
           : ['Sent', 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300', 'Published. Mark it paid when the money arrives.']
+  // Under the space page's row: the status and buttons go there, what the status means into the row's ⋯ menu.
+  const inRow = useInItemRow(itemId)
+  useItemAbout(itemId, text)
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b bg-background px-3 py-1.5 text-[12px] print:hidden">
+    <ItemBar itemId={itemId} className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b bg-background px-3 py-1.5 text-[12px] print:hidden">
       <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-[3px] px-1.5 py-px text-[11px] font-medium', tone)}>
         <span className="size-1.5 rounded-full bg-current" />
         {label}
       </span>
-      <span className="min-w-0 flex-1 text-muted-foreground">{text}</span>
+      {!inRow && <span className="min-w-0 flex-1 text-muted-foreground">{text}</span>}
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         {onGuide && (
-          <Button size="xs" variant="ghost" aria-pressed={guideOpen} onClick={onGuide} className={cn(guideOpen && 'bg-muted')}>
+          <Button size="xs" variant="ghost" aria-pressed={guideOpen} onClick={onGuide} title="How to use" className={cn(guideOpen && 'bg-muted')}>
             <CircleHelp />
-            How to use
+            <span className="@max-[1100px]/artifact:sr-only">How to use</span>
           </Button>
         )}
         {(list || editor) && (
           <Button size="xs" variant="outline" disabled={!editor} onClick={onLink} title={list ? `Every invoice of this space is a row in ${list.item_title}${list.where ? ` (${list.where})` : ''}.` : 'List every invoice of this space in a sheet or database, one row each.'} className={cn(list?.problem && 'border-destructive/40 text-destructive')}>
             <Rows3 />
-            {!list ? 'Keep a list' : list.problem ? 'The list needs fixing' : `Listed in ${list.item_title}`}
+            <span className="@max-[1100px]/artifact:sr-only">{!list ? 'Keep a list' : list.problem ? 'The list needs fixing' : `Listed in ${list.item_title}`}</span>
           </Button>
         )}
         {p.published && p.slug && inApp && (
-          <Button size="xs" variant="ghost" nativeButton={false} render={<a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" />}>
+          <Button size="xs" variant="ghost" nativeButton={false} title="Open its page" render={<a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" />}>
             <ExternalLink />
-            Open its page
+            <span className="@max-[1100px]/artifact:sr-only">Open its page</span>
           </Button>
         )}
         {inApp && (
-          <Button size="xs" variant="ghost" onClick={() => window.print()}>
+          <Button size="xs" variant="ghost" title="Print" onClick={() => window.print()}>
             <Printer />
-            Print
+            <span className="@max-[1100px]/artifact:sr-only">Print</span>
           </Button>
         )}
         {editor && inApp && !paid && (
@@ -418,7 +424,7 @@ function StatusBar({ info, editor, inApp, onLink, onPaid, onUndo, guideOpen, onG
           </Button>
         )}
       </div>
-    </div>
+    </ItemBar>
   )
 }
 

@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { auth } from './auth.ts'
 import { brands } from './brands.ts'
 import { chat } from './chat.ts'
+import { sessionRoutes } from './sessions.ts'
 import { codeRoutes } from './code.ts'
 import { designs } from './designs.ts'
 import { docs } from './docs.ts'
@@ -24,4 +25,4 @@ import { dataRoutes } from './data.ts'
 import { webhookRoutes } from '../workflows/webhooks.ts'
 
 export const api = new Hono()
-for (const routes of [auth, spaces, items, uploads, docs, sheetRoutes, slideRoutes, designs, codeRoutes, threads, chat, brands, weatherRoutes, stockRoutes, invoiceRoutes, wikiRoutes, whiteboardRoutes, reportRoutes, toolkitRoutes, dataRoutes, webhookRoutes, publicRoutes]) api.route('/', routes)
+for (const routes of [auth, spaces, items, uploads, docs, sheetRoutes, slideRoutes, designs, codeRoutes, threads, chat, sessionRoutes, brands, weatherRoutes, stockRoutes, invoiceRoutes, wikiRoutes, whiteboardRoutes, reportRoutes, toolkitRoutes, dataRoutes, webhookRoutes, publicRoutes]) api.route('/', routes)

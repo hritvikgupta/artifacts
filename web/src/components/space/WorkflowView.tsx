@@ -58,6 +58,7 @@ import { inWords, ValuePick, type ValueScope, ValueScopeContext, ValueText, valu
 import { SpaceItems, ValueBox } from './workflow/value-view'
 import { APPS } from '@/lib/roles/apps'
 import { CONNECT } from '@shared/toolkits'
+import { ItemBar } from '@/components/space/ItemBar'
 
 type Op =
   | { op: 'move'; id: string; x: number; y: number }
@@ -1853,7 +1854,8 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
     <WorkflowContext.Provider value={ctx}>
       <div className="flex h-full min-h-0">
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
+          {/* The schedule, the last run and Run: in the space page's one row at the top (ItemBar). */}
+          <ItemBar itemId={item.id} className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
             {d.schedule && (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {d.schedule.paused ? `Schedule paused${d.schedule.failures ? ` after ${d.schedule.failures} failed runs` : ''}` : `Next scheduled run ${next}`}
@@ -1866,7 +1868,7 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
                 ? <Button variant="outline" size="sm" onClick={() => api.post(`/items/${item.id}/workflow/stop`).catch((err) => toast.error((err as Error).message))}><Square className="size-3.5" />Stop</Button>
                 : <Button size="sm" disabled={!runnable} title={runnable ? undefined : 'Add a Start block or an event to run it.'} onClick={() => start()}><Play className="size-3.5" />Run</Button>)}
             </div>
-          </div>
+          </ItemBar>
           <div className="sim-canvas relative min-h-0 flex-1 bg-[var(--bg)]">
             <ReactFlow
               nodes={nodes}

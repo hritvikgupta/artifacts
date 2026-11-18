@@ -3,8 +3,9 @@
  * get_block_config, create_workflow, edit_workflow, set_global_workflow_variables, get_block_outputs,
  * get_block_upstream_references, run_workflow, run_block, query_logs), redesigned for Artifacts:
  * workflow_blocks, app_events, create_workflow, read_workflow, edit_workflow, get_block_outputs,
- * get_block_upstream_references, run_workflow, read_workflow_run, resume_workflow_run. Guide topic
- * "workflows" is how to build one with them.
+ * get_block_upstream_references, run_workflow, read_workflow_run, resume_workflow_run; and for the VM its runs get
+ * (create_workflow's and edit_workflow's computer), the person's Data: list_data, add_data. Guide topic "workflows" is
+ * how to build one with them.
  */
 import { z } from 'zod'
 import {
@@ -13,6 +14,10 @@ import {
   BLOCKS,
   type BlockState,
   branchesOf,
+  COMPUTER_DEFAULT,
+  COMPUTER_SIZES,
+  type ComputerSize,
+  computerOf,
   getBlock,
   handlesOf,
   optionsOf,
@@ -22,9 +27,13 @@ import {
   responseSchemaOf,
   VARIABLE_TYPES,
   valuesOf,
+  type WorkflowComputer,
   type WorkflowState,
 } from '../../../../shared/workflow-blocks/index.ts'
 import { CONNECT } from '../../../../shared/toolkits.ts'
+import { dataFile, listData, MAX_DATA_FILE, storeData, usesOf } from '../../assets/data.ts'
+import { downloadPublic } from '../../assets/download.ts'
+import { Journal, RunComputer } from '../../workflows/agent/index.ts'
 import { createWorkflowItem, itemUrl } from '../../items.ts'
 import { type Item, requireItem, requireSpace, updateItem } from '../../spaces.ts'
 import { appConnected, appsOwner, type AppEvent, appTriggerTypes } from '../../toolkit.ts'
@@ -34,7 +43,7 @@ import { pollerOf } from '../../workflows/pollers.ts'
 import { getRun, listRuns, resumeRun, type Run, startRun, stopRun } from '../../workflows/runs.ts'
 import { getSchedule, setPaused } from '../../workflows/schedules.ts'
 import { webhookUrls } from '../../workflows/webhooks.ts'
-import { type EditOperation, editVariables, editWorkflow, saveWorkflow, upstreamOf, type VariableOperation, workflowData } from '../../workflows/workflow.ts'
+import { type EditOperation, editVariables, editWorkflow, MAX_COMPUTER_FILES, saveWorkflow, upstreamOf, type VariableOperation, workflowData } from '../../workflows/workflow.ts'
 import { clearMemory, listMemories, readMemory } from '../../workflows/memory.ts'
 import { deleteSkill, listSkills, saveSkill } from '../../workflows/skills.ts'
 import { viewerOf } from '../../auth.ts'
@@ -62,6 +71,45 @@ const variableOperation = z.object({
   type: z.enum(['plain', 'number', 'boolean', 'object', 'array']).optional().describe('For add/edit. Defaults to the existing type, or "plain" for a new one.'),
   value: z.unknown().optional().describe('For add/edit: the value every run starts with, converted to the type. Omit to leave it empty.'),
 })
+const computerInput = z
+  .object({
+    size: z
+      .enum(['small', 'medium', 'large'])
+      .optional()
+      .describe(`${COMPUTER_SIZES.map((s) => `${s.id}: ${s.cpus} CPU, ${s.memoryMb / 1024} GB`).join('; ')}. Default ${COMPUTER_DEFAULT.size}.`),
+    internet: z.boolean().optional().describe('Whether it reaches the internet (pip and npm installs, web pages, APIs). Default true.'),
+    files: z
+      .array(z.string())
+      .max(MAX_COMPUTER_FILES)
+      .optional()
+      .describe("Ids of the person's Data files (list_data; add_data adds one), put in files/ of every run's folder. The whole list: it replaces the one there is."),
+  })
+  .describe("The VM (computer) each run gets, shared by all the run's Agents: its size, its internet, and the Data files put in it. What you leave out stays as it is.")
+type ComputerInput = { size?: ComputerSize; internet?: boolean; files?: string[] }
+
+/** The workflow's VM as an agent sets it: what it leaves out stays as it was (the default when none was set); a file it adds is one of the person's Data files. */
+function computerFrom(current: WorkflowComputer | undefined, input: ComputerInput, person: string): WorkflowComputer {
+  const now = current ?? COMPUTER_DEFAULT
+  const had = new Map(now.files.map((f) => [f.id, f]))
+  const files =
+    input.files === undefined
+      ? now.files
+      : [...new Set(input.files)].map((id) => {
+          const kept = had.get(id)
+          if (kept) return kept
+          const f = dataFile(id)
+          if (!f || f.userId !== person) throw new Error(`"${id}" is not one of the person's Data files: list_data lists them, add_data adds one.`)
+          return { id: f.id, name: f.name, size: f.size, type: f.type, url: f.url }
+        })
+  return computerOf({ size: input.size ?? now.size, internet: input.internet ?? now.internet, files })
+}
+
+/** A workflow's VM as an agent reads it: the default when it set none. */
+function computerView(d: WorkflowState) {
+  const c = d.computer ?? COMPUTER_DEFAULT
+  const s = COMPUTER_SIZES.find((x) => x.id === c.size)!
+  return { size: c.size, cpus: s.cpus, memory_gb: s.memoryMb / 1024, internet: c.internet, files: c.files.map((f) => ({ id: f.id, name: f.name, size: f.size, path: `files/${RunComputer.fileName(f.name)}` })) }
+}
 
 /** The handles an agent names in connections: the simple forms edit_workflow takes (Sim's). */
 function handleNames(b: BlockState): string[] {
@@ -305,6 +353,7 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
     {
       description:
         'Make a workflow in a space. It starts with a Start block (id "start"); operations are edit_workflow operations applied to it (add the blocks, connect "start" to the first one), and variables are its workflow variables. ' +
+        'computer is the VM its runs get (size, internet, Data files); without it, the default: small (2 CPU, 4 GB), internet on, no files. ' +
         'Read guide topic "workflows" and workflow_blocks first. Then run it with run_workflow and read what each block gave before you hand it over.',
       inputSchema: {
         space_id: z.string(),
@@ -312,14 +361,16 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
         description: z.string().optional().describe('One line: what it does and when.'),
         operations: z.array(operation).max(120).optional(),
         variables: z.array(variableOperation).max(60).optional().describe('Workflow variables to add (operation "add").'),
+        computer: computerInput.optional(),
       },
     },
-    async (a: { space_id: string; title: string; description?: string; operations?: EditOperation[]; variables?: VariableOperation[] }) =>
+    async (a: { space_id: string; title: string; description?: string; operations?: EditOperation[]; variables?: VariableOperation[]; computer?: ComputerInput }) =>
       run(async () => {
         requireSpace(a.space_id, actor, 'edit')
-        const item = createWorkflowItem(a.space_id, actor, a.title, { ...a, operations: await withEventFields(null, a.operations) })
+        const computer = a.computer ? computerFrom(undefined, a.computer, viewerOf(actor)) : undefined
+        const item = createWorkflowItem(a.space_id, actor, a.title, { ...a, operations: await withEventFields(null, a.operations), computer })
         const d = workflowData(item)
-        return { item_id: item.id, url: itemUrl(PUBLIC_URL, item), ...described(d), triggers: triggersOf(item, d), checks: checks(d) }
+        return { item_id: item.id, url: itemUrl(PUBLIC_URL, item), ...described(d), computer: computerView(d), triggers: triggersOf(item, d), checks: checks(d) }
       })(undefined),
   )
 
@@ -327,21 +378,24 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
     'read_workflow',
     {
       description:
-        "A workflow as it is now, people's edits included: every block with its inputs (field values), the tags its outputs are read by, and the handles a connection can leave it by; the edges; the workflow variables; its triggers and how each starts it (the schedule, a webhook's URL and auth, an RSS feed's last check, whether an App event is switched on); its last runs; and checks worth fixing.",
+        "A workflow as it is now, people's edits included: every block with its inputs (field values), the tags its outputs are read by, and the handles a connection can leave it by; the edges; the workflow variables; its VM (computer: size, internet, Data files and where each is in the run's folder; vm: the VM service of this server, null when it makes none, and the VMs of its runs going on now); its triggers and how each starts it (the schedule, a webhook's URL and auth, an RSS feed's last check, whether an App event is switched on); its last runs; and checks worth fixing.",
       inputSchema: { item_id: z.string() },
       annotations: { readOnlyHint: true },
     },
-    run(({ item_id }: { item_id: string }) => {
+    run(async ({ item_id }: { item_id: string }) => {
       const { item } = requireItem(item_id, actor)
       expectKind(item, 'workflow')
       const d = workflowData(item)
       const s = getSchedule(item.id)
+      const vm = await RunComputer.ofWorkflow(item.id)
       return {
         item_id: item.id,
         title: item.title,
         url: itemUrl(PUBLIC_URL, item),
         description: d.description,
         ...described(d),
+        computer: computerView(d),
+        vm: { service: vm.provider, running: vm.running.map((r) => ({ run_id: r.runId, name: r.name, made: new Date(r.createdAt).toISOString() })) },
         triggers: triggersOf(item, d),
         schedule: s ? { cron: s.cron, timezone: s.timezone, next_run: new Date(s.next_run_at).toISOString(), paused: !!s.paused, failures_in_a_row: s.failures } : null,
         runs: listRuns(item.id, 5).map((r) => ({ run_id: r.id, status: r.status, started_by: r.started_by, started: new Date(r.started_at).toISOString(), ...(r.error ? { error: r.error } : {}) })),
@@ -376,29 +430,35 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
     {
       description:
         'Change a workflow with operations: add, edit and delete blocks, and their connections. Applied in this order whatever order you give them: deletes, adds, edits, then every connection (so a connection can name a block added in the same call). All or nothing: an unknown field, a reference to a block that does not run before, an output that block lacks, a handle the block does not have, a variable that does not exist or a loop is refused, saying what to fix. ' +
-        'variables adds, edits or deletes workflow variables (applied first). Also title, description, and pause_schedule (true pauses the Start block\'s schedule, false resumes it; the schedule itself is set on the Start block\'s inputs). read_workflow first: people may have changed it.',
+        'variables adds, edits or deletes workflow variables (applied first). computer sets the VM its runs get (size, internet, Data files). Also title, description, and pause_schedule (true pauses the Start block\'s schedule, false resumes it; the schedule itself is set on the Start block\'s inputs). read_workflow first: people may have changed it.',
       inputSchema: {
         item_id: z.string(),
         operations: z.array(operation).max(120).optional(),
         variables: z.array(variableOperation).max(60).optional(),
+        computer: computerInput.optional(),
         title: z.string().optional(),
         description: z.string().optional(),
         pause_schedule: z.boolean().optional(),
       },
     },
-    async (a: { item_id: string; operations?: EditOperation[]; variables?: VariableOperation[]; title?: string; description?: string; pause_schedule?: boolean }) =>
+    async (a: { item_id: string; operations?: EditOperation[]; variables?: VariableOperation[]; computer?: ComputerInput; title?: string; description?: string; pause_schedule?: boolean }) =>
       run(async () => {
         const { item } = requireItem(a.item_id, actor, 'edit')
         expectKind(item, 'workflow')
         let d = workflowData(item)
+        const before = new Set((d.computer?.files ?? []).map((f) => f.id))
         const operations = await withEventFields(d, a.operations)
         if (a.description !== undefined) d = { ...d, description: a.description }
         if (a.variables?.length) d = editVariables(d, a.variables)
         if (operations?.length) d = editWorkflow(d, operations)
+        if (a.computer) d = { ...d, computer: computerFrom(d.computer, a.computer, viewerOf(actor)) }
         saveWorkflow(item, d)
         if (a.title?.trim()) updateItem(item.id, { title: a.title })
         if (a.pause_schedule !== undefined) setPaused(item.id, a.pause_schedule)
-        return { ok: true, url: itemUrl(PUBLIC_URL, item), ...described(d), triggers: triggersOf(item, d), checks: checks(d) }
+        // Files added to the VM: into the VMs of the runs going on now as well (new runs get them when theirs is made), as the VM tab does.
+        const added = (d.computer?.files ?? []).filter((f) => !before.has(f.id))
+        if (added.length) void RunComputer.giveToRunning(item.id, added).catch((err) => console.error(`[workflows] ${item.id}: the VM's new files were not given to its runs:`, (err as Error).message))
+        return { ok: true, url: itemUrl(PUBLIC_URL, item), ...described(d), computer: computerView(d), triggers: triggersOf(item, d), checks: checks(d) }
       })(undefined),
   )
 
@@ -485,6 +545,96 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
       if (stop && (r.status === 'running' || r.status === 'paused')) stopRun(r.id)
       const d = workflowData(item)
       return { ...brief(r, d), inputs: Object.fromEntries(Object.values(d.blocks).filter((b) => r.blocks[b.id]?.input !== undefined).map((b) => [b.id, r.blocks[b.id].input])) }
+    }),
+  )
+
+  server.registerTool(
+    'list_workflow_runs',
+    {
+      description: "A workflow's runs, newest first (read_workflow shows only the last 5): each with its run_id, status, how it was started, when, how long it took, and its error. Read one in full with read_workflow_run, and an Agent block's work in it with read_agent_log.",
+      inputSchema: { item_id: z.string(), limit: z.number().int().min(1).max(100).optional().describe('How many, 20 by default.') },
+      annotations: { readOnlyHint: true },
+    },
+    run(({ item_id, limit }: { item_id: string; limit?: number }) => {
+      const { item } = requireItem(item_id, actor)
+      expectKind(item, 'workflow')
+      return listRuns(item.id, limit ?? 20).map((r) => ({
+        run_id: r.id, status: r.status, started_by: r.started_by, started: new Date(r.started_at).toISOString(),
+        seconds: r.ended_at ? Math.round((r.ended_at - r.started_at) / 100) / 10 : null, ...(r.error ? { error: r.error } : {}),
+      }))
+    }),
+  )
+
+  server.registerTool(
+    'read_agent_log',
+    {
+      description:
+        "What an Agent block did in one run, step by step, as the Runs tab shows it: each try and model, its task, what the model said, every tool call with its arguments and what came back (the VM's read, write, edit and bash among them), the nudges, and the answer it submitted. read_workflow_run gives only what the block was given and what it returned; this is how it got there, for finding why a run went wrong or what it wrote in its VM. Without run_id, the latest run. A long log comes in parts: `from` is the character to start at, and `next_from` in the answer is where the next part starts.",
+      inputSchema: {
+        item_id: z.string(),
+        block: z.string().describe("The Agent block: its id, or its name."),
+        run_id: z.string().optional(),
+        from: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    run(async ({ item_id, block, run_id, from }: { item_id: string; block: string; run_id?: string; from?: number }) => {
+      const { item } = requireItem(item_id, actor)
+      expectKind(item, 'workflow')
+      const r = run_id ? getRun(run_id) : listRuns(item.id, 1)[0]
+      if (!r || r.item_id !== item.id) throw new Error(run_id ? `No run ${run_id} of this workflow.` : 'This workflow has not run yet.')
+      const d = workflowData(item)
+      const key = (name: string) => name.toLowerCase().replace(/[\s.]/g, '')
+      const b = d.blocks[block] ?? Object.values(d.blocks).find((x) => key(x.name) === key(block))
+      if (!b) throw new Error(`No block "${block}" in this workflow. Its blocks: ${Object.values(d.blocks).map((x) => `${x.name} (${x.id})`).join(', ')}.`)
+      if (b.type !== 'agent') throw new Error(`"${b.name}" is a ${b.type} block: only an Agent block has a log. read_workflow_run shows what it was given and what it returned.`)
+      const journal = Journal.of(r.id, b.id)
+      if (!(await journal.exists())) throw new Error(`"${b.name}" did not run in ${r.id} (the run did not reach it, or it was skipped).`)
+      const log = await journal.transcript()
+      const PART = 60_000
+      const start = Math.min(from ?? 0, log.length)
+      const end = Math.min(start + PART, log.length)
+      return { run_id: r.id, block: { id: b.id, name: b.name }, status: r.blocks[b.id]?.status ?? null, characters: log.length, from: start, ...(end < log.length ? { next_from: end } : {}), log: log.slice(start, end) }
+    }),
+  )
+
+  server.registerTool(
+    'list_data',
+    {
+      description:
+        "The person's Data: the files they keep in Artifacts (from any of their spaces) for workflows' VMs, newest first. Each with its id (what a workflow's computer.files takes), name, type, size, when it was added, and the workflows whose runs get it.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    run(() => {
+      const files = listData(viewerOf(actor))
+      const uses = usesOf(files.map((f) => f.id), actor)
+      return { files: files.map((f) => ({ id: f.id, name: f.name, type: f.type, size: f.size, added: new Date(f.createdAt).toISOString(), used_by: (uses.get(f.id) ?? []).map((w) => ({ item_id: w.id, title: w.title })) })) }
+    }),
+  )
+
+  server.registerTool(
+    'add_data',
+    {
+      description: `Add a file to the person's Data (up to ${MAX_DATA_FILE / 1024 / 1024} MB): from a public URL, as text (CSV, JSON, Markdown…), or as base64. Returns its id: give it in a workflow's computer.files (create_workflow, edit_workflow) and every run finds it in files/ of its folder.`,
+      inputSchema: {
+        url: z.string().url().optional(),
+        text: z.string().optional(),
+        base64: z.string().optional(),
+        name: z.string().optional().describe('The file name with its extension, e.g. "orders.csv". Needed with text or base64.'),
+        mime: z.string().optional().describe('Its type, e.g. "text/csv". Default: the URL\'s, text/plain for text.'),
+      },
+    },
+    run(async ({ url, text, base64, name, mime }: { url?: string; text?: string; base64?: string; name?: string; mime?: string }) => {
+      if ([url, text, base64].filter((v) => v !== undefined).length !== 1) throw new Error('Give one of url, text or base64.')
+      const person = viewerOf(actor)
+      if (url) {
+        const f = await downloadPublic(url, MAX_DATA_FILE)
+        return storeData(person, name || f.name || 'file', mime || f.type, Buffer.from(f.bytes))
+      }
+      if (!name?.trim()) throw new Error('Give the file a name with its extension, e.g. "orders.csv".')
+      const bytes = text !== undefined ? Buffer.from(text, 'utf8') : Buffer.from(base64!, 'base64')
+      return storeData(person, name.trim(), mime || (text !== undefined ? 'text/plain' : 'application/octet-stream'), bytes)
     }),
   )
 

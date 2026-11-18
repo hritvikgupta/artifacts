@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarRail,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarRail, SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { Kbd } from '@/components/shell/Kbd'
 import { SpaceTree } from '@/components/shell/SpaceTree'
@@ -49,9 +49,10 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="gap-1 pb-0">
         <SidebarMenu>
-          <SidebarMenuItem>
+          {/* The account, and beside it the sidebar's toggle. */}
+          <SidebarMenuItem className="flex items-center gap-1">
             <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton className="h-9 data-popup-open:bg-sidebar-accent" />}>
+              <DropdownMenuTrigger render={<SidebarMenuButton className="h-9 min-w-0 flex-1 data-popup-open:bg-sidebar-accent" />}>
                 <FolioMark className="size-6" />
                 <span className="min-w-0 flex-1 truncate font-semibold tracking-tight">Artifacts</span>
                 <ChevronsUpDown className="ml-auto size-3.5 text-muted-foreground" />
@@ -87,6 +88,7 @@ export function AppSidebar({ current }: { current: OpenSpace | null }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <SidebarTrigger className="shrink-0 text-muted-foreground" />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={shell.search} className="text-muted-foreground">

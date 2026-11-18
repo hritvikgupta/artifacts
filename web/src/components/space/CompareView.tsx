@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { api, atLeast, type CompareCell, type CompareOption, type Criterion, type Item, type Role, type Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { CriterionDialog, type CriterionForm, type Op, OptionDialog, type OptionForm, ValueDialog, type ValueForm, VerdictDialog } from './compare/CompareDialogs'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: an option, or one of its values. */
 export type CompareSelection = { option: string; criterion?: string; label: string }
@@ -502,13 +503,18 @@ export function CompareView({ item, role, threads, activeThreadId, onFocusThread
     </div>
   )
 
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, item.data.subtitle)
   let lastGroup: string | undefined
   return (
     <div className={cn('flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
-      <div className="flex shrink-0 items-center gap-3 border-b bg-background px-5 py-3">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={item.data.subtitle}>
-          {item.data.subtitle ?? `${options.length} options on ${criteria.length} criteria`}
-        </p>
+      <ItemBar itemId={item.id} className="flex shrink-0 items-center gap-3 border-b bg-background px-5 py-3">
+        {!inRow && (
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={item.data.subtitle}>
+            {item.data.subtitle ?? `${options.length} options on ${criteria.length} criteria`}
+          </p>
+        )}
         {view === 'table' && (
           <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[13px] text-muted-foreground select-none">
             <input type="checkbox" checked={diffOnly} onChange={(e) => setDiffOnly(e.target.checked)} className="size-3.5 accent-foreground" />
@@ -517,7 +523,7 @@ export function CompareView({ item, role, threads, activeThreadId, onFocusThread
         )}
         {addMenu}
         {tabs}
-      </div>
+      </ItemBar>
 
       {view === 'cards' ? (
         <div className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}>

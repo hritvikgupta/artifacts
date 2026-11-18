@@ -15,6 +15,7 @@
     "test:workflows:frontend": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/frontend/*.test.ts\"",
     "test:workflows:backend": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/backend/*.test.ts\"",
     "test:workflows:agent": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/agent/*.test.ts\"",
+    "test:artifact": "node --import tsx --test --test-concurrency=1 --test-timeout=300000 \"tests/artifact/*.test.ts\"",
     "test:workflows:dashboard": "node --import tsx --test --test-concurrency=1 --test-timeout=900000 \"tests/workflows/dashboard/*.test.ts\""
   },
   "devDependencies": {

@@ -26,7 +26,7 @@ chat.get('/spaces/:id/messages', (c) => {
   const before = Number(c.req.query('before')) || undefined
   // Where agents stand on requests: only the agents this person is shown.
   const shown = new Set(visibleAgents(space.id, actor, role).map((a) => a.id))
-  return c.json({ messages: listMessages(space.id, itemId, { before, limit: Number(c.req.query('limit')) || 50 }), inbox: inboxFor(space.id).filter((i) => shown.has(i.agent_id)) })
+  return c.json({ messages: listMessages(space.id, itemId, { before, limit: Number(c.req.query('limit')) || 50 }), inbox: inboxFor(space.id, actor.user.id).filter((i) => shown.has(i.agent_id)) })
 })
 
 chat.post('/spaces/:id/messages', async (c) => {

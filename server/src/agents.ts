@@ -140,7 +140,7 @@ export type Mention = {
   /** The key to work on it with (see above). */
   task_key: string
 }
-export type ChatMessageLike = { id: string; space_id: string; author: { name: string; agent: string | null }; body: string; created_at: number; item_id: string | null; selection?: Selection | null }
+export type ChatMessageLike = { id: string; space_id: string; author: { name: string; agent: string | null }; body: string; created_at: number; item_id: string | null; session_id?: string | null; selection?: Selection | null }
 
 type Stream = { send: (event: string, data: unknown) => void }
 const streams = new Map<string, Set<Stream>>()
@@ -163,7 +163,8 @@ function mentionFor(agentId: string, message: ChatMessageLike & { user_id: strin
     item: item ? { id: item.id, title: item.title, type: item.type } : null,
     selection: item ? (message.selection ?? null) : null,
     from: { ...from, role },
-    recent: loadRecent(space.id, message.item_id, message.created_at),
+    // A private session's message (the built-in agent's only) has no chat around it.
+    recent: message.session_id ? [] : loadRecent(space.id, message.item_id, message.created_at),
     task_key: issueTask(agentId, space.id, message.id, from.id),
   }
 }
@@ -197,19 +198,38 @@ export function openStream(agentId: string, stream: Stream, readMessage: (id: st
   if (!set) streams.set(agentId, (set = new Set()))
   set.add(stream)
   helperConnected(agentId)
-  const waiting = db.prepare("SELECT message_id FROM agent_inbox WHERE agent_id = ? AND status IN ('waiting', 'working') ORDER BY updated_at").all(agentId) as Array<{ message_id: string }>
-  for (const w of waiting) {
-    const message = readMessage(w.message_id)
-    const mention = message && mentionFor(agentId, message)
-    if (mention) stream.send('mention', mention)
-  }
+  for (const mention of pendingMentions(agentId, readMessage)) stream.send('mention', mention)
   return () => {
     set!.delete(stream)
     helperDisconnected(agentId)
   }
 }
 
+/** The mentions an agent has not finished (waiting, or working when its helper or Artifacts stopped), oldest first. */
+export function pendingMentions(agentId: string, readMessage: (id: string) => (ChatMessageLike & { user_id: string }) | null): Mention[] {
+  const waiting = db
+    .prepare("SELECT i.message_id FROM agent_inbox i JOIN messages m ON m.id = i.message_id WHERE i.agent_id = ? AND i.status IN ('waiting', 'working') ORDER BY m.created_at")
+    .all(agentId) as Array<{ message_id: string }>
+  return waiting.flatMap((w) => {
+    const message = readMessage(w.message_id)
+    const mention = message && mentionFor(agentId, message)
+    return mention ? [mention] : []
+  })
+}
+
+/**
+ * The built-in agent working on one request (`messageId`): as its task key stands for it (actorFromTask), from the
+ * request itself, with the asker's access in that space now; null once the request or the asker's access is gone.
+ */
+export function builtInActor(messageId: string): Actor | null {
+  const m = db.prepare('SELECT space_id, user_id FROM messages WHERE id = ?').get(messageId) as { space_id: string; user_id: string } | undefined
+  return m ? actorFromTaskRow({ agent_id: ARTIFACT_AGENT_ID, space_id: m.space_id, message_id: messageId, requester_id: m.user_id }) : null
+}
+
 export const INBOX_STATUSES = ['working', 'done', 'failed'] as const
+
+/** A change on a request in a private session goes out only as a notice of the session (see SpaceEvent `session`). */
+const sessionOf = (messageId: string) => (db.prepare('SELECT session_id FROM messages WHERE id = ?').get(messageId) as { session_id: string | null } | undefined)?.session_id ?? null
 
 /** The helper started, finished or gave up on a mention. */
 export function setInboxStatus(agentId: string, messageId: string, status: (typeof INBOX_STATUSES)[number], note?: string) {
@@ -219,17 +239,21 @@ export function setInboxStatus(agentId: string, messageId: string, status: (type
   if (!row) throw new HTTPException(404, { message: `No mention ${messageId} in this agent's inbox.` })
   db.prepare('UPDATE agent_inbox SET status = ?, note = ?, updated_at = ? WHERE agent_id = ? AND message_id = ?').run(status, note ?? null, now(), agentId, messageId)
   setWorking(agentId, row.space_id, status === 'working')
-  emitSpace(row.space_id, { type: 'inbox', messageId, agentId, status })
+  const sessionId = sessionOf(messageId)
+  emitSpace(row.space_id, sessionId ? { type: 'session', sessionId } : { type: 'inbox', messageId, agentId, status })
 }
 
-/** Where each mention in a space stands, for the chat's "working…" and "offline" notes. */
-export function inboxFor(spaceId: string) {
+/**
+ * Where each mention in a space stands, for the chat's "working…" and "offline" notes: the chats', and `viewerId`'s own
+ * private sessions' (`sessionId`: that session's only).
+ */
+export function inboxFor(spaceId: string, viewerId: string, sessionId?: string) {
   const rows = db
     .prepare(
       `SELECT i.message_id, i.agent_id, i.status, i.note, i.updated_at FROM agent_inbox i JOIN messages m ON m.id = i.message_id
-       WHERE m.space_id = ? AND m.created_at > ?`,
+       WHERE m.space_id = ? AND m.created_at > ? AND ${sessionId ? 'm.session_id = ? AND m.user_id = ?' : 'm.session_id IS NULL'}`,
     )
-    .all(spaceId, now() - 7 * 86400_000) as Array<{ message_id: string; agent_id: string; status: string; note: string | null; updated_at: number }>
+    .all(...[spaceId, now() - 7 * 86400_000, ...(sessionId ? [sessionId, viewerId] : [])]) as Array<{ message_id: string; agent_id: string; status: string; note: string | null; updated_at: number }>
   return rows.map((r) => ({ ...r, steps: r.status === 'working' ? (activity.get(r.message_id) ?? []) : [] }))
 }
 
@@ -239,10 +263,10 @@ export function inboxFor(spaceId: string) {
 export type Step = { tool: string; ok: boolean | null; say?: string }
 const activity = new Map<string, Step[]>()
 
-/** The steps so far on a mention: shown under it in the chat as they happen. */
-export function setActivity(spaceId: string, messageId: string, agentId: string, steps: Step[]) {
+/** The steps so far on a mention: shown under it in the chat (or the private session) as they happen. */
+export function setActivity(spaceId: string, messageId: string, agentId: string, steps: Step[], sessionId?: string | null) {
   activity.set(messageId, steps)
-  emitSpace(spaceId, { type: 'activity', messageId, agentId, steps })
+  emitSpace(spaceId, sessionId ? { type: 'session', sessionId } : { type: 'activity', messageId, agentId, steps })
 }
 
 export function clearActivity(messageId: string) {

@@ -15,9 +15,11 @@ export type Outgoing = { body: string; mentions: Array<{ kind: 'user' | 'agent';
  * starts a new line. Built on Tiptap's mention extension, in Beautiful UI's chat composer: the field, then a row with the
  * hints and Send, which is dark once there is something to send.
  */
-export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
+export function ChatComposer({ candidates, placeholder, hint = '@ to mention · Shift+Enter for a new line', disabled, onSend }: {
   candidates: Candidate[]
   placeholder: string
+  /** The line under the field. */
+  hint?: string
   disabled?: boolean
   onSend: (message: Outgoing) => Promise<void>
 }) {
@@ -168,7 +170,7 @@ export function ChatComposer({ candidates, placeholder, disabled, onSend }: {
     >
       <EditorContent editor={editor} />
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11.5px] text-ink-3">@ to mention · Shift+Enter for a new line</span>
+        <span className="truncate text-[11.5px] text-ink-3">{hint}</span>
         <button
           type="button"
           aria-label="Send"

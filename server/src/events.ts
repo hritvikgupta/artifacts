@@ -33,6 +33,11 @@ export type SpaceEvent =
   | { type: 'inbox'; messageId: string; agentId: string; status: string }
   /** The built-in agent's steps so far on an @mention (each tool it called, and whether it worked). */
   | { type: 'activity'; messageId: string; agentId: string; steps: Array<{ tool: string; ok: boolean | null }> }
+  /**
+   * Something changed in a person's private session with the built-in agent (a message, a step, done): only a notice,
+   * since the channel is the whole space's. Its owner's open Agent tab reads it again; nobody else can.
+   */
+  | { type: 'session'; sessionId: string }
 
 type Broadcaster = (documentName: string, payload: string) => void
 let broadcaster: Broadcaster = () => {}

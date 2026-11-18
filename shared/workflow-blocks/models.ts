@@ -1,6 +1,6 @@
 /**
  * The model an agent, router or evaluator block runs on: the one Artifacts' own agent uses
- * (server/src/artifact/agent.ts, through OpenRouter). Sim's blocks list its providers' models here.
+ * (server/src/artifact/runtime/ArtifactModel.ts, through OpenRouter). Sim's blocks list its providers' models here.
  */
 export const WORKFLOW_MODEL = 'thinkingmachines/inkling-2-small'
 export const getModelOptions = () => [{ label: 'Inkling 2 Small', id: WORKFLOW_MODEL }]

@@ -7,9 +7,10 @@ img, svg, canvas { max-width: 100%; }
 a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 a:hover { text-decoration-color: currentColor; }
 
-/* The page: a document column; .wide for a proposal or a review with side-by-side blocks. */
-.report { max-width: 720px; margin: 0 auto; padding: 48px 40px 88px; }
-.report.wide { max-width: 1040px; }
+/* The page: wide, for blocks side by side (.wide is the same page, as older reports name it); .narrow, one column
+   of prose, for a letter or a memo. */
+.report { max-width: 1040px; margin: 0 auto; padding: 48px 40px 88px; }
+.report.narrow { max-width: 720px; }
 .report > * + * { margin-top: 16px; }
 .report > section { margin-top: 44px; }
 .report > section > * + * { margin-top: 12px; }
@@ -40,19 +41,16 @@ li + li { margin-top: 7px; }
 li::marker { color: var(--muted); }
 code { font: 13px/1.5 var(--font-mono); background: var(--chip); padding: 2px 6px; border-radius: 6px; }
 
-/* Headline numbers. .kpis: open, centered. .kpis.strip: one boxed row with dividers. */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 22px 20px; text-align: center; }
-.kpi .label { font-weight: 600; font-size: 14px; }
-.kpi .value { font: 700 32px/1.2 var(--font-body); letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+/* Headline numbers: one boxed row with dividers (.strip, as older reports name it, is the same row). */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; background: var(--page); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.kpi { padding: 14px 18px; }
+.kpi + .kpi { border-left: 1px solid var(--line); }
+.kpi .label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kpi .value { font: 500 27px/1.2 var(--font-display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .kpi .value small { font: 500 12px/1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-left: 6px; }
 .kpi .delta { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .up { color: var(--good); font-weight: 500; }
 .down { color: var(--bad); font-weight: 500; }
-.kpis.strip { text-align: left; gap: 0; background: var(--page); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-.kpis.strip .kpi { padding: 14px 18px; }
-.kpis.strip .kpi + .kpi { border-left: 1px solid var(--line); }
-.kpis.strip .label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.kpis.strip .value { font: 500 27px/1.2 var(--font-display); letter-spacing: -.01em; }
 
 /* A chart or diagram with its title, where its data comes from, and what it shows. */
 figure { margin: 0; }
@@ -124,7 +122,7 @@ blockquote footer, .quote footer { font: 13px/1.5 var(--font-body); color: var(-
 .steps > li::before { content: counter(step, decimal-leading-zero); font: 500 13px/1.75 var(--font-mono); color: var(--muted); grid-row: span 2; }
 .steps > li > * { grid-column: 2; }
 
-/* A picture at the top with the title over it; a .kpis.strip right after it overlaps its foot. */
+/* A picture at the top with the title over it; a .kpis row right after it overlaps its foot. */
 .hero { position: relative; border-radius: 10px; overflow: hidden; min-height: 300px; display: grid; place-items: center; text-align: center; color: #fff; background: var(--panel); padding: 48px 32px 84px; }
 .hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; max-width: none; }
 .hero::after { content: ""; position: absolute; inset: 0; background: rgba(20, 24, 30, .58); }
@@ -132,7 +130,7 @@ blockquote footer, .quote footer { font: 13px/1.5 var(--font-body); color: var(-
 .hero h1 { font-size: 38px; }
 .hero h1 .soft { opacity: .62; }
 .hero p { margin-top: 14px; font-size: 14.5px; line-height: 1.5; }
-.hero + .kpis.strip { position: relative; z-index: 2; margin: -52px 56px 0; }
+.hero + .kpis { position: relative; z-index: 2; margin: -52px 56px 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; align-items: center; }
 .tile { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; }
 .tile img { width: 92px; height: 106px; object-fit: cover; border-radius: 8px; }
@@ -162,10 +160,10 @@ sup a { text-decoration: none; color: var(--accent); font-weight: 600; padding: 
   .timeline { grid-auto-flow: row; border-top: 0; border-left: 2px solid var(--line-strong); }
   .timeline > * { padding: 0 0 16px 18px; }
   .timeline > *::before { top: 4px; left: -6px; }
-  .kpis.strip { grid-template-columns: 1fr; }
-  .kpis.strip .kpi + .kpi { border-left: 0; border-top: 1px solid var(--line); }
-  .hero + .kpis.strip { margin: -40px 16px 0; }
-  .kpi .value { font-size: 28px; }
+  .kpis { grid-template-columns: 1fr; }
+  .kpi + .kpi { border-left: 0; border-top: 1px solid var(--line); }
+  .hero + .kpis { margin: -40px 16px 0; }
+  .kpi .value { font-size: 25px; }
   .rows > div { grid-template-columns: 1fr auto; }
   .rows dd.note { display: none; }
 }

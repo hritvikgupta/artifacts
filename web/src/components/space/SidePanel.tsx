@@ -1,20 +1,23 @@
 import type { ReactNode } from 'react'
-import { MessageSquare, MessagesSquare, X } from 'lucide-react'
+import { MessageSquare, MessagesSquare, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-export type PanelTab = 'comments' | 'chat'
+export type PanelTab = 'agent' | 'chat' | 'comments'
 
 /**
- * The right side of a space: Comments (on the item open) and the space's Chat, one at a time. No
- * Chat for people given only an item: the chat is the space's.
+ * The left side of a space, beside the item, one tab at a time: Agent (first, and what it opens on: the person's own
+ * sessions with artifact), Team (the chat everyone in the space reads, where @artifact works too) and Comments (on the
+ * item open). Neither Agent nor Team for people given only an item: they are the space's.
  */
-export function RightPanel({ tab, onTab, onClose, comments, chat = true, children }: {
+export function SidePanel({ tab, onTab, onClose, comments, chat = true, lead, children }: {
   tab: PanelTab
   onTab: (tab: PanelTab) => void
   onClose: () => void
   comments: number
   chat?: boolean
+  /** Before the tabs: the sidebar's toggle, while the sidebar is hidden. */
+  lead?: ReactNode
   children: ReactNode
 }) {
   const Tab = ({ id, icon, label, count }: { id: PanelTab; icon: ReactNode; label: string; count?: number }) => (
@@ -34,10 +37,12 @@ export function RightPanel({ tab, onTab, onClose, comments, chat = true, childre
     </button>
   )
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l bg-muted/20">
+    <aside className="flex h-full min-h-0 flex-col border-r bg-muted/20">
       <div className="flex shrink-0 items-center gap-4 border-b px-3" role="tablist">
+        {lead}
+        {chat && <Tab id="agent" icon={<Sparkles />} label="Agent" />}
+        {chat && <Tab id="chat" icon={<MessagesSquare />} label="Team" />}
         <Tab id="comments" icon={<MessageSquare />} label="Comments" count={comments || undefined} />
-        {chat && <Tab id="chat" icon={<MessagesSquare />} label="Chat" />}
         <Button size="icon-xs" variant="ghost" className="ml-auto text-muted-foreground" aria-label="Close panel" onClick={onClose}>
           <X />
         </Button>

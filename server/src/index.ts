@@ -12,7 +12,7 @@ import { handleMcp } from './mcp/server.ts'
 import { flushAnalytics } from './analytics.ts'
 import { PUBLIC_URL } from './mcp/util.ts'
 import { api } from './routes/index.ts'
-import { startArtifact } from './artifact/agent.ts'
+import { startArtifact, stopArtifact } from './artifact/index.ts'
 import { startSchedules } from './workflows/schedules.ts'
 import { resumeInterruptedRuns } from './workflows/runs.ts'
 import { startWebhooks } from './workflows/webhooks.ts'
@@ -154,6 +154,7 @@ async function shutdown() {
   hocuspocus.flushPendingStores()
   await closeBrowser()
   await flushAnalytics()
+  await stopArtifact()
   await new Promise((r) => setTimeout(r, 300))
   process.exit(0)
 }

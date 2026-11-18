@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, MapPinned, MessageSquare, Star } from 'lucide-re
 import { buttonVariants } from '@/components/ui/button'
 import type { Item, Place, Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 maplibregl.setWorkerUrl(mapWorkerUrl)
 
@@ -244,12 +245,17 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
     </article>
   )
 
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, item.data.subtitle)
   return (
     <div data-place-picked={picked} className="flex h-full min-h-0 flex-col bg-muted/20">
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {item.data.subtitle ?? `${places.length} place${places.length === 1 ? '' : 's'}${hasMap && withPins.length < places.length ? `, ${withPins.length} on the map` : ''}`}
-        </p>
+      <ItemBar itemId={item.id} className="flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3">
+        {!inRow && (
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+            {item.data.subtitle ?? `${places.length} place${places.length === 1 ? '' : 's'}${hasMap && withPins.length < places.length ? `, ${withPins.length} on the map` : ''}`}
+          </p>
+        )}
         <div className="flex shrink-0 rounded-lg bg-muted p-0.5" role="tablist">
           {(['map', 'list'] as const).map((v) => (
             <button
@@ -264,7 +270,7 @@ export function MapView({ item, threads, activeThreadId, onFocusThread, onSelect
             </button>
           ))}
         </div>
-      </div>
+      </ItemBar>
 
       <div className={cn('flex min-h-0 flex-1 flex-col', view !== 'map' && 'hidden')}>
         {hasMap && <div ref={mapBox} className="min-h-[14rem] flex-1" role="img" aria-label="Map of these places" />}

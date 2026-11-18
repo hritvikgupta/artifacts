@@ -83,8 +83,8 @@ export function DashboardCustomize({ item, look }: { item: Item; look: Dashboard
   const section = 'mb-1 font-mono text-[10.5px] tracking-widest text-muted-foreground uppercase'
   return (
     <Popover>
-      <PopoverTrigger render={<Button size="sm" variant="outline" className="rounded-none" />}>
-        <Palette /> Customize
+      <PopoverTrigger render={<Button size="sm" variant="outline" className="rounded-none" title="Customize" />}>
+        <Palette /> <span className="@max-[760px]/artifact:sr-only">Customize</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[22rem] gap-0 rounded-none p-0">
         <div className="space-y-1 px-4 py-3">

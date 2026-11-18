@@ -50,9 +50,10 @@ Every report is on one look, so every report is professional without you designi
    not a request for a plain page: it leaves the composition to you. Work out what someone whose job this is
    would deliver, and compose that ("What a kind of report carries" below): its opening, its headline numbers,
    its figures, its pictures, its closing. Plain prose alone is right only for a memo or a note.
-3. **Pick the shape.** A document (`<main class="report">`, one column) for a spec, an explainer, a memo, a
-   write-up. A wide report (`<main class="report wide">`) for a proposal, a review or a one-pager whose blocks
-   sit side by side.
+3. **Use the page.** The page is wide (`<main class="report">`): its sections put blocks side by side — a chart
+   beside a panel of its figures, a table beside a chart, two panels, a diagram beside its explanation — not one
+   block after another down the middle. `<main class="report narrow">` (one column) only for a letter or a memo
+   that is prose alone.
 4. **If it shows numbers of the space**, read them first and name them as `sources` ("Data" below). A written
    report needs none.
 5. **Build it one part a call.** The first call (`create_report`, or `update_report` when the item exists) writes
@@ -79,6 +80,7 @@ give you and you did not read is left out, or shown as a visible placeholder to 
 <body>
   <main class="report">
     <header>
+      <div class="topbar"><span><b>who it is from</b> · what kind of report it is</span><span class="right">who it is for, or its period</span></div>
       <h1>The report's title</h1>
       <div class="meta"><span class="chip">the date</span><span class="chip">@the author</span></div>
     </header>
@@ -101,15 +103,16 @@ The kit. The words inside the examples are placeholders that say what goes there
 take a name, a number or a headline from this guide. Use the blocks your points need, mix them, nest them (cards in a split, numbers in a card, a chart in a
 band), and build what is missing. All of them work inside a `<section>`.
 
-**Title and meta line.** `h1`, then `.meta` with a `.chip` for the date, the author (`@Name`), a status. Above the
-title, an optional `.topbar`: `<div class="topbar"><span><b>who it is from</b> · what it is</span><span class="right">who it is for</span></div>`.
+**Title and meta line.** Above the title, the `.topbar`: who it is from and what kind of report it is on the
+left, who it is for (or its period) on the right. Then `h1`, then `.meta` with a `.chip` for the period, the
+author (`@Name`), the date it was prepared, its source.
 
 **Text.** `p`; `<p class="lead">` for the opening paragraph; `mark` to highlight the one phrase that matters;
 `del` then the new text for a decision that changed; `.chip` inline for a date or a person inside a sentence or a
 list item (`<li><span class="chip">a date</span> what was decided.</li>`); `blockquote` with a
 `<footer>` for a quotation; `<ol class="steps">` with `<li><h3>…</h3><p>…</p></li>` for a sequence.
 
-**Headline numbers.** Three to five, each with what it is compared with.
+**Headline numbers.** Three to five, each with what it is compared with, in one boxed row with dividers.
 
 ```html
 <div class="kpis">
@@ -120,8 +123,8 @@ list item (`<li><span class="chip">a date</span> what was decided.</li>`); `bloc
 </div>
 ```
 
-`<div class="kpis strip">` is the boxed row with dividers, for a wide report; a unit goes in
-`<small>` inside `.value` (`value <small>unit</small>`).
+A unit goes in `<small>` inside `.value` (`value <small>unit</small>`). A line under the row can say what the
+numbers cover (`<p class="small muted">`).
 
 **A chart**, with its title, where its data is from, and one sentence that states what it shows.
 
@@ -186,7 +189,7 @@ per report). **A band** of soft background across the column: `<div class="band"
 
 **A picture opening**, for a proposal or a report on a place or a product: `<div class="hero"><img src="…" alt="…">
 <div><h1><span class="soft">the first half of the headline</span> its second half.</h1><p>…</p></div></div>`; a
-`<div class="kpis strip">` right after it overlaps its foot. **Picture tiles**: `<div class="tiles">` of
+`<div class="kpis">` right after it overlaps its foot. **Picture tiles**: `<div class="tiles">` of
 `<div class="tile"><img …><div><div class="eyebrow">01 · what it is</div><div class="big">its key fact</div></div></div>`.
 **A picture in the text**: `<figure class="photo"><img …><figcaption>…</figcaption></figure>`.
 
@@ -200,7 +203,7 @@ headers. Fifteen rows or fewer at a glance.
 Starting points, from how these are made by people who make them for a living. Not layouts: take what the
 content has, drop what it lacks, add what it needs.
 
-- **A proposal or a pitch** (wide): a line naming who it is from and who it is for; a picture opening with the
+- **A proposal or a pitch**: a line naming who it is from and who it is for; a picture opening with the
   promise as its headline; the three numbers the reader decides on, as a strip over the foot of the picture; the
   plan as a chart beside a panel of terms or prices; a closing band with the next steps as picture tiles.
 - **A review of results** (a quarter, a campaign, a launch): the headline numbers with their change; the main
@@ -228,6 +231,9 @@ your answer the two or three numbers that would let you add the rest.
   diagram); a subject that can be seen has a picture.
 - Vary down the page: prose, then numbers, then a figure, then cards or a split. Two neighbouring sections do
   not share one arrangement.
+- Fill the width. Most sections pair two blocks in a `.split` (a chart and the panel or table that gives its
+  figures, two panels that compare, cards beside a figure); a lone block runs the full width only when it needs
+  it (a wide chart, a table of many columns).
 - Headings state the point, or name the part plainly ("Decisions", "Open questions"). No heading above a single line of text.
 - Prose is short and concrete: a sentence a reader can act on, the number with its unit and its period.
 - No emoji, no gradients, no decoration that carries no information.

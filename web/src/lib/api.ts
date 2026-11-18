@@ -16,6 +16,8 @@ export type Space = {
   share_role: Role
   /** The brand its public pages and shared links show. */
   brand_id: string | null
+  /** Its icon: a Lucide icon's name, or none (its initial shows). */
+  icon?: string | null
   created_at: number
   updated_at: number
 }
@@ -85,6 +87,8 @@ export type ChatMessage = {
   body: string
   mentions: ChatMention[]
   item_id: string | null
+  /** A message of the person's own session with artifact (the Agent tab); `item_id` is then the item they had open. */
+  session_id: string | null
   /** What the writer had selected in the item when they asked from the box over a selection. */
   anchor: ChatAnchor | null
   reply_to: string | null
@@ -97,6 +101,10 @@ export type InboxEntry = { message_id: string; agent_id: string; status: 'waitin
 export type ChatPage = { messages: ChatMessage[]; inbox: InboxEntry[] }
 /** Each document has its own chat; the space's own chat (no document) is ''. */
 export const chatKey = (spaceId: string, itemId: string | null) => ['chat', spaceId, itemId ?? ''] as const
+/** One of a person's sessions with artifact in a space (the Agent tab), only theirs. */
+export type AgentSession = { id: string; title: string; created_at: number; updated_at: number }
+export const sessionsKey = (spaceId: string) => ['sessions', spaceId] as const
+export const sessionKey = (sessionId: string) => ['session', sessionId] as const
 
 /** A place on a map, each field as the agent's search result gave it; no lat and lng, no pin. */
 export type Place = {

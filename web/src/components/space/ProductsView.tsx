@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { api, atLeast, type Item, type Product, type RelatedProduct, type Role, type Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { type Op, ProductDialog, type ProductForm } from './products/ProductDialog'
+import { ItemBar, useInItemRow } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: the product open on its page. */
 export type ProductSelection = { id: string; title: string }
@@ -350,8 +351,8 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
 
   const dialog = <ProductDialog form={form} products={products} spaceId={item.space_id} onClose={() => setForm(null)} onSend={post} onDelete={remove} />
   const addButton = canEdit && (
-    <Button size="sm" onClick={() => setForm({ mode: 'new' })}>
-      <Plus /> Add product
+    <Button size="sm" onClick={() => setForm({ mode: 'new' })} title="Add product">
+      <Plus /> <span className="@max-[900px]/artifact:sr-only">Add product</span>
     </Button>
   )
 
@@ -393,6 +394,8 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
   )
 
   // A screenshot of one product's page: the page alone, at full height.
+  // Under the space page's row: the bar's controls go there.
+  const inRow = useInItemRow(item.id)
   if (render && open) return <MotionConfig reducedMotion="always">{page}</MotionConfig>
 
   const total = totalsOf(shown)
@@ -402,8 +405,8 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
       <div className={cn('@container relative flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
         {!render && (
           // One bar: finding, filtering, sorting and adding, at its right end.
-          <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b bg-background px-3 py-1.5">
-            <InputGroup className="ml-auto h-7 w-full min-w-0 @md:w-56">
+          <ItemBar itemId={item.id} className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b bg-background px-3 py-1.5">
+            <InputGroup className={cn('ml-auto h-7 min-w-0', inRow ? 'w-44 @max-[1000px]/artifact:w-36 @max-[760px]/artifact:w-28' : 'w-full @md:w-56')}>
               <InputGroupAddon>
                 <Search />
               </InputGroupAddon>
@@ -411,8 +414,8 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
             </InputGroup>
             {facets.length > 0 && (
               <Faceted multiple items={facets.flatMap((f) => f.values.map(([v]) => ({ value: choice(f.kind, v), label: v })))} value={chosen} onValueChange={(v) => setFilters((v as string[] | undefined) ?? [])}>
-                <FacetedTrigger render={<Button variant="outline" size="sm" className={cn('text-[13px]', chosen.length > 0 && 'border-foreground/30')} />}>
-                  <ListFilter /> Filter
+                <FacetedTrigger render={<Button variant="outline" size="sm" title="Filter" className={cn('text-[13px]', chosen.length > 0 && 'border-foreground/30')} />}>
+                  <ListFilter /> <span className="@max-[760px]/artifact:sr-only">Filter</span>
                   {chosen.length > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-[3px] bg-foreground px-1 text-[10.5px] font-semibold text-background tabular-nums">{chosen.length}</span>}
                 </FacetedTrigger>
                 <FacetedContent className="w-64 p-0">
@@ -463,7 +466,7 @@ export function ProductsView({ item, role, threads, activeThreadId, onFocusThrea
               </SelectContent>
             </Select>
             {canEdit && addButton}
-          </div>
+          </ItemBar>
         )}
 
         <motion.div layoutScroll className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}>

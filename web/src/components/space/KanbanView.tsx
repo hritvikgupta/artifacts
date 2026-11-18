@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Kanban, KanbanBoard, KanbanColumn, KanbanColumnHandle, KanbanItem, KanbanOverlay } from '@/components/ui/kanban'
 import { api, atLeast, type Item, type KanbanBoard as Board, type KanbanCard, type Role, type Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: a card. */
 export type KanbanSelection = { id: string; title: string }
@@ -129,6 +130,9 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
     requestAnimationFrame(() => document.querySelector(`[data-card="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }))
   }, [activeThreadId, threads])
 
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, board?.description)
   if (query.isPending) return <div className="h-full" />
   if (query.isError) return <p className="p-8 text-sm text-destructive">{(query.error as Error).message}</p>
   if (!board) return null
@@ -169,24 +173,24 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
   return (
     <div ref={area} className={cn('flex flex-col bg-background', render ? 'min-h-svh' : 'h-full min-h-0')}>
       {/* Where the cards come from is the space's business: a public page shows only the description. */}
-      {(!source || board.description) && (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
-          <p className="min-w-0 flex-1 basis-48 truncate text-sm text-muted-foreground">{board.description}</p>
+      {(!source || (board.description && !inRow)) && (
+        <ItemBar itemId={item.id} className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
+          {!inRow && <p className="min-w-0 flex-1 basis-48 truncate text-sm text-muted-foreground">{board.description}</p>}
           {!source && (
             <p className="flex min-w-0 shrink flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="shrink-0">Cards from</span>
+              {!inRow && <span className="shrink-0">Cards from</span>}
               {sources.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   disabled={render}
-                  title={`Open ${s.item_title}`}
+                  title={inRow ? `Cards from ${s.item_title}${s.where ? ` · ${s.where}` : ''}` : `Open ${s.item_title}`}
                   onClick={() => navigate(`/s/${item.space_id}/${s.item_id}`)}
                   className="inline-flex min-w-0 items-center gap-1 rounded-sm px-1 py-0.5 font-medium text-foreground hover:bg-muted disabled:hover:bg-transparent"
                 >
                   <ItemIcon type={s.kind} className="size-3.5" />
-                  <span className="truncate">{s.item_title}</span>
-                  {s.where && <span className="truncate font-normal text-muted-foreground">· {s.where}</span>}
+                  <span className={cn('truncate', inRow && 'max-w-40')}>{s.item_title}</span>
+                  {s.where && !inRow && <span className="truncate font-normal text-muted-foreground">· {s.where}</span>}
                 </button>
               ))}
             </p>
@@ -196,7 +200,7 @@ export function KanbanView({ item, role, threads, activeThreadId, onFocusThread,
               <Cable /> Connect
             </Button>
           )}
-        </div>
+        </ItemBar>
       )}
       {board.problems.length > 0 && (
         <p className="flex shrink-0 items-center gap-1.5 border-b bg-amber-50/70 px-4 py-1.5 text-xs text-amber-900" title={board.problems.join('\n')}>

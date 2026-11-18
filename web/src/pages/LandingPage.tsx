@@ -24,7 +24,6 @@ import type { ItemType } from '@/lib/api'
 import { hideUntilBuilt } from '@/lib/agentSwarm'
 import { addSheetFonts, fetchSheetFonts } from '@/lib/sheetFonts'
 import { useMe } from '@/lib/auth'
-import { TYPE_LABEL } from '@/lib/kinds'
 import { ROLES } from '@/lib/roles'
 import { ENTITY_LINE, HOME_TITLE } from '@/lib/site'
 import { cn } from '@/lib/utils'
@@ -176,86 +175,82 @@ function HeroSheet() {
   )
 }
 
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">{children}</p>
-}
-
 type Shot = { src: string; width: number; height: number; alt: string }
 /** A kind of artifact: its screenshot, the parts of it the swarm builds, and the swarm's colour (the app's, where it has one). */
 type Kind = { type: ItemType; label: string; shot: Shot; ink: string; regions: Region[] }
-/** A screenshot from the demo space: the canvas editors (sheet, document, slides) at 1×, the rest at 2×. */
+/** A screenshot from the demo space, at 2× (a few older ones, `x2` false, at 1×). */
 const shot = (src: string, alt: string, x2 = true) => ({ src, alt, width: x2 ? 2880 : 1440, height: x2 ? 1800 : 900 })
 
 const kinds: Kind[] = [
   {
     type: 'doc',
     label: 'Documents',
-    shot: shot('doc.webp', 'An Artifacts document with highlighted words and a comment thread between an agent and a teammate', false),
+    shot: shot('doc.webp', 'An Artifacts document beside its team chat, where the team asks its agent to turn the timeline into a table and which goals they track'),
     ink: '#1b3dff',
     regions: [
-      { label: 'Heading', x: 0.2694, y: 0.2667, w: 0.1236, h: 0.04, bg: '#ffffff' },
-      { label: 'Details', x: 0.2694, y: 0.3156, w: 0.2847, h: 0.0256, bg: '#ffffff' },
-      { label: 'Paragraph', x: 0.2694, y: 0.3522, w: 0.4347, h: 0.0833, bg: '#ffffff' },
-      { label: 'Goals', x: 0.2694, y: 0.4478, w: 0.2875, h: 0.1222, bg: '#ffffff' },
-      { label: 'Audience', x: 0.2694, y: 0.5844, w: 0.4153, h: 0.0933, bg: '#ffffff' },
-      { label: 'Timeline', x: 0.2694, y: 0.6911, w: 0.4389, h: 0.24, bg: '#ffffff' },
+      { label: 'Heading', x: 0.5139, y: 0.2667, w: 0.1236, h: 0.04, bg: '#ffffff' },
+      { label: 'Details', x: 0.5139, y: 0.3156, w: 0.2847, h: 0.0256, bg: '#ffffff' },
+      { label: 'Paragraph', x: 0.5139, y: 0.3522, w: 0.4347, h: 0.0833, bg: '#ffffff' },
+      { label: 'Goals', x: 0.5139, y: 0.4478, w: 0.2875, h: 0.1222, bg: '#ffffff' },
+      { label: 'Audience', x: 0.5139, y: 0.5844, w: 0.4153, h: 0.0933, bg: '#ffffff' },
+      { label: 'Timeline', x: 0.5139, y: 0.6911, w: 0.4389, h: 0.24, bg: '#ffffff' },
     ],
   },
   {
     type: 'sheet',
     label: 'Spreadsheets',
-    shot: shot('sheet.webp', 'An Artifacts spreadsheet with a budget table and a comment on a cell', false),
+    shot: shot('sheet.webp', 'An Artifacts spreadsheet with a budget table and charts beside its team chat, where the team asks its agent which lines are over plan'),
     ink: '#129a4b',
     regions: [
-      { label: 'Q4 budget', x: 0.1972, y: 0.1478, w: 0.4653, h: 0.1778, bg: '#ffffff' },
-      { label: 'Spend by month', x: 0.1972, y: 0.3478, w: 0.3931, h: 0.2, bg: '#ffffff' },
-      { label: 'Q4 plan vs actual', x: 0.1972, y: 0.57, w: 0.2431, h: 0.3222, bg: '#ffffff' },
-      { label: 'Q4 spend by month', x: 0.4458, y: 0.57, w: 0.2583, h: 0.3222, bg: '#ffffff' },
+      { label: 'Q4 budget', x: 0.4417, y: 0.1478, w: 0.4653, h: 0.1778, bg: '#ffffff' },
+      { label: 'Spend by month', x: 0.4417, y: 0.3478, w: 0.3931, h: 0.2, bg: '#ffffff' },
+      { label: 'Q4 plan vs actual', x: 0.4417, y: 0.57, w: 0.2431, h: 0.3222, bg: '#ffffff' },
+      { label: 'Q4 spend by month', x: 0.6903, y: 0.57, w: 0.2583, h: 0.3222, bg: '#ffffff' },
     ],
   },
   {
     type: 'database',
     label: 'Databases',
-    shot: shot('database.webp', 'A database of launch teams in a grid with their websites and stages, one team open in a side panel with its fields, notes and a comment'),
+    shot: shot('database.webp', 'A database of launch teams in a grid, one team open in a side panel with its fields and notes, beside its team chat, where the agent moves that team’s session and lists the paying teams'),
     ink: '#0c8599',
     regions: [
-      { label: 'Teams', x: 0.3229, y: 0.1389, w: 0.4139, h: 0.4, bg: '#ffffff' },
-      { label: 'New teams', x: 0.3229, y: 0.5389, w: 0.4139, h: 0.4011, bg: '#ffffff' },
+      { label: 'Teams', x: 0.5444, y: 0.0889, w: 0.2299, h: 0.34, bg: '#ffffff' },
+      { label: 'New teams', x: 0.5444, y: 0.4289, w: 0.2299, h: 0.3756, bg: '#ffffff' },
     ],
   },
   {
     type: 'slides',
     label: 'Slides',
-    shot: shot('deck.webp', 'An Artifacts slide deck with a budget table on a slide and a comment on it', false),
+    shot: shot('deck.webp', 'An Artifacts slide deck with a budget table on a slide, beside its team chat, where the agent made that slide from the budget sheet'),
     ink: '#d9541e',
     regions: [
-      { label: 'Title', x: 0.3833, y: 0.3467, w: 0.2, h: 0.0422, bg: '#ffffff' },
-      { label: 'Text', x: 0.3833, y: 0.4044, w: 0.1479, h: 0.0356, bg: '#ffffff' },
-      { label: 'Table', x: 0.5431, y: 0.4022, w: 0.1715, h: 0.1322, bg: '#ffffff' },
+      { label: 'Title', x: 0.6278, y: 0.3467, w: 0.2, h: 0.0422, bg: '#ffffff' },
+      { label: 'Text', x: 0.6278, y: 0.4044, w: 0.1479, h: 0.0356, bg: '#ffffff' },
+      { label: 'Table', x: 0.7875, y: 0.4022, w: 0.1715, h: 0.1322, bg: '#ffffff' },
     ],
   },
   {
     type: 'pdf',
     label: 'PDFs',
-    shot: shot('pdf.webp', 'A research paper open in Artifacts with a comment on a passage'),
+    shot: shot('pdf.webp', 'A research paper open in Artifacts beside its team chat, where the agent summarises it and explains multi-head attention'),
     ink: '#3764e0',
     regions: [
-      { label: 'Title', x: 0.2882, y: 0.1867, w: 0.3576, h: 0.16, bg: '#ffffff' },
-      { label: 'Authors', x: 0.2951, y: 0.4167, w: 0.3472, h: 0.1833, bg: '#ffffff' },
-      { label: 'Abstract', x: 0.316, y: 0.6333, w: 0.3056, h: 0.28, bg: '#ffffff' },
+      { label: 'Title', x: 0.5319, y: 0.1811, w: 0.3576, h: 0.16, bg: '#ffffff' },
+      { label: 'Authors', x: 0.5382, y: 0.41, w: 0.3472, h: 0.1833, bg: '#ffffff' },
+      { label: 'Abstract', x: 0.5597, y: 0.6267, w: 0.3056, h: 0.28, bg: '#ffffff' },
     ],
   },
   {
     type: 'whiteboard',
     label: 'Whiteboards',
-    shot: shot('whiteboard.webp', 'A launch whiteboard: how a team gets in as a flow, launch day as a timeline, the teams by stage as bars, with sources and a comment on one note'),
+    shot: shot('whiteboard.webp', 'A launch whiteboard: how a team gets in as a flow, launch day as a timeline, the teams by stage as bars, beside its team chat, where the agent made the board'),
     ink: '#7048e8',
     regions: [
-      { label: 'Title', x: 0.2083, y: 0.28, w: 0.2708, h: 0.0811, bg: '#ffffff' },
-      { label: 'The goal', x: 0.5625, y: 0.28, w: 0.1611, h: 0.0589, bg: '#ffffff' },
-      { label: 'How a team gets in', x: 0.2083, y: 0.37, w: 0.2514, h: 0.2589, bg: '#ffffff' },
-      { label: 'Launch day', x: 0.4674, y: 0.37, w: 0.2576, h: 0.2589, bg: '#ffffff' },
-      { label: 'Launch teams, by stage', x: 0.2083, y: 0.6356, w: 0.5167, h: 0.1933, bg: '#ffffff' },
+      { label: 'Title', x: 0.4528, y: 0.28, w: 0.2708, h: 0.0811, bg: '#ffffff' },
+      { label: 'The goal', x: 0.8069, y: 0.28, w: 0.1611, h: 0.0589, bg: '#ffffff' },
+      { label: 'How a team gets in', x: 0.4528, y: 0.37, w: 0.2514, h: 0.2589, bg: '#ffffff' },
+      { label: 'Launch day', x: 0.7118, y: 0.37, w: 0.2576, h: 0.2589, bg: '#ffffff' },
+      { label: 'Launch teams, by stage', x: 0.4528, y: 0.6356, w: 0.5167, h: 0.1933, bg: '#ffffff' },
     ],
   },
 ]
@@ -315,6 +310,52 @@ function MoreKinds({ active }: { active: boolean }) {
         And diagrams, wikis, kanban boards, polls, calendars, invoices, reports, media, 3D scenes, weather and stock charts: 100+ more for real business use cases.
       </p>
     </div>
+  )
+}
+
+/**
+ * The workflow section's film (HyperFrames project ~/artifacts-ad/videos/workflow-loop, from captures of the app): a task
+ * typed into the Home box, its workflow built and run, the report it answers with, other outputs, then thousands like it. Silent, it loops;
+ * it plays while on screen, and stays on its poster for people who turn motion off.
+ */
+function WorkflowFilm() {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = ref.current
+    if (!v || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const seen = new IntersectionObserver(([e]) => (e?.isIntersecting ? void v.play().catch(() => {}) : v.pause()), { threshold: 0.25 })
+    seen.observe(v)
+    return () => seen.disconnect()
+  }, [])
+  return (
+    <div className="overflow-hidden rounded-xl border bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05),0_24px_48px_-20px_rgb(0_0_0/0.22)]">
+      <video ref={ref} src="/landing/workflow-loop.mp4" poster="/landing/workflow-loop-poster.webp" muted loop playsInline preload="metadata" aria-label="A task typed into Artifacts becomes a workflow: two agents check the launch teams and the budget, a third writes the weekly launch report, which opens; then other workflows make a dashboard, a sheet and a document, and thousands more like them" className="block aspect-video w-full" />
+    </div>
+  )
+}
+
+/** Office tasks as workflows: the heading and its paragraph on the left, the film on the right. */
+function WorkflowSection() {
+  return (
+    <Band id="workflows" className={cn('grid', split)}>
+      <div className={cn('px-4 pt-20 sm:px-6 lg:border-r lg:py-24 lg:pr-10', centred)}>
+        <h2 className={cn('text-balance', h2)}>
+          Put your office tasks on{' '}
+          <Serif>
+            <em className="pr-[0.04em] italic">autopilot.</em>
+          </Serif>
+        </h2>
+        <p className="mt-5 text-[15px] leading-relaxed text-pretty text-muted-foreground">
+          Describe a task your team does every week. artifact builds it as a workflow: agents that read your sheets and databases, work side by side and write the result into your space. It runs on a schedule, on a new email or row, or when you press Run.
+        </p>
+      </div>
+      <div className="relative overflow-hidden px-3 py-8 sm:px-8 sm:py-12 lg:flex lg:items-center lg:py-16">
+        <DotField className="absolute inset-0" />
+        <div className="relative w-full">
+          <WorkflowFilm />
+        </div>
+      </div>
+    </Band>
   )
 }
 
@@ -550,7 +591,7 @@ export function LandingPage() {
             <div data-hero-copy className="mx-auto max-w-3xl text-center">
               <h1 className="font-['Instrument_Serif',ui-serif,Georgia,serif] text-[3.1rem] leading-[1.02] font-normal tracking-[-0.02em] sm:text-[4.6rem]">The office for your AI agents.</h1>
               <p className={cn('mx-auto mt-4 max-w-[40rem] text-base leading-relaxed text-zinc-600 sm:text-[17px]', display)}>
-                We rebuilt the office suite for AI agents: spreadsheets, documents, slides and {Object.keys(TYPE_LABEL).length - 3} more kinds of artifacts. All multiplayer: your team and agents edit them together, live.
+                We rebuilt the office suite for AI agents: spreadsheets, documents, slides and 100+ more kinds of artifacts. All multiplayer: your team and agents edit them together, live.
               </p>
               <p className={cn('mx-auto mt-2.5 max-w-[46rem] text-sm text-zinc-500 sm:text-[15px]', display)}>Works with Claude Code, Codex and any MCP agent.</p>
               <div className={cn('mt-6 flex flex-wrap items-center justify-center gap-2.5', display)}>
@@ -578,10 +619,12 @@ export function LandingPage() {
           </div>
         </section>
 
-        <Band id="connect">
+        <WorkflowSection />
+
+        {/* Hidden for now: "Three steps. From your agent to your team." */}
+        <Band id="connect" hidden>
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
-            <Eyebrow>How it works</Eyebrow>
-            <h2 className={cn('mt-4 max-w-3xl', h2)}>
+            <h2 className={cn('max-w-3xl', h2)}>
               <Serif>
                 <em className="pr-[0.04em] italic">Three</em> steps.
               </Serif>{' '}
@@ -607,8 +650,7 @@ export function LandingPage() {
         <Band id="product">
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>Everything your agent makes</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
+              <h2 className={cn('text-balance', h2)}>
                 Agents create{' '}
                 <Serif>
                   <em className="pr-[0.04em] italic">every</em>
@@ -670,8 +712,7 @@ export function LandingPage() {
         <Band id="flow">
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>From a prompt to your team</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
+              <h2 className={cn('text-balance', h2)}>
                 One prompt. A dashboard your{' '}
                 <Serif>
                   <em className="pr-[0.04em] italic">whole</em>
@@ -720,8 +761,7 @@ export function LandingPage() {
         <Band id="use-cases">
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>Use cases</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
+              <h2 className={cn('text-balance', h2)}>
                 Six use cases,{' '}
                 <Serif>
                   <em className="pr-[0.04em] italic">one</em>
@@ -839,8 +879,7 @@ export function LandingPage() {
         <Band id="roles">
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="max-w-3xl">
-              <Eyebrow>Roles</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
+              <h2 className={cn('text-balance', h2)}>
                 Built for{' '}
                 <Serif>
                   <em className="pr-[0.04em] italic">{ROLES.length}</em>
@@ -860,8 +899,7 @@ export function LandingPage() {
         <Band id="publish">
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>Publishing</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
+              <h2 className={cn('text-balance', h2)}>
                 Your agent can also create your{' '}
                 <Serif>
                   <em className="pr-[0.04em] italic">brand</em>
@@ -884,8 +922,7 @@ export function LandingPage() {
         <Band id="agents">
           <div className="px-4 pt-20 sm:px-6 lg:pt-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>Working together</Eyebrow>
-              <h2 className={cn('mt-3 text-balance', h2)}>
+              <h2 className={cn('text-balance', h2)}>
                 Your team and its agents, in{' '}
                 <Serif>
                   <em className="pr-[0.04em] italic">one</em> space.
@@ -911,8 +948,7 @@ export function LandingPage() {
 
         <Band id="faq" className={cn('grid lg:min-h-[538px]', split)}>
           <div className={cn('px-4 pt-20 sm:px-6 lg:border-r lg:py-24', centred)}>
-            <Eyebrow>FAQ</Eyebrow>
-            <h2 className={cn('mt-4', h2)}>
+            <h2 className={cn(h2)}>
               <Serif>
                 <em className="pr-[0.04em] italic">Questions,</em>
               </Serif>{' '}

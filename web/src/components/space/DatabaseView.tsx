@@ -29,6 +29,7 @@ import { getFilterFn } from '@/lib/data-grid-filters'
 import type { DataChangeDetails } from '@/lib/data-grid-types'
 import { getFocusedCellPosition } from '@/lib/data-grid-utils'
 import { cn } from '@/lib/utils'
+import { ItemBar } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: the open record. */
 export type DatabaseSelection = { id: string; title: string }
@@ -476,11 +477,15 @@ function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, 
 
   return (
     <div className="relative flex min-w-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
-          <h2 className="min-w-0 truncate text-[13.5px] font-semibold">{table.name}</h2>
-          <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{table.count.toLocaleString('en-US')}</span>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      {/* Clipped: nothing of the table paints over the record or comments panel beside it. */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* In the item's one row at the top (ItemBar); drawn on its own, a container (toolbar). When the row or the
+            toolbar is narrow, the buttons show their icons only, as square buttons; narrower still, the table's name
+            (also in the tables list) and count give way to them. */}
+        <ItemBar itemId={itemId} className="@container/toolbar flex h-10 shrink-0 items-center gap-2 border-b px-3">
+          <h2 className="min-w-0 truncate text-[13.5px] font-semibold @max-[320px]/toolbar:hidden">{table.name}</h2>
+          <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums @max-[320px]/toolbar:hidden">{table.count.toLocaleString('en-US')}</span>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 [&_button]:h-7 @max-[600px]/toolbar:gap-1 @max-[600px]/toolbar:[&_button]:px-1.5 @max-[1100px]/artifact:gap-1 @max-[1100px]/artifact:[&_button]:px-1.5">
             <DataGridFilterMenu table={grid} />
             <DataGridSortMenu table={grid} />
             <DataGridViewMenu table={grid} />
@@ -489,16 +494,16 @@ function TableGrid({ itemId, spaceId, table, tables, records, lookups, canEdit, 
             </Button>
             {canEdit && (
               <>
-                <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
-                  <Plus /> Field
+                <Button variant="outline" size="sm" onClick={() => setEditing('new')} title="Add a field">
+                  <Plus /> <span className="@max-[600px]/toolbar:sr-only @max-[1100px]/artifact:sr-only">Field</span>
                 </Button>
-                <Button size="sm" onClick={addRecord}>
-                  <Plus /> New record
+                <Button size="sm" onClick={addRecord} title="New record">
+                  <Plus /> <span className="@max-[600px]/toolbar:sr-only @max-[1100px]/artifact:sr-only">New record</span>
                 </Button>
               </>
             )}
           </div>
-        </div>
+        </ItemBar>
         <DataGridKeyboardShortcuts enableSearch enablePaste={canEdit} enableRowCreation={canEdit} enableRowDeletion={canEdit} />
         {/* A click on a row (any of its cells) opens that record in the side panel. */}
         <Subscribe source={grid.store} selector={(state) => getFocusedCellPosition(state.cellSelection)?.rowId ?? null}>

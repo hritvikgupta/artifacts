@@ -12,16 +12,17 @@ type Theme = { about: string; fonts: string; tokens: Record<string, string> }
 const charts = (a: string, b: string, c: string, d: string) => ({ '--chart-1': a, '--chart-2': b, '--chart-3': c, '--chart-4': d })
 
 export const THEMES: Record<string, Theme> = {
+  // forest's fonts and colors, on a white page.
   paper: {
-    about: 'The standard: white page, warm ink, a serif title face over a clean sans, clay accent.',
-    fonts: 'family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600',
+    about: 'The standard: white page, deep green ink and accent, a serif title face (Lora) over a clean sans (Nunito Sans).',
+    fonts: 'family=DM+Mono:wght@400;500&family=Lora:wght@400;500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700',
     tokens: {
-      '--font-display': '"Newsreader", Georgia, serif', '--font-body': '"Inter", system-ui, sans-serif', '--font-mono': '"JetBrains Mono", ui-monospace, monospace',
-      '--page': '#ffffff', '--soft': '#f7f6f1', '--chip': '#f0eee6', '--line': '#e8e6dc', '--line-strong': '#cfccc0',
-      '--ink': '#1f1e1d', '--ink-2': '#3d3d3a', '--muted': '#73726c',
-      '--accent': '#c96442', '--on-accent': '#ffffff', '--accent-soft': '#f6e7df', '--mark': '#f7ecc4',
-      '--good': '#2f7d4f', '--bad': '#b5372e', '--panel': '#2d3a48', '--panel-ink': '#f3f1ea',
-      ...charts('#4a7be8', '#c96442', '#2f7d4f', '#8a6fd1'),
+      '--font-display': '"Lora", Georgia, serif', '--font-body': '"Nunito Sans", system-ui, sans-serif', '--font-mono': '"DM Mono", ui-monospace, monospace',
+      '--page': '#ffffff', '--soft': '#f4f2e9', '--chip': '#ecead9', '--line': '#e3e0cf', '--line-strong': '#c6c2ab',
+      '--ink': '#1d241f', '--ink-2': '#39443c', '--muted': '#6c7568',
+      '--accent': '#2f6b4f', '--on-accent': '#ffffff', '--accent-soft': '#e2efe6', '--mark': '#f3e9b5',
+      '--good': '#2f6b4f', '--bad': '#b4472f', '--panel': '#1f3329', '--panel-ink': '#f1f0e6',
+      ...charts('#2f6b4f', '#d08a2e', '#4a7be8', '#9c5a3c'),
     },
   },
   slate: {

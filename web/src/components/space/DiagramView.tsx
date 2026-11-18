@@ -29,6 +29,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { api, atLeast, type DiagramData, type DiagramNode, type Item, type Role, type Thread } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { EdgeDialog, NodeDialog, type NodeForm, type Op, SHAPES, type Shape } from './diagram/DiagramDialogs'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: a node. */
 export type DiagramSelection = { id: string; label: string }
@@ -397,14 +398,19 @@ function DiagramCanvas({ item, role, threads, activeThreadId, onFocusThread, onS
   const chosenNode = d.nodes.find((n) => n.id === selected)
   const chosenEdge = d.edges.find((e) => e.id === selectedEdge)
   const chosen = chosenNode ? `“${chosenNode.label}”` : chosenEdge ? 'the arrow' : null
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, d.subtitle)
   return (
     <EditableContext.Provider value={canEdit}>
     <EdgeEditContext.Provider value={canEdit ? setEdgeForm : null}>
       <div className={cn('flex flex-col bg-muted/20', render ? 'h-svh' : 'h-full min-h-0')}>
-        <div className="flex shrink-0 items-center gap-3 border-b bg-background px-5 py-3">
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={d.subtitle}>
-            {d.subtitle ?? `${d.nodes.length} nodes · ${d.edges.length} connections`}
-          </p>
+        <ItemBar itemId={item.id} className="flex shrink-0 items-center gap-3 border-b bg-background px-5 py-3">
+          {!inRow && (
+            <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={d.subtitle}>
+              {d.subtitle ?? `${d.nodes.length} nodes · ${d.edges.length} connections`}
+            </p>
+          )}
           {canEdit && (
             <div className="flex shrink-0 items-center gap-1.5">
               {addMenu}
@@ -455,7 +461,7 @@ function DiagramCanvas({ item, role, threads, activeThreadId, onFocusThread, onS
               <WandSparkles /> Tidy up
             </Button>
           )}
-        </div>
+        </ItemBar>
         <div ref={box} className="folio-diagram min-h-0 flex-1">
           <ReactFlow
             nodes={all}

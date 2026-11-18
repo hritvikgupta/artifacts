@@ -16,6 +16,7 @@ import { type Look, NumberTile } from '@/components/space/NumberTile'
 import { Button } from '@/components/ui/button'
 import { api, atLeast, type DashboardInfo, type Item, type ResolvedTile, type Role, type Thread, type TileData } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: a tile. */
 export type DashboardSelection = { id: string; title: string }
@@ -165,6 +166,9 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
     requestAnimationFrame(() => document.querySelector(`[data-tile="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   }, [activeThreadId, threads])
 
+  // Under the space page's row: its controls go there, its description into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  useItemAbout(item.id, query.data?.subtitle)
   if (query.isPending) return <div className="h-full" />
   if (query.isError) return <p className="p-8 text-sm text-destructive">{(query.error as Error).message}</p>
 
@@ -259,23 +263,23 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
 
   return (
     <div className={cn('flex flex-col bg-muted/60', render ? 'min-h-svh' : 'h-full min-h-0')} style={font ? { fontFamily: `'${font}', ui-sans-serif, system-ui, sans-serif` } : undefined}>
-      <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{query.data?.subtitle}</p>
+      <ItemBar itemId={item.id} className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5">
+        {!inRow && <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{query.data?.subtitle}</p>}
         {/* Where the numbers come from is the space's business: a public page doesn't say. */}
         {!!query.data?.sources.length && !source && (
           <p className="flex min-w-0 shrink items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="shrink-0">Data from</span>
+            {!inRow && <span className="shrink-0">Data from</span>}
             {query.data.sources.map((src, i) => (
               <button
                 key={src.id}
                 type="button"
                 disabled={render || !!source}
-                title={source ? src.title : `Open ${src.title}`}
+                title={source ? src.title : inRow ? `Data from ${src.title}` : `Open ${src.title}`}
                 onClick={() => navigate(`/s/${item.space_id}/${src.id}`)}
                 className="inline-flex min-w-0 items-center gap-1 px-1 py-0.5 font-medium text-foreground hover:bg-muted"
               >
                 <ItemIcon type="sheet" className="size-3.5" />
-                <span className="truncate">{src.title}</span>
+                <span className={cn('truncate', inRow && 'max-w-40 @max-[760px]/artifact:sr-only')}>{src.title}</span>
                 {i < query.data!.sources.length - 1 && <span className="text-muted-foreground">,</span>}
               </button>
             ))}
@@ -283,11 +287,11 @@ export function DashboardView({ item, role, threads, activeThreadId, onFocusThre
         )}
         {canEdit && <DashboardCustomize item={item} look={lookData ?? {}} />}
         {canEdit && (
-          <Button size="sm" variant="outline" className="rounded-none" onClick={() => api.post(`/items/${item.id}/tidy`, {}).catch((err) => toast.error((err as Error).message))}>
-            <WandSparkles /> Tidy up
+          <Button size="sm" variant="outline" className="rounded-none" title="Tidy up" onClick={() => api.post(`/items/${item.id}/tidy`, {}).catch((err) => toast.error((err as Error).message))}>
+            <WandSparkles /> <span className="@max-[760px]/artifact:sr-only">Tidy up</span>
           </Button>
         )}
-      </div>
+      </ItemBar>
       <div className={cn(!render && 'min-h-0 flex-1 overflow-y-auto')}>
         <TileGrid itemId={item.id} tiles={tiles} canEdit={canEdit} fixed={!!render}>
           {tile}

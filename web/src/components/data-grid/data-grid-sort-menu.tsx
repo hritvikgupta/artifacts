@@ -196,6 +196,7 @@ function DataGridSortMenuImpl<TData extends RowData>({
             <Button
               dir={dir}
               variant="outline"
+              title="Sort"
               onKeyDown={onTriggerKeyDown}
               disabled={disabled}
             />
@@ -203,7 +204,8 @@ function DataGridSortMenuImpl<TData extends RowData>({
         >
           <ArrowDownUp
             className="text-muted-foreground" />
-          Sort
+          {/* Icon only in a narrow toolbar, or a narrow item row (a database's, beside its side panel). */}
+          <span className="@max-[600px]/toolbar:sr-only @max-[1100px]/artifact:sr-only">Sort</span>
           {sorting.length > 0 && (
             <Badge
               variant="secondary"

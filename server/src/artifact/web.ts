@@ -3,10 +3,9 @@
  * ~/personal-agent calls it: an objective and a few search queries in, ranked pages with excerpts
  * out. PARALLEL_API_KEY in server/.env.local.
  *
- * The same search two ways: `webSearch`, the AI SDK tool artifact's own agent calls, and its parts (description, input,
- * `searchWeb`), which a workflow Agent's tools on pi are made of (workflows/agent/tools/WebSearchTool.ts).
+ * Its parts (description, input, `searchWeb`) make artifact's own `web_search` tool on pi (tools/WebSearchTool.ts), and a
+ * workflow Agent's (workflows/agent/tools/WebSearchTool.ts).
  */
-import { tool } from 'ai'
 import { z } from 'zod'
 
 export const WEB_SEARCH_DESCRIPTION =
@@ -43,5 +42,3 @@ export async function searchWeb({ objective, queries, include_domains, after_dat
       .map((r) => ({ url: r.url!, title: r.title ?? r.url!, published: r.publish_date?.slice(0, 10) ?? null, excerpts: (r.excerpts ?? []).join('\n…\n').slice(0, 3000) })),
   }
 }
-
-export const webSearch = tool({ description: WEB_SEARCH_DESCRIPTION, inputSchema: webSearchInput, execute: searchWeb })

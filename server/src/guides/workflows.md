@@ -19,9 +19,12 @@ and output.
 Agent can create), `app_events` (an app's events that can start a workflow: their settings and
 fields), `create_workflow`, `read_workflow` (the workflow, and how each of its triggers starts it),
 `render_workflow` (a screenshot of the canvas, and of a block's panel), `edit_workflow`, `get_block_outputs`, `get_block_upstream_references`, `run_workflow` (the whole
-workflow, from the Start block or from an event trigger, or one block), `read_workflow_run` (also stops
-a run), `resume_workflow_run`; for Agents, `list_skills`, `save_skill`, `delete_skill` and
-`agent_memory`.
+workflow, from the Start block or from an event trigger, or one block), `read_workflow_run` (one run: what
+each block was given and returned; also stops a run), `list_workflow_runs` (all its runs, not only the last
+five), `read_agent_log` (what an Agent block did in a run, step by step: every tool call with its arguments
+and what came back, its VM commands and files among them), `resume_workflow_run`; for Agents, `list_skills`, `save_skill`, `delete_skill` and
+`agent_memory`; for the VM its runs get, `list_data` and `add_data` (the person's Data: the files put
+in it), set through `create_workflow`'s and `edit_workflow`'s `computer`.
 
 1. **Say the job in one sentence**: what starts it (by hand, a schedule, an app's event such as a new
    email or a new row, a webhook call, a new feed item), where its data comes from, and what it leaves
@@ -37,7 +40,10 @@ a run), `resume_workflow_run`; for Agents, `list_skills`, `save_skill`, `delete_
    settings. An app that is not connected cannot be used: the person connects it in Tool kit.
 4. **Make the item it writes into** first (a sheet, doc, database, report…), with that kind's own
    tools, when the workflow updates one, and give it to the Agent as an artifact to update (by item_id).
-5. **Build it**: `create_workflow` with its operations, or `edit_workflow` on one that exists. A new
+   When an Agent works on files the person gave (a CSV, a spreadsheet, a PDF), put them in the
+   person's Data (`list_data` shows what is there, `add_data` adds one) and give their ids in the
+   workflow's `computer.files`, with the VM's size and internet (below, "The run's VM").
+5. **Build it**: `create_workflow` with its operations and its `computer`, or `edit_workflow` on one that exists. A new
    workflow has a Start block (id `start`): connect it to the first step when the workflow runs by hand
    or on a schedule. When an event starts it, connect the event's block to the first step and leave the
    Start block unconnected: Run still works (below). The answer lists every block's output tags and
@@ -190,6 +196,18 @@ Every block's fields, outputs and rules, with a JSON example of each: guide topi
 Read it before you add a kind of block for the first time; `workflow_blocks` lists the same fields
 with their ids, types and defaults.
 
+## Reading a run
+
+- `read_workflow_run`: the run's status and result, and for each block what it was given, what it returned,
+  how long it took and its error. Start here.
+- `read_agent_log`, for an Agent block of that run: its work step by step — each try and model, what it said,
+  every tool call with its arguments and what came back, and the answer it submitted. Read it when an Agent's
+  answer is wrong or thin, when a run failed inside an Agent, or to see what it ran and wrote in the VM. A run's
+  VM and its folder are gone once the run ends: what an Agent wrote there is known only from this log, from its
+  answer, and from the items it made.
+- `list_workflow_runs`: every run, to compare a failed one with an earlier good one.
+- Say what the run shows, from these: never guess at what a block did.
+
 ## When a step fails: retry and fallback models
 
 - **Retry on fail is always on**, for every block but triggers, Human blocks and Notes: a block that
@@ -207,7 +225,7 @@ with their ids, types and defaults.
   a Human block asks again, a Wait waits again, and an Agent goes on from its last saved step. A model
   request the restart cut counts as one failed attempt of its 8 retries (what the model had written of it
   stays in the Agent's log). A tool call it cut runs again when it only reads (Artifacts' read tools, the
-  composio_ list, search and schema tools, web_search, load_skill, past_runs, submit); any other is not
+  composio_ list, search and schema tools, web_search, load_skill, past_runs, submit, the VM's read); any other (the VM's write, edit and bash among them) is not
   sent again, and the agent is told and checks. A block, an Agent or a tool call cut 5 times in a row
   is not run again: the block fails, the tool call answers with that error.
 
@@ -217,6 +235,39 @@ Values every run starts with, in the workflow's Variables: a name, a type (`plai
 `boolean`, `object`, `array`) and a value. Read them anywhere as `<variable.name>` (case and spaces
 ignored; `<variable.config.timeout>` reads into an object). A Variables block changes them for that run
 only; the next run starts from the saved values again.
+
+## The run's VM
+
+Each run gets one VM (a computer): made when the run's first Agent starts, shared by every Agent of
+the run, and deleted when the run ends (done, failed or stopped). It is kept while the run waits at a
+Human block and when Artifacts restarts. Every run that reaches an Agent gets one, whether its Agents
+use it or not. It lives at most as long as the VM service allows (Agent37: 24 hours).
+
+- **What it is**: a Linux machine (Debian, with bash, python3, pip, node, npm, git, curl and rg). The
+  run's folder is each Agent's working directory. An Agent works in it with `read`, `write` and
+  `edit` (any file of the VM) and `bash` (commands; 300 seconds each unless the call sets its own
+  limit), and installs what it needs (`pip install pandas`). Do data work there: load the file, run a
+  script, check what it gives.
+- **Shared within a run, gone after it**: what one Agent leaves in the folder, the next Agent of the
+  same run finds (it is told what is there). Nothing carries over to the next run: what must stay goes
+  into the Agent's artifacts or its answer. Have an Agent name the files a later step needs by their
+  path in its answer.
+- **Its settings** (the workflow's VM tab; `computer` in `create_workflow` and `edit_workflow`; what
+  you leave out stays as it is):
+  - `size`: `small` (2 CPU, 4 GB, the default), `medium` (4 CPU, 8 GB), `large` (4 CPU, 16 GB). Take
+    a bigger one only for heavy data work.
+  - `internet`: on by default (package installs, web pages, APIs from bash). Off: the VM reaches
+    nothing outside.
+  - `files`: ids of the person's Data files (up to 50), copied into `files/` of the run's folder when
+    the VM is made, each by its name (`files/orders.csv`; `read_workflow`'s `computer.files` gives each
+    one's `path`). Files added while a run is going are put in its VM too. Write the paths in the
+    Agent's task: "Read files/orders.csv and…".
+- **Data** is the person's own files, usable from any of their spaces, each up to 25 MB: `list_data`
+  lists them, `add_data` adds one (from a public URL, text or base64), and people manage them on the
+  Data page. A Data file deleted there leaves every workflow's VM.
+- An Agent's own `files` field (pictures and PDFs it reads with its task) is also put in `files/`.
+- `read_workflow`'s `vm.service` is the VM service of this server; `null` means runs get no VM and
+  Agents have no `read`, `write`, `edit` or `bash`: tell the person when a workflow needs them.
 
 ## Data in from the person's apps, out into the space
 
@@ -241,6 +292,8 @@ only; the next run starts from the saved values again.
   webhook's URL, the feed, and each App event as on (or why not, which you tell the person).
 - Each Agent's task says exactly what to do and what to answer; its artifacts name where the result
   goes.
+- An Agent that works on the person's files finds them: they are in the VM's `files` (`read_workflow`'s
+  `computer`), and its task names them by their path.
 - Every branch of a Condition and Router leads somewhere or ends on purpose; a Router has an `error`
   connection.
 - A step that acts in someone's apps (sends mail, posts, changes records) is one they asked for; put a

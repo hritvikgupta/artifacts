@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { CodeLoading, type CodeViewProps, useCodeChannel } from './CodeView'
 import { CodeWorkspace } from './code/CodeWorkspace'
 import { fileLine, type FramePart, frameMessage, framePage, reportDataScript } from './code/page-frame'
+import { ItemBar } from '@/components/space/ItemBar'
 
 const KEEP = ['index.html']
 
@@ -51,18 +52,18 @@ export function PageView(props: CodeViewProps & { report?: boolean }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-3 border-b px-3">
+      <ItemBar itemId={props.item.id} className="flex h-11 shrink-0 items-center gap-3 border-b px-3">
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'page' | 'code' | 'data')}>
-          <TabsList>
-            <TabsTrigger value="page">
-              {report ? <FileText /> : <Monitor />} {report ? 'Report' : 'Page'}
+          <TabsList className="group-data-horizontal/tabs:h-7">
+            <TabsTrigger value="page" title={report ? 'Report' : 'Page'}>
+              {report ? <FileText /> : <Monitor />} <span className="@max-[760px]/artifact:sr-only">{report ? 'Report' : 'Page'}</span>
             </TabsTrigger>
-            <TabsTrigger value="code">
-              <Code2 /> Code
+            <TabsTrigger value="code" title="Code">
+              <Code2 /> <span className="@max-[760px]/artifact:sr-only">Code</span>
             </TabsTrigger>
             {report && (
-              <TabsTrigger value="data">
-                <Database /> Data
+              <TabsTrigger value="data" title="Data">
+                <Database /> <span className="@max-[760px]/artifact:sr-only">Data</span>
               </TabsTrigger>
             )}
           </TabsList>
@@ -72,7 +73,7 @@ export function PageView(props: CodeViewProps & { report?: boolean }) {
             <AlertTriangle className="size-3.5" /> {Object.keys(data.data.errors).length === 1 ? '1 source can\'t be read' : `${Object.keys(data.data.errors).length} sources can't be read`}
           </span>
         )}
-      </div>
+      </ItemBar>
       <div className="min-h-0 flex-1">
         {tab === 'data' && report ? (
           <ReportSources data={data.data ?? null} />
@@ -378,9 +379,9 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b px-3">
-        <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" onClick={() => setRun((n) => n + 1)}>
-          <RotateCw /> Run again
+      <ItemBar itemId={item.id} className="flex h-10 shrink-0 items-center gap-1 border-b px-3">
+        <Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label="Run again" title="Run again" onClick={() => setRun((n) => n + 1)}>
+          <RotateCw />
         </Button>
         <div className="mx-1 h-4 w-px bg-border" />
         <Button size="icon-sm" variant="ghost" aria-label="Desktop width" aria-pressed={!phone} className={cn('text-muted-foreground', !phone && 'bg-muted text-foreground')} onClick={() => setPhone(false)}>
@@ -413,12 +414,13 @@ function PageFrame({ item, role, provider, threads, activeThreadId, onFocusThrea
               variant={picking ? 'default' : 'ghost'}
               className={cn('h-7', !picking && 'text-muted-foreground')}
               onClick={() => setPicking((p) => !p)}
+              title={picking ? undefined : 'Select a part'}
             >
-              <MousePointerClick /> {picking ? 'Click a part of the page… (Esc to stop)' : 'Select a part'}
+              <MousePointerClick /> {picking ? 'Click a part of the page… (Esc to stop)' : <span className="@max-[1100px]/artifact:sr-only">Select a part</span>}
             </Button>
           )}
         </div>
-      </div>
+      </ItemBar>
       <div ref={stage} className={cn('relative min-h-0 flex-1 overflow-hidden', phone && 'overflow-auto bg-muted/40 py-6')}>
         <div className={cn('relative', phone ? 'mx-auto h-[844px] w-[390px] overflow-hidden rounded-xl shadow-lg ring-1 ring-border' : 'h-full w-full')}>
           {([0, 1] as const).map((i) =>

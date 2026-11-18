@@ -15,6 +15,7 @@ import { timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PlainPage } from '@/components/brand/PublicFrame'
 import { FormCustomize, SidePanel, useLookStyle } from './FormLook'
+import { ItemBar, useInItemRow, useItemAbout } from '@/components/space/ItemBar'
 
 /** What a new comment would be on: a question. */
 export type FormSelection = { name: string; title: string }
@@ -272,6 +273,17 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
     })
   })
 
+  // Under the space page's row: its controls go there, what it says of itself into the row's ⋯ menu.
+  const inRow = useInItemRow(item.id)
+  const formInfo = info.data
+  useItemAbout(
+    item.id,
+    !formInfo
+      ? null
+      : formInfo.closed
+        ? `Closed${source ? '' : ` · ${formInfo.responses} response${formInfo.responses === 1 ? '' : 's'}`}`
+        : `${titles.size} question${titles.size === 1 ? '' : 's'}${source ? '' : ` · ${formInfo.responses} response${formInfo.responses === 1 ? '' : 's'}`}${formInfo.anonymous ? ' · anonymous' : ''}`,
+  )
   if (info.isPending) return <div className="h-full" />
   if (info.isError) return <p className="p-8 text-sm text-destructive">{(info.error as Error).message}</p>
   const data = info.data!
@@ -302,17 +314,19 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
 
   return (
     <div className={cn('flex flex-col bg-muted/20', render ? 'min-h-svh' : 'h-full min-h-0')}>
-      <div className={cn('flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3', plain && 'hidden')}>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {data.closed ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="size-3.5" /> Closed{source ? '' : ` · ${data.responses} response${data.responses === 1 ? '' : 's'}`}
-            </span>
-          ) : (
-            // A public page does not tell visitors how many people answered.
-            `${questionCount} question${questionCount === 1 ? '' : 's'}${source ? '' : ` · ${data.responses} response${data.responses === 1 ? '' : 's'}`}${data.anonymous ? ' · anonymous' : ''}`
-          )}
-        </p>
+      <ItemBar itemId={item.id} className={cn('flex shrink-0 items-center gap-4 border-b bg-background px-5 py-3', plain && 'hidden')}>
+        {!inRow && (
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+            {data.closed ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="size-3.5" /> Closed{source ? '' : ` · ${data.responses} response${data.responses === 1 ? '' : 's'}`}
+              </span>
+            ) : (
+              // A public page does not tell visitors how many people answered.
+              `${questionCount} question${questionCount === 1 ? '' : 's'}${source ? '' : ` · ${data.responses} response${data.responses === 1 ? '' : 's'}`}${data.anonymous ? ' · anonymous' : ''}`
+            )}
+          </p>
+        )}
         {data.can_customize && !source && !render && view === 'form' && <FormCustomize item={item} info={data} />}
         {canSee && (
           <div className="flex shrink-0 rounded-lg bg-muted p-0.5" role="tablist">
@@ -330,7 +344,7 @@ export function FormView({ item, threads, activeThreadId, onFocusThread, onSelec
             ))}
           </div>
         )}
-      </div>
+      </ItemBar>
 
       {/* A size container, so the side panel can be as tall as this scrolling area (100cqh). */}
       <div

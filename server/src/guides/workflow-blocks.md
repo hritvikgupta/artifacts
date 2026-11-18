@@ -78,6 +78,11 @@ Artifacts' own built-in skills (internal: not picked, not shown to people). You 
   has no apps.
 - Always on: web search, `guide`, the read tools of the space's items, and the built-in skills, which
   it loads when it needs them.
+- The run's VM (when this server has a VM service: `read_workflow`'s `vm.service`): `read`, `write`,
+  `edit` and `bash` in a Linux machine shared by every Agent of the run, its working directory the
+  run's folder, the workflow's Data files in `files/`. It is set on the workflow, not the block
+  (`computer`: size, internet, files; guide topic `workflows`, "The run's VM"). Name the files the
+  task works on by their path: "Read files/orders.csv, total the amount column by region…".
 - `skills`: this space's own skills, `[{ "skillId": "…" }]` from `list_skills`. The agent sees each
   skill's name and description and loads one in full when it is relevant. A skill is reusable
   instructions (a rubric, a procedure, a style), made with `save_skill`; a skill that mentions a tool
@@ -89,7 +94,8 @@ Artifacts' own built-in skills (internal: not picked, not shown to people). You 
   nothing; a retried block is never kept twice. Its past_runs tool reads what an earlier run of it
   did (its tool calls and results). `agent_memory` lists, reads or clears a memory.
 - `files`: pictures and PDFs (text files are inlined) the agent reads with its task: file
-  ids or objects of this space, or an earlier block's files (`<start.files>`).
+  ids or objects of this space, or an earlier block's files (`<start.files>`). With a VM, they are
+  also put in its `files/`. Data files for the whole run go in the workflow's `computer.files`.
 - `fallbackModels` (advanced): `["deepseek/deepseek-v4.1-flash"]`, tried once each, in order, when the
   block's model fails. Also on Router and Evaluator.
 - `responseFormat`: a JSON Schema (or `{ "name", "schema", "strict" }`) when later blocks need named

@@ -39,11 +39,18 @@ export class RunComputer {
     if (!open) {
       open = RunComputer.open(o).catch((err) => {
         RunComputer.live.delete(o.runId)
+        // Logged as it happens: a block's next try may fail otherwise, and its error is the one the run keeps.
+        console.error(`[workflows] run ${o.runId}: its computer could not be made: ${(err as Error).message}`)
         throw err
       })
       RunComputer.live.set(o.runId, open)
     }
     return open
+  }
+
+  /** A file's name in files/ of the run's folder. */
+  static fileName(name: string): string {
+    return name.replace(/[/\\\0]/g, '_') || 'file'
   }
 
   /** The run's computer deleted, once the run has ended. Nothing when it had none. */
@@ -166,7 +173,7 @@ export class RunComputer {
   async put(files: Array<{ name: string; bytes: Uint8Array }>): Promise<string[]> {
     const put: string[] = []
     for (const f of files) {
-      const name = f.name.replace(/[/\\\0]/g, '_') || 'file'
+      const name = RunComputer.fileName(f.name)
       await this.workspace.write(`files/${name}`, f.bytes)
       put.push(`files/${name}`)
     }

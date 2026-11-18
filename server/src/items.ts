@@ -36,6 +36,7 @@ import type { PollData } from './polls/polls.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
 import { type EditOperation, editVariables, editWorkflow, saveWorkflow, type VariableOperation, type WorkflowState } from './workflows/workflow.ts'
+import type { WorkflowComputer } from '../../shared/workflow-blocks/index.ts'
 import { createItem, deleteItem, getItem, type Item, setItemData } from './spaces.ts'
 
 export const MAX_PDF_BYTES = 50 * 1024 * 1024
@@ -288,12 +289,13 @@ export function createDiagramItem(
  * A workflow: it starts with a Start block (id "start"), as a new Sim workflow does; `operations` and
  * `variables` are Sim's edit_workflow and set_global_workflow_variables operations applied to it.
  */
-export function createWorkflowItem(spaceId: string, actor: Actor, title: string, input: { description?: string; operations?: EditOperation[]; variables?: VariableOperation[] } = {}) {
+export function createWorkflowItem(spaceId: string, actor: Actor, title: string, input: { description?: string; operations?: EditOperation[]; variables?: VariableOperation[]; computer?: WorkflowComputer } = {}) {
   // It runs as the person it is made for: who asked, when an agent makes it on someone's request (the built-in
   // agent works under a platform account that is in no space); otherwise who made it.
   let d: WorkflowState = editWorkflow({ description: input.description?.trim() || undefined, blocks: {}, edges: [], variables: {}, runsAs: actor.task?.requesterId ?? actor.user.id }, [{ operation_type: 'add', block_id: 'start', params: { type: 'start_trigger', name: 'Start', position: { x: 0, y: 0 } } }])
   if (input.variables?.length) d = editVariables(d, input.variables)
   if (input.operations?.length) d = editWorkflow(d, input.operations)
+  if (input.computer) d = { ...d, computer: input.computer }
   const item = createItem(spaceId, 'workflow', title, actor, {})
   try {
     saveWorkflow(item, d)

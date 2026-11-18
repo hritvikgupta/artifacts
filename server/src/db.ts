@@ -158,21 +158,27 @@ CREATE TABLE IF NOT EXISTS agent_inbox (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (message_id, agent_id)
 );
--- An agent's conversation in one chat (a document's, or the space's own: chat = ''): the model's
--- messages, its tool calls and their results included, carried from one @mention to the next.
-CREATE TABLE IF NOT EXISTS agent_sessions (
-  agent_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+-- The built-in agent's sessions (server/src/artifact/sessions): each is one pi conversation, kept in
+-- data/artifact-agent.sqlite, that pi compacts as it grows. 'team': a chat's own, one per chat (chat = the
+-- item's id, or '' for the space's own chat), for the @mentions in it, never ended. 'private': one of a
+-- person's sessions in the Agent tab (user_id), their messages there only.
+CREATE TABLE IF NOT EXISTS artifact_sessions (
+  id TEXT PRIMARY KEY,
   space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
-  chat TEXT NOT NULL,
-  messages TEXT NOT NULL DEFAULT '[]',
-  -- The newest chat message it has read.
+  kind TEXT NOT NULL,
+  chat TEXT,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  conversation_id INTEGER NOT NULL,
+  -- The newest message of its chat it has read.
   read_until INTEGER NOT NULL DEFAULT 0,
-  -- The model's context at its last step, in tokens; compacted when it gets near the model's window.
-  tokens INTEGER NOT NULL DEFAULT 0,
-  compactions INTEGER NOT NULL DEFAULT 0,
-  updated_at INTEGER NOT NULL,
-  PRIMARY KEY (agent_id, space_id, chat)
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS artifact_sessions_team ON artifact_sessions(space_id, chat) WHERE kind = 'team';
+CREATE INDEX IF NOT EXISTS artifact_sessions_mine ON artifact_sessions(space_id, user_id, updated_at);
+-- The agent's memory before pi (the AI SDK's messages, one row per chat): replaced by artifact_sessions.
+DROP TABLE IF EXISTS agent_sessions;
 CREATE INDEX IF NOT EXISTS messages_chat ON messages(space_id, item_id, created_at);
 CREATE TABLE IF NOT EXISTS form_responses (
   id TEXT PRIMARY KEY,
@@ -190,7 +196,15 @@ CREATE TABLE IF NOT EXISTS form_responses (
   if (!columns.includes('anchor')) db.exec('ALTER TABLE messages ADD COLUMN anchor TEXT')
   // What was selected, looked up in the item when it was sent (selection.ts), as JSON.
   if (!columns.includes('selection')) db.exec('ALTER TABLE messages ADD COLUMN selection TEXT')
+  // A message of a person's private session with the built-in agent (artifact_sessions), not of a chat: only they see it.
+  if (!columns.includes('session_id')) {
+    db.exec('ALTER TABLE messages ADD COLUMN session_id TEXT')
+    db.exec('CREATE INDEX IF NOT EXISTS messages_session ON messages(session_id, created_at)')
+  }
 }
+
+// A space's icon: a Lucide icon's name, or none (its initial shows).
+if (!(db.prepare('PRAGMA table_info(spaces)').all() as Array<{ name: string }>).some((c) => c.name === 'icon')) db.exec('ALTER TABLE spaces ADD COLUMN icon TEXT')
 
 // The Google account a person signs in with, once they have (one Google account per person).
 if (!(db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).some((c) => c.name === 'google_id')) {
