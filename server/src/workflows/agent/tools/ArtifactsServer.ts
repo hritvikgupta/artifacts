@@ -4,8 +4,15 @@
  */
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { type Actor } from '../../../auth.ts'
+import type { ToolImage } from './ToolAnswer.ts'
 
 export type McpTool = { name: string; description?: string; inputSchema: Record<string, unknown>; annotations?: { readOnlyHint?: boolean } }
+
+/**
+ * How long one tool call may take. The MCP SDK's own default is 60 seconds (DEFAULT_REQUEST_TIMEOUT_MSEC), which cuts a
+ * long call (a render, a big sheet) with "MCP error -32001: Request timed out".
+ */
+const CALL_TIMEOUT_MS = 10 * 60_000
 
 export class ArtifactsServer {
   /** Connects to the server as `actor`. */
@@ -28,12 +35,20 @@ export class ArtifactsServer {
     readonly guide: string,
   ) {}
 
-  /** One of its tools' answer, as text: its text parts, else its structured content as JSON. Its error is thrown. */
-  async call(name: string, args: Record<string, unknown>): Promise<string> {
-    const r = (await this.client.callTool({ name, arguments: args })) as { content?: Array<{ type: string; text?: string }>; isError?: boolean; structuredContent?: unknown }
+  /**
+   * One of its tools' answer: its text (its text parts, else its structured content as JSON) and its pictures (the
+   * screenshots render tools show, withImages in mcp/util.ts). Its error is thrown.
+   */
+  async call(name: string, args: Record<string, unknown>): Promise<{ text: string; images: ToolImage[] }> {
+    const r = (await this.client.callTool({ name, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS })) as {
+      content?: Array<{ type: string; text?: string; data?: string; mimeType?: string }>
+      isError?: boolean
+      structuredContent?: unknown
+    }
     const text = (r.content ?? []).filter((c) => c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\n')
     if (r.isError) throw new Error(text || 'The tool reported an error.')
-    return text || (r.structuredContent === undefined ? '' : JSON.stringify(r.structuredContent))
+    const images = (r.content ?? []).flatMap((c) => (c.type === 'image' && typeof c.data === 'string' && typeof c.mimeType === 'string' ? [{ data: c.data, mimeType: c.mimeType }] : []))
+    return { text: text || (r.structuredContent === undefined ? '' : JSON.stringify(r.structuredContent)), images }
   }
 
   close(): Promise<void> {

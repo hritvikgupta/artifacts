@@ -3,7 +3,11 @@
  * Artifacts (or a pause at a Human block) finds the same computer, and its Agents the same files. A row is `active` while
  * its run may still use the computer, and `released` once the run ended and the computer was deleted.
  */
+import { randomBytes } from 'node:crypto'
 import { db, now } from '../../../db.ts'
+
+// This server's id (ComputerStore.serverId): one row, made once per database.
+db.exec('CREATE TABLE IF NOT EXISTS workflow_computer_server (id TEXT NOT NULL)')
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS workflow_run_computers (
@@ -56,6 +60,25 @@ const recordOf = (r: Row): ComputerRecord => ({
 })
 
 export class ComputerStore {
+  /**
+   * This server's id, made once and kept in its database. Every computer it makes carries it (ComputerHost's
+   * SERVER_LABEL), so its sweep finds its own computers and never another server's on the same provider account (the
+   * live app and a developer's machine both make Agent37 VMs with one key).
+   */
+  static serverId(): string {
+    const row = db.prepare('SELECT id FROM workflow_computer_server LIMIT 1').get() as { id: string } | undefined
+    if (row) return row.id
+    const id = randomBytes(8).toString('hex')
+    db.prepare('INSERT INTO workflow_computer_server (id) VALUES (?)').run(id)
+    return id
+  }
+
+  /** Whether the run may still use its computer: it is kept, and neither done nor failed (running, waiting, paused). */
+  static runGoing(runId: string): boolean {
+    const row = db.prepare('SELECT status FROM workflow_runs WHERE id = ?').get(runId) as { status: string } | undefined
+    return !!row && row.status !== 'done' && row.status !== 'failed'
+  }
+
   /** The run's computer, as kept; undefined when it never had one. */
   static get(runId: string): ComputerRecord | undefined {
     const row = db.prepare('SELECT * FROM workflow_run_computers WHERE run_id = ?').get(runId) as Row | undefined

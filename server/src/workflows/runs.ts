@@ -397,8 +397,8 @@ export function resumeInterruptedRuns() {
   }
   // The computers of runs that ended while Artifacts was down (or just now, above), deleted.
   void RunComputer.releaseEnded().catch((err) => console.error('[workflow] ended runs\' computers were not deleted:', (err as Error).message))
-  // And every 10 minutes after: a computer whose delete failed (its provider did not answer) or whose run is gone (its
-  // workflow deleted) is not left running, and billing, until the next start.
+  // And every 10 minutes after: a computer whose delete failed (its provider did not answer), whose run is gone (its
+  // workflow deleted), or that was never recorded (a restart while it was being made) is not left running, and billing.
   setInterval(() => void RunComputer.releaseEnded().catch((err) => console.error('[workflow] ended runs\' computers were not deleted:', (err as Error).message)), 10 * 60_000).unref()
 }
 

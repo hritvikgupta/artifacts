@@ -13,10 +13,12 @@ import path from 'node:path'
 import type { ComputerConnection, ComputerProvider, ComputerRef, ComputerSpec } from '@parcha/agentrun-computer'
 import { DATA_DIR } from '../../../db.ts'
 import { ComputerSettings, type NetworkSetting } from './ComputerSettings.ts'
+import { ComputerStore } from './ComputerStore.ts'
 
 /** Where the Docker computer holds the run's folder (AgentRun's WORKSPACE). */
 const DOCKER_ROOT = '/workspace'
-/** The labels every run's computer carries: Artifacts', and the run's and workflow's ids. */
+/** The labels every run's computer carries: the server that made it (ComputerStore.serverId), and the run's and workflow's ids. */
+export const SERVER_LABEL = 'artifacts.server'
 export const RUN_LABEL = 'artifacts.run'
 export const WORKFLOW_LABEL = 'artifacts.workflow'
 
@@ -89,7 +91,7 @@ export class ComputerHost {
       network: o.network ?? this.settings.o.network,
       memoryMb: o.size?.memoryMb ?? this.settings.o.memoryMb,
       cpus: o.size?.cpus ?? this.settings.o.cpus,
-      labels: { [RUN_LABEL]: o.runId, [WORKFLOW_LABEL]: o.workflowId },
+      labels: { [SERVER_LABEL]: ComputerStore.serverId(), [RUN_LABEL]: o.runId, [WORKFLOW_LABEL]: o.workflowId },
       ...(folder ? { mount: { kind: 'bind' as const, path: folder } } : {}),
     }
     const refused = this.provider.check(spec)
@@ -120,6 +122,13 @@ export class ComputerHost {
     const connected = await this.provider.connect(ref)
     if (!connected.ok) throw new Error(`The workflow computer ${ref.name} could not be reached: ${connected.error.message}`)
     return connected.value
+  }
+
+  /** Every computer this server made that the provider still has, with the run each one was made for. */
+  async own(): Promise<Array<{ ref: ComputerRef; runId: string | undefined }>> {
+    const listed = await this.provider.list({ [SERVER_LABEL]: ComputerStore.serverId() })
+    if (!listed.ok) throw new Error(`The workflow computers could not be listed: ${listed.error.message}`)
+    return listed.value.map((c) => ({ ref: c.ref, runId: c.labels[RUN_LABEL] }))
   }
 
   /** The computer deleted; with Docker, the run's folder on this machine stays (a computer made again binds it). */

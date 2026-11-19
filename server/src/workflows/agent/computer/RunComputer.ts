@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import type { ToolRegistration } from '@earendil-works/pi-durable'
 import type { ExecutionEnv } from '@earendil-works/pi-durable/env'
-import type { ComputerConnection, ComputerRef } from '@parcha/agentrun-computer'
+import type { ComputerClient, ComputerConnection, ComputerRef, DaemonMethod, DaemonMethods, Result } from '@parcha/agentrun-computer'
 import { COMPUTER_SIZES, type ComputerFile, computerOf, type WorkflowComputer } from '../../../../../shared/workflow-blocks/index.ts'
 import { dataFile, dataPath } from '../../../assets/data.ts'
 import { getItem } from '../../../spaces.ts'
@@ -28,6 +28,14 @@ import type { Workspace } from './workspace.ts'
 const BASH_TIMEOUT_S = 300
 /** The most lines the folder's listing gives an Agent. */
 const LISTING_MAX = 60
+/** Daemon calls that only read (a process's output is read from an offset), so one cut by a dropped connection is sent again. */
+const REPEATABLE: ReadonlySet<DaemonMethod> = new Set<DaemonMethod>(['files.read', 'files.stat', 'files.list', 'process.read', 'process.wait', 'process.list'])
+/**
+ * A connection with no answer for this long is checked before a call that changes something is sent on it: a dropped
+ * connection answers every call at once, unsent, and such a call is never sent again (it may have run), so it goes only
+ * on a connection that answered just now.
+ */
+const IDLE_CHECK_MS = 1_000
 
 export class RunComputer {
   /** Each run's computer this process has open, by run. */
@@ -59,7 +67,7 @@ export class RunComputer {
     const open = RunComputer.live.get(runId)
     RunComputer.live.delete(runId)
     const current = await open?.catch(() => undefined)
-    await current?.connection.close().catch(() => {})
+    await current?.close()
     if (!record || record.status !== 'active') return
     const host = await ComputerHost.get().catch(() => undefined)
     if (!host || host.id !== record.provider) {
@@ -72,9 +80,27 @@ export class RunComputer {
     console.log(`[workflows] run ${runId}: its computer ${record.computerName} was deleted`)
   }
 
-  /** The computers of runs that ended while Artifacts was down, deleted (when the server starts). */
+  /**
+   * The computers of runs that have ended, deleted (when the server starts, and every 10 minutes): first those kept as
+   * active (their run ended while Artifacts was down, or their delete failed), then any other this server made whose run
+   * has ended or is gone. That second list is the provider's own, not folio.db's: a computer is kept in folio.db only once
+   * it is made, so one whose making a restart of Artifacts cut has no record, and no provider ends one by itself (Agent37
+   * has no timer). A run still going keeps every computer it has, one being made included.
+   */
   static async releaseEnded(): Promise<void> {
     for (const r of ComputerStore.ended()) await RunComputer.release(r.runId).catch((err) => console.error(`[workflows] run ${r.runId}: its computer was not deleted:`, (err as Error).message))
+    const host = await ComputerHost.get().catch(() => undefined)
+    if (!host) return
+    for (const c of await host.own()) {
+      if (c.runId && ComputerStore.runGoing(c.runId)) continue
+      try {
+        if (c.runId && /^[A-Za-z0-9_-]+$/.test(c.runId)) await host.release(c.ref, c.runId)
+        else await host.delete(c.ref)
+        console.log(`[workflows] computer ${c.ref.name} of run ${c.runId ?? '(none)'} was left behind (its run has ended or is gone), so it was deleted`)
+      } catch (err) {
+        console.error(`[workflows] computer ${c.ref.name} of run ${c.runId ?? '(none)'} was left behind and not deleted:`, (err as Error).message)
+      }
+    }
   }
 
   /** Files added to the workflow's computer: put in the computer of each of its runs going on now (new runs get them when theirs is made). */
@@ -144,14 +170,98 @@ export class RunComputer {
   readonly workspace: Workspace
   /** The whole computer (its root "/"), through its daemon: what pi's environment works on. */
   private readonly machine: Workspace
+  /** The live connection to the computer's daemon: replaced when it drops (reconnect). */
+  private current: ComputerConnection
+  /** When a call last had an answer on the connection. */
+  private answeredAt = Date.now()
+  /** A new connection being made now, so calls that find the old one dropped wait for the same one. */
+  private reconnecting: Promise<boolean> | undefined
+  /** Closed by its run's end (release): a connection that drops then is not made again. */
+  private closed = false
 
   private constructor(
     readonly record: ComputerRecord,
-    readonly connection: ComputerConnection,
+    connection: ComputerConnection,
     readonly ref: ComputerRef,
   ) {
-    this.workspace = computerWorkspace(connection.client, record.root)
-    this.machine = computerWorkspace(connection.client, '/')
+    this.current = connection
+    // Every file and process call goes through call(): on the live connection, a new one when it dropped.
+    const client: ComputerClient = { call: (method, params, options) => this.call(method, params, options), close: () => this.current.client.close() }
+    this.workspace = computerWorkspace(client, record.root)
+    this.machine = computerWorkspace(client, '/')
+  }
+
+  /** The connection to the computer's daemon now. */
+  get connection(): ComputerConnection {
+    return this.current
+  }
+
+  /** The connection closed for good, at the run's end: no call makes it again. */
+  async close(): Promise<void> {
+    this.closed = true
+    await this.reconnecting?.catch(() => false)
+    await this.current.close().catch(() => {})
+  }
+
+  /**
+   * One call to the computer's daemon. A connection can drop while the computer stays up (seen on Agent37: a run's
+   * connection, unused for 20 minutes of Wait blocks, answered "the daemon's stream ended" to the next Agent's first
+   * call), so a call that finds it dropped gets a new connection to the same computer:
+   * - a call that only reads (REPEATABLE) is sent again on the new connection;
+   * - a call that changes something (a file written, a command started) is never sent twice, as it may have run: on a
+   *   connection unused for IDLE_CHECK_MS it waits for a check of the connection first (and a new one when it dropped),
+   *   so it is sent on a live connection; one that drops while it is on its way answers as it failed.
+   */
+  private async call<M extends DaemonMethod>(method: M, params: DaemonMethods[M]['params'], options?: { signal?: AbortSignal }): Promise<Result<DaemonMethods[M]['result']>> {
+    const repeatable = REPEATABLE.has(method)
+    if (!repeatable && Date.now() - this.answeredAt > IDLE_CHECK_MS) await this.checked()
+    const on = this.current
+    const answered = await on.client.call(method, params, options)
+    if (answered.ok || answered.error.code !== 'gone') {
+      this.answeredAt = Date.now()
+      return answered
+    }
+    if (!(await this.reconnect(on, answered.error.message)) || !repeatable) return answered
+    const again = await this.current.client.call(method, params, options)
+    if (again.ok) this.answeredAt = Date.now()
+    return again
+  }
+
+  /** The connection checked (a stat of "/", which changes nothing), and replaced when it dropped. */
+  private async checked(): Promise<void> {
+    const on = this.current
+    const answered = await on.client.call('files.stat', { path: '/', follow: true })
+    if (answered.ok) this.answeredAt = Date.now()
+    else if (answered.error.code === 'gone') await this.reconnect(on, answered.error.message)
+  }
+
+  /** A new connection to the same computer in place of `dropped`; false when none could be made (the computer is gone). */
+  private reconnect(dropped: ComputerConnection, why: string): Promise<boolean> {
+    if (this.closed) return Promise.resolve(false)
+    if (this.current !== dropped) return Promise.resolve(true)
+    this.reconnecting ??= (async () => {
+      try {
+        const host = await ComputerHost.get()
+        if (!host) return false
+        const fresh = await host.connect(this.ref)
+        // The run ended while it was being made: not kept.
+        if (this.closed) {
+          await fresh.close().catch(() => {})
+          return false
+        }
+        this.current = fresh
+        this.answeredAt = Date.now()
+        await dropped.close().catch(() => {})
+        console.warn(`[workflows] run ${this.record.runId}: the connection to its computer ${this.ref.name} dropped (${why}); connected again`)
+        return true
+      } catch (err) {
+        console.error(`[workflows] run ${this.record.runId}: the connection to its computer ${this.ref.name} dropped (${why}) and could not be made again: ${(err as Error).message}`)
+        return false
+      }
+    })().finally(() => {
+      this.reconnecting = undefined
+    })
+    return this.reconnecting
   }
 
   /** The run's folder: every Agent's working directory. */

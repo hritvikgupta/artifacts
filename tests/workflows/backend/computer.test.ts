@@ -8,6 +8,9 @@
  *   bash call is answered as interrupted (pi's rule), never run again.
  * - A computer lost (its container gone) is made again for the run, its folder's files kept.
  * - When the run ends its computer is deleted, its folder with it; one a restart left behind is deleted at start.
+ * - One the provider made but folio.db never recorded (a restart while it was being made) is kept while its run goes
+ *   on and deleted once the run has ended; a computer another server made (another database, same provider) is never
+ *   touched.
  * - An Agent's tools (pi's read, write, edit and bash, as pi ships them) reach any file of the computer, which is the
  *   run's alone; a relative path starts in the run's folder. The Runs tab's record of each call is pi's own, bash's
  *   output included.
@@ -221,5 +224,65 @@ describe('a lost computer, and the end of a run', { skip }, () => {
     assert.equal(container(c.record.computerId), undefined)
     assert.equal(ComputerStore.get(runId)!.status, 'released')
     assert.equal(ComputerStore.get('run_shared')!.status, 'active')
+  })
+
+  test('one made but never recorded (a restart while it was being made) is kept while its run goes on, deleted once it ended', async () => {
+    const runId = 'run_unrecorded'
+    db.prepare("INSERT INTO workflow_runs (id, item_id, status, started_by, started_at) VALUES (?, 'wf_1', 'running', 'test', 1)").run(runId)
+    // Made by the provider, with no record in folio.db: what a restart between the two leaves.
+    const { ref } = await host!.create({ runId, workflowId: 'wf_1', generation: 1 })
+    assert.equal(ComputerStore.get(runId), undefined)
+    assert.equal(container(ref.id)!.Config.Labels['artifacts.server'], ComputerStore.serverId())
+    await RunComputer.releaseEnded()
+    assert.equal(container(ref.id)?.State.Running, true)
+    db.prepare("UPDATE workflow_runs SET status = 'failed', ended_at = 2 WHERE id = ?").run(runId)
+    await RunComputer.releaseEnded()
+    assert.equal(container(ref.id), undefined)
+    assert.equal(fs.existsSync(host!.folderOf(runId)), false)
+  })
+
+  test("a computer another server made (another database on the same provider) is never touched", async () => {
+    const mine = ComputerStore.serverId()
+    db.prepare('UPDATE workflow_computer_server SET id = ?').run('another-server')
+    const { ref } = await host!.create({ runId: 'run_theirs', workflowId: 'wf_1', generation: 1 })
+    db.prepare('UPDATE workflow_computer_server SET id = ?').run(mine)
+    try {
+      // Its run is not in this database, which to this server is a run that is gone: still not its computer to delete.
+      await RunComputer.releaseEnded()
+      assert.equal(container(ref.id)?.State.Running, true)
+    } finally {
+      await host!.release(ref, 'run_theirs')
+    }
+  })
+})
+
+describe('a connection that drops while the computer stays up', { skip }, () => {
+  test('is made again to the same computer: a read is sent again, a command waits for the check and runs once; none after the run ends', async () => {
+    const runId = 'run_dropped'
+    made.push(runId)
+    const c = (await RunComputer.for({ runId, workflowId: 'wf_1' }))!
+    await c.workspace.write('before.txt', 'written before the drop')
+    // The connection drops (its stream ends); the computer stays up.
+    const first = c.connection
+    first.client.close()
+    assert.equal(Buffer.from(await c.workspace.read('before.txt')).toString(), 'written before the drop')
+    assert.notEqual(c.connection, first)
+    // Dropped again, and unused past the check's wait: a command goes on a new connection, and runs once.
+    const second = c.connection
+    second.client.close()
+    await new Promise((ok) => setTimeout(ok, 1_100))
+    const ran = await c.workspace.exec(['sh', '-c', 'echo ran >> runs.txt; cat runs.txt'], { env: { PATH: '/usr/local/bin:/usr/bin:/bin' }, timeoutMs: 30_000 })
+    assert.equal(ran.code, 0)
+    assert.equal(Buffer.from(ran.stdout).toString(), 'ran\n')
+    assert.notEqual(c.connection, second)
+    // The same computer all along: not made again.
+    assert.equal(ComputerStore.get(runId)!.generation, 1)
+    assert.equal(ComputerStore.get(runId)!.computerId, c.record.computerId)
+    assert.equal(container(c.record.computerId)?.State.Running, true)
+    // The run ends: its computer deleted, and a call after it makes no connection again.
+    await RunComputer.release(runId)
+    const closed = c.connection
+    await assert.rejects(c.workspace.read('before.txt'))
+    assert.equal(c.connection, closed)
   })
 })

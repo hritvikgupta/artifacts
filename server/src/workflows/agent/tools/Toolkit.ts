@@ -25,6 +25,7 @@ import { appsForAgent, appsOwner, executeTool, searchTools, toolSchemas } from '
 import { type Picks } from '../../app-pickers.ts'
 import type { AgentTool } from './AgentTool.ts'
 import { ArtifactsServer, type McpTool } from './ArtifactsServer.ts'
+import { ToolAnswer } from './ToolAnswer.ts'
 
 /** What an Agent wrote in a try: the items it changed, those of them it made, and when the try started (an item made after is "created"). */
 export type ToolkitWrites = { startedAt: number; touched: string[]; made: string[] }
@@ -154,7 +155,7 @@ export class Toolkit {
         const target = typeof args.item_id === 'string' ? args.item_id : undefined
         if (!readOnly && target && !this.allowed.has(target))
           throw new Error(`${t.name} would change item ${target}, which is not one of this step's artifacts. This step writes only to: ${yours().join(', ') || 'nothing'}.`)
-        const result = await this.server.call(t.name, args)
+        const { text: result, images } = await this.server.call(t.name, args)
         if (!readOnly) {
           // The item it changed, or the one it made (create_ tools answer with its item_id).
           const id = target ?? /"item_id"\s*:\s*"([^"]+)"/.exec(result)?.[1]
@@ -164,7 +165,8 @@ export class Toolkit {
             if (!target) this.made.add(id)
           }
         }
-        return result
+        // A render tool's screenshots go to the model beside its text (BlockRun.answerOf), as view_file's picture does.
+        return images.length ? new ToolAnswer(result, images) : result
       },
     }
   }
