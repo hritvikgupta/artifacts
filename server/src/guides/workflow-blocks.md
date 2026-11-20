@@ -74,9 +74,17 @@ again later, less often; after 100 failed checks it is switched off until the wo
 **Agent** (`agent`). One step done by Artifacts' workflow agent. Its base prompt is fixed: it works on
 its own and never asks anyone, it is connected to Artifacts' tools and their guide, and it has
 Artifacts' own built-in skills (internal: not picked, not shown to people). You write only its task.
-- `task`: the instruction, in plain words: what to do, and what to answer. What reached the block (the
-  event that started the run, and every earlier block's answer on its path) is given to it by itself,
-  under each block's name. A tag (`<start.since>`) may still point at one value.
+- `task`: the instruction, in plain words: what to do, and what to answer. No tags in it: what it works
+  on reaches it through `inputs`, or by itself, and the task names it.
+- `inputs`: what the step is given from the run, chosen from what its task works on:
+  - Certain values (a lead's number, a draft's subject and body, a date): one row each,
+    `{ "name": "lead_number", "type": "number", "value": "<start.lead_number>" }` (types `string`,
+    `number`, `boolean`, `object`, `array`, `file[]`), and the task names them ("the lead whose number
+    is lead_number"). The step then gets only these rows, as JSON, so list every value its task needs.
+  - Whole earlier answers (all the rows a step read, what every step before it found): no rows. The
+    step gets the event that started the run and every earlier block's answer on its path, under each
+    block's name, and the task names the block ("the deals Read Deals listed").
+  In an `add` or `edit` it is one of the block's fields: `"inputs": { "task": "…", "inputs": [ … ] }`.
 - `artifacts`: what the step creates or updates in the space: `[{ "action": "create", "kind": "report" },
   { "action": "update", "itemId": "dt_…" }]`, kinds as `workflow_blocks` lists them (`artifact_kinds`).
   It reads any item of the space and writes only these: a call that would change another item is

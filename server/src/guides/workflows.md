@@ -76,7 +76,8 @@ in it), set through `create_workflow`'s and `edit_workflow`'s `computer`.
   { "operation_type": "add", "block_id": "read-deals", "params": {
       "type": "agent", "name": "Read Deals",
       "inputs": {
-        "task": "Read every row of the deals spreadsheet and list the deals changed since <start.since>, with stage and amount.",
+        "task": "Read every row of the deals spreadsheet and list the deals changed since the date in since, with stage and amount.",
+        "inputs": [{ "name": "since", "type": "string", "value": "<start.since>" }],
         "responseFormat": { "type": "object",
           "properties": {
             "open": { "type": "number", "description": "How many changed deals are open; 0 when none" },
@@ -93,7 +94,7 @@ in it), set through `create_workflow`'s and `edit_workflow`'s `computer`.
       "connections": { "if": "write-digest", "else": "no-deals" } } },
   { "operation_type": "add", "block_id": "write-digest", "params": {
       "type": "agent", "name": "Write Digest",
-      "inputs": { "task": "Write this week's pipeline digest from the changed deals: totals by stage and the five biggest.",
+      "inputs": { "task": "Write this week's pipeline digest from the changed deals Read Deals listed: totals by stage and the five biggest.",
         "artifacts": [{ "action": "update", "itemId": "rp_…" }] } } },
   { "operation_type": "add", "block_id": "no-deals", "params": {
       "type": "response", "name": "No Deals",
@@ -117,7 +118,8 @@ An App block that starts the run on an event:
 - **add**: `block_id` is the new block's id (lowercase letters, digits, `-`). `params`: `type`,
   `name` (what people see and what tags read), `inputs` (fields by id, as `workflow_blocks` lists
   them; the rest keep their defaults), `connections`, and `errorEnabled`, `enabled`, `position` when
-  needed. Blocks without a position are laid out left to right for you.
+  needed. Blocks without a position are laid out left to right for you. An Agent's own Inputs field
+  is `inputs` among them, as Read Deals has above (guide topic "workflow-blocks", Agent).
 - An App block's `event` is a slug from `app_events`, its settings in `eventConfig` (a required one
   missing is refused). The event's fields become the block's outputs by themselves.
 - **edit**: `{"inputs": {"temperature": 0.5}}`, NOT `{"subBlocks": …}`; the inputs given are set,

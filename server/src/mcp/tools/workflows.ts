@@ -64,7 +64,7 @@ const operation = z.object({
         'For edit: {"inputs": {"temperature": 0.5}} NOT {"subBlocks": {"temperature": {"value": 0.5}}}; also "name", "enabled", "errorEnabled", "connections" (replaces all of this block\'s outgoing connections), "removeEdges": [{"targetBlockId": "x", "sourceHandle": "source"}].\n' +
         'For delete: omit params (its edges go with it).\n' +
         'An App block\'s "app" is a Tool kit app (gmail, google-sheets, slack, hubspot…) or an integration (postgresql, mysql, mongodb, snowflake, s3, dynamodb, http, wikipedia…: integration_list lists them all). An app\'s event is one of app_events\' slugs, its settings in "eventConfig"; its fields are filled in for you. An integration has no event: its App block only gives the Agents it is connected to its tools.\n' +
-        'inputs are the block\'s fields by id (workflow_blocks lists them). connections map a handle to a target block id, {"block": id}, or a list of those: "source" (or "success") when the block worked; "error" when it failed (needs "errorEnabled": true); a Condition\'s "if", "else-if-0", "else-if-1"…, "else"; a Router\'s "route-0", "route-1"… (in the order of its routes).',
+        'inputs are the block\'s fields by id (workflow_blocks lists them); an Agent\'s own Inputs field is "inputs" among them ([{"name", "type", "value"}], the values its task works on). connections map a handle to a target block id, {"block": id}, or a list of those: "source" (or "success") when the block worked; "error" when it failed (needs "errorEnabled": true); a Condition\'s "if", "else-if-0", "else-if-1"…, "else"; a Router\'s "route-0", "route-1"… (in the order of its routes).',
     ),
 })
 const variableOperation = z.object({

@@ -43,7 +43,8 @@ export const AgentBlock: BlockConfig = {
   longDescription:
     'The Agent does one step of the workflow on its own: it gets the task, what reached it (the event that started the run, the answers of the blocks before it), the tools of the App blocks connected to it, web search, Artifacts, and the run\'s VM when the server has a VM service (read, write, edit and bash in a Linux machine shared by every Agent of the run, with the workflow\'s Data files in files/). It creates or updates the artifacts picked here (a report, a sheet, a database…), and answers with what it made, in the Response Format\'s fields if one is set.',
   bestPractices: `
-  - Task: only the instruction, in plain words. What the blocks before it give reaches the agent by itself; a tag such as <gmail.subject> is still allowed to point at one field.
+  - Task: only the instruction, in plain words, with no tags in it: it names what it works on (a value of its Inputs by name, or an earlier block by its name).
+  - Inputs, chosen from what the task works on: certain values (a lead's number, a draft's subject and body) are one row each, a name and the value (e.g. lead_number = <start.lead_number>), and the agent then gets only these rows, so list every value the task needs; whole earlier answers (all the rows a step read, what every step before it found) need no rows: with none the agent gets the event and every earlier answer.
   - Artifacts: pick what this step creates or updates. The agent reads any item of the space and writes only these.
   - Apps: connect an App block to the Agent; the Agent gets that app's tools. Without one it has no apps.
   - Files to work on (a CSV, a spreadsheet): the person's Data files, set on the workflow's VM (computer.files), are in files/ of the run's folder; name them in the task by that path (files/orders.csv).
@@ -62,14 +63,14 @@ export const AgentBlock: BlockConfig = {
       required: true,
       rows: 6,
       placeholder: 'What this step does, in plain words. E.g. "Go through every row of the deals sheet and write a pipeline report: totals by stage, the five biggest deals, and deals with no activity in 30 days."',
-      description: 'Only the instruction. What the blocks before it give reaches the agent by itself: what its Inputs name, or, with none, the event and every earlier answer.',
+      description: 'Only the instruction, with no tags in it: it names what it works on, a value of its Inputs by name or an earlier block by its name. What the blocks before it give reaches the agent by itself: what its Inputs name, or, with none, the event and every earlier answer.',
     },
     {
       id: 'inputs',
       title: 'Inputs',
       type: 'response-format',
       description:
-        "What this step is given from the run, as AgentRun gives an agent node its state: each input a name and its value, usually one earlier answer's field (e.g. <readtheleads.leads>). The agent gets only these, as JSON. With none, it gets the event and every earlier step's answer.",
+        "What this step is given from the run, as AgentRun gives an agent node its state: each input a name and its value, usually one earlier answer's field (e.g. <readtheleads.leads>). The agent gets only these, as JSON. With none, it gets the event and every earlier step's answer. Name the values the task works on here when it works on certain ones (a lead's number, a draft's subject and body), every one it needs; leave it empty when it works on whole earlier answers.",
     },
     {
       id: 'artifacts',
