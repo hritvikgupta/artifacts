@@ -1,0 +1,470 @@
+{
+ "slug": "legal-research-precedents-and-analyses",
+ "title": "Legal research — precedents and analyses",
+ "description": "Given a legal question, searches DuckDuckGo for precedents, statutes and commentary, then writes a cited research memorandum as a new document in this space for a qualified reviewer. A first-pass research aid for legal work, not legal advice.",
+ "area": "legal",
+ "roles": [
+  "lawyer",
+  "paralegal",
+  "judicial-law-clerk",
+  "compliance-manager"
+ ],
+ "apps": [
+  "duckduckgo"
+ ],
+ "workflow": {
+  "description": "Given a legal question, searches DuckDuckGo for precedents, statutes and commentary, then writes a cited research memorandum as a new document in this space for a qualified reviewer. A first-pass research aid for legal work, not legal advice.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "question",
+        "type": "string",
+        "description": "The legal question to research, in plain words",
+        "value": ""
+       },
+       {
+        "name": "jurisdiction",
+        "type": "string",
+        "description": "Jurisdiction or forum if relevant, e.g. 'US federal', 'California', 'EU'; leave empty if any",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "ddg": {
+    "id": "ddg",
+    "type": "app",
+    "name": "DuckDuckGo",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "duckduckgo"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "research": {
+    "id": "research",
+    "type": "agent",
+    "name": "Research Precedents",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You are a legal research assistant. Research the legal question given by the run input named question, in the jurisdiction given by jurisdiction (if empty, cover the most relevant US federal and leading state authorities and say so).\n\nMethod:\n1. Using the DuckDuckGo tools (duckduckgo_search via integration_run; see the duckduckgo guide with integration_tool_schemas if needed), run several searches with different phrasings: the question as asked; 'case law' and 'precedent' plus the key terms; 'statute' or 'regulation' plus the key terms where relevant; and 'analysis' or 'commentary' plus the key terms. Vary the queries; do not stop at the first result.\n2. From each useful result, record: title, URL, source (the site or publication), the type (case / statute / regulation / article or commentary / other), a one- to three-sentence summary of what it says, and why it is relevant to the question. Note the jurisdiction and date when they are visible.\n3. Be strictly honest about coverage: DuckDuckGo instant answers are limited. If results are thin, conflicting or missing, say so explicitly in gaps; never invent a citation, a case name, a docket number, a holding or a URL. Every item in findings must come from an actual search result you saw; if you cannot verify something, leave it out.\n4. Do not give legal advice or a final conclusion; this is research for a lawyer to review. Flag anything that looks jurisdiction-dependent or time-sensitive.\n\nAnswer only with the response format."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "question",
+        "type": "string",
+        "value": "<start.question>"
+       },
+       {
+        "name": "jurisdiction",
+        "type": "string",
+        "value": "<start.jurisdiction>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "question": {
+         "type": "string",
+         "description": "The legal question as given"
+        },
+        "jurisdiction": {
+         "type": "string",
+         "description": "The jurisdiction researched, or 'unspecified'"
+        },
+        "search_queries": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "The queries actually run"
+        },
+        "findings": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           },
+           "url": {
+            "type": "string"
+           },
+           "source": {
+            "type": "string",
+            "description": "Site or publication the result came from"
+           },
+           "type": {
+            "type": "string",
+            "enum": [
+             "case",
+             "statute",
+             "regulation",
+             "article",
+             "commentary",
+             "other"
+            ]
+           },
+           "summary": {
+            "type": "string",
+            "description": "What it says, in one to three sentences"
+           },
+           "relevance": {
+            "type": "string",
+            "description": "Why it bears on the question"
+           },
+           "date": {
+            "type": "string",
+            "description": "Date of the authority if visible, else ''"
+           }
+          },
+          "required": [
+           "title",
+           "url",
+           "source",
+           "type",
+           "summary",
+           "relevance",
+           "date"
+          ],
+          "additionalProperties": false
+         },
+         "description": "Authorities and analyses found, best first; empty only if nothing usable was found"
+        },
+        "gaps": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "What could not be found, could not be verified, or is uncertain; empty if none"
+        }
+       },
+       "required": [
+        "question",
+        "jurisdiction",
+        "search_queries",
+        "findings",
+        "gaps"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "write-memo": {
+    "id": "write-memo",
+    "type": "agent",
+    "name": "Write Research Memo",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Write a legal research memorandum from the findings the Research Precedents step produced (the question, jurisdiction, search queries, findings and gaps), and create it as a new document in this space titled 'Legal research — ' followed by a short form of the question.\n\nThe memo must contain, in this order:\n1. Title and date line, and the question presented.\n2. Short answer: a cautious, plain-English digest of what the authorities suggest, with the caveat that it is a first-pass research aid, not legal advice, and must be reviewed by a qualified attorney before reliance.\n3. Authorities found: a numbered list; for each, the title linked by URL, the source, type, date if known, a one-to-three sentence summary, and why it matters. Group by type (Cases, Statutes and regulations, Articles and commentary) when there is more than one type.\n4. Analysis: how the findings bear on the question, noting conflicts, jurisdiction limits and what is unsettled.\n5. Gaps and limits: what could not be found or verified, stated plainly; never fill gaps with invented citations.\n6. Search log: the queries that were run.\n7. Review note: one line asking the reviewing lawyer to verify every citation against the original source before relying on it.\n\nUse only the findings from the Research Precedents step; do not add authorities that were not found. Format the document with clear headings. After creating it, answer with the response format."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "create",
+        "kind": "doc"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string",
+         "description": "Title of the document created"
+        },
+        "document_id": {
+         "type": "string",
+         "description": "The id of the created document, or '' if unknown"
+        },
+        "summary": {
+         "type": "string",
+         "description": "Two or three sentences on what the memo concludes and what is uncertain"
+        }
+       },
+       "required": [
+        "title",
+        "document_id",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "question",
+        "type": "string",
+        "value": "<start.question>"
+       },
+       {
+        "name": "memo_title",
+        "type": "string",
+        "value": "<writeresearchmemo.title>"
+       },
+       {
+        "name": "memo_summary",
+        "type": "string",
+        "value": "<writeresearchmemo.summary>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_OcNw9ygM",
+    "source": "ddg",
+    "target": "research",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_hG2dp9jh",
+    "source": "research",
+    "target": "write-memo",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_qLBmyAtn",
+    "source": "write-memo",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_ims7J6Ko",
+    "source": "start",
+    "target": "research",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

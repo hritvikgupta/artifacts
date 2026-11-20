@@ -1,0 +1,354 @@
+{
+ "slug": "weekly-forecast-refresh-salesforce-google-sheets",
+ "title": "Weekly forecast refresh — Salesforce → Google Sheets",
+ "description": "Pulls open opportunities from Salesforce on a weekly schedule and refreshes the Google Sheets spreadsheet ops uses for weekly forecasting, stamping it with the last-updated time. It keeps the ops forecast sheet current without manual copy-paste so sales leadership sees fresh pipeline numbers each week.",
+ "area": "sales",
+ "roles": [
+  "sales-manager",
+  "account-executive",
+  "sales-engineer",
+  "technical-sales-representative"
+ ],
+ "apps": [
+  "salesforce",
+  "google-sheets"
+ ],
+ "workflow": {
+  "description": "Pulls open opportunities from Salesforce on a weekly schedule and refreshes the Google Sheets spreadsheet ops uses for weekly forecasting, stamping it with the last-updated time. It keeps the ops forecast sheet current without manual copy-paste so sales leadership sees fresh pipeline numbers each week.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "07:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "salesforce": {
+    "id": "salesforce",
+    "type": "app",
+    "name": "Salesforce",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "salesforce"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "sheets": {
+    "id": "sheets",
+    "type": "app",
+    "name": "Google Sheets",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "google-sheets"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "refresh-forecast": {
+    "id": "refresh-forecast",
+    "type": "agent",
+    "name": "Refresh forecast",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Refresh the ops weekly forecasting spreadsheet in Google Sheets from Salesforce.\n\n1. Find the spreadsheet ops uses for weekly forecasting: use the Google Sheets/Drive search tools to find a spreadsheet whose name suggests weekly forecasting (e.g. contains 'forecast'). If none or several match, pick the best match by name and say which you used in your answer; if you cannot find it, stop and say so plainly.\n2. Pull all open opportunities from Salesforce with a SOQL query via the Salesforce tools: Id, Name, Account.Name, Amount, CloseDate, StageName, Probability, ForecastCategory, Owner.Name. Do not include closed-won or closed-lost opportunities unless the sheet clearly has a section for them; otherwise open pipeline only.\n3. Read the spreadsheet's forecast tab(s) first to learn the existing layout, headers and any formulas. Refresh the data rows in place: keep the sheet's structure, headers, formatting and formulas intact; replace stale opportunity rows with the current Salesforce data (clear the old data range before writing the new rows). Do not delete anything outside the data area (titles, notes, totals rows, formulas).\n4. Write a \"Last updated\" note: set a clearly labeled cell (e.g. a \"Last updated:\" cell near the top of the sheet) to the current UTC date and time in YYYY-MM-DD HH:MM UTC, or update it if it already exists. If the sheet has a dedicated notes/metadata area, put it there.\n5. Answer with: the spreadsheet name and id used, how many opportunities were written, the tab(s) updated, and the exact timestamp you stamped. If anything was ambiguous or skipped, say so plainly — never invent numbers."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "spreadsheet": {
+         "type": "string",
+         "description": "Name (and id) of the spreadsheet that was updated"
+        },
+        "opportunities_written": {
+         "type": "number",
+         "description": "How many opportunity rows were written; 0 if none"
+        },
+        "tabs_updated": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Names of the tabs updated"
+        },
+        "last_updated": {
+         "type": "string",
+         "description": "The exact timestamp written to the sheet, YYYY-MM-DD HH:MM UTC"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything ambiguous, skipped or worth flagging; empty string if none"
+        }
+       },
+       "required": [
+        "spreadsheet",
+        "opportunities_written",
+        "tabs_updated",
+        "last_updated",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "summary": {
+    "id": "summary",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "spreadsheet",
+        "type": "string",
+        "value": "<refreshforecast.spreadsheet>"
+       },
+       {
+        "name": "opportunities_written",
+        "type": "number",
+        "value": "<refreshforecast.opportunities_written>"
+       },
+       {
+        "name": "tabs_updated",
+        "type": "array",
+        "value": "<refreshforecast.tabs_updated>"
+       },
+       {
+        "name": "last_updated",
+        "type": "string",
+        "value": "<refreshforecast.last_updated>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<refreshforecast.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_byc35V3E",
+    "source": "salesforce",
+    "target": "refresh-forecast",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_2mTGScnv",
+    "source": "sheets",
+    "target": "refresh-forecast",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_SyX5_G-e",
+    "source": "refresh-forecast",
+    "target": "summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_ERqsFiTz",
+    "source": "start",
+    "target": "refresh-forecast",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

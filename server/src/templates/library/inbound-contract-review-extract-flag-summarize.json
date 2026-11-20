@@ -1,0 +1,580 @@
+{
+ "slug": "inbound-contract-review-extract-flag-summarize",
+ "title": "Inbound contract review — extract, flag, summarize",
+ "description": "Watches the Outlook inbox for inbound contracts and amendments, extracts the payment, liability, termination and renewal clauses and flags deviations from Northwind's standard terms. Sends an internal email with a summary and a red-flag list to the configured reviewer.",
+ "area": "legal",
+ "roles": [
+  "lawyer",
+  "paralegal",
+  "legal-secretary",
+  "compliance-manager"
+ ],
+ "apps": [
+  "outlook"
+ ],
+ "workflow": {
+  "description": "Watches the Outlook inbox for inbound contracts and amendments, extracts the payment, liability, termination and renewal clauses and flags deviations from Northwind's standard terms. Sends an internal email with a summary and a red-flag list to the configured reviewer.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "outlook": {
+    "id": "outlook",
+    "type": "app",
+    "name": "Outlook",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "outlook"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": "OUTLOOK_MESSAGE_TRIGGER"
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": [
+       {
+        "name": "event_type",
+        "type": "string",
+        "description": "Type of event"
+       },
+       {
+        "name": "id",
+        "type": "string",
+        "description": "The unique identifier for the message"
+       },
+       {
+        "name": "message",
+        "type": "object",
+        "description": "Deprecated Outlook message field. Use `outlook_message` instead."
+       },
+       {
+        "name": "outlook_message",
+        "type": "object",
+        "description": "Outlook message fields supplied with this event, when available. The full body is not included. To retrieve the full message or when this field is absent, call `OUTLOOK_GET_MESSAGE` with this event's `id`."
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "triage": {
+    "id": "triage",
+    "type": "agent",
+    "name": "Review Contract",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You are reviewing inbound email for Northwind's legal/deals team. An Outlook message triggered this run (when run by hand, search the mailbox for the newest message that looks like a contract or amendment and review that one).\n\nDecide whether the message is (or carries) a contract or contract amendment. If it is not, set is_contract=false and leave the rest as short 'not applicable' values.\n\nIf it is one:\n1. Identify the counterparty, the document type (new contract / amendment / renewal / other) and the deal context from the email and any attachments (read the attachments, including PDFs and Word documents).\n2. Extract these clauses verbatim or near-verbatim: payment terms, liability (cap, indemnities, exclusions), termination (notice period, for-cause rights, fees), renewal (auto-renewal, notice to renew/terminate, term length).\n3. Compare each against Northwind's standard terms below. For each deviation, state what the draft says, what the standard says, and the risk (high/medium/low). If the standard terms are not configured (they say NOT SET), set each deviation's status to 'not assessed — standard terms not configured' and say so in the summary instead of inventing standards.\n4. Produce a short plain-English summary (5-8 sentences) and a red-flag list: the specific clauses a lawyer must look at, ordered by severity.\n\nNorthwind standard terms (from the workflow variable):\n<variable.standard_terms>\n\nAnswer only with the response format. Do not send any email; a later step does that."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "is_contract": {
+         "type": "boolean",
+         "description": "true if the message is or carries a contract or amendment"
+        },
+        "counterparty": {
+         "type": "string",
+         "description": "The other party, or '' if unknown/not a contract"
+        },
+        "document_type": {
+         "type": "string",
+         "description": "new contract | amendment | renewal | other | not a contract"
+        },
+        "summary": {
+         "type": "string",
+         "description": "Plain-English summary of the deal and the document"
+        },
+        "clauses": {
+         "type": "object",
+         "properties": {
+          "payment_terms": {
+           "type": "string",
+           "description": "What the draft says on payment; 'not present' if absent"
+          },
+          "liability": {
+           "type": "string",
+           "description": "Liability cap, indemnities, exclusions as written"
+          },
+          "termination": {
+           "type": "string",
+           "description": "Termination rights and notice as written"
+          },
+          "renewal": {
+           "type": "string",
+           "description": "Renewal/auto-renewal mechanics as written"
+          }
+         },
+         "required": [
+          "payment_terms",
+          "liability",
+          "termination",
+          "renewal"
+         ],
+         "additionalProperties": false
+        },
+        "deviations": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "clause": {
+            "type": "string"
+           },
+           "draft": {
+            "type": "string"
+           },
+           "standard": {
+            "type": "string"
+           },
+           "risk": {
+            "type": "string",
+            "enum": [
+             "high",
+             "medium",
+             "low",
+             "not assessed"
+            ]
+           }
+          },
+          "required": [
+           "clause",
+           "draft",
+           "standard",
+           "risk"
+          ],
+          "additionalProperties": false
+         },
+         "description": "Deviations from standard terms, worst first; empty if none found or standards not configured"
+        },
+        "red_flags": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "The specific points a lawyer must look at, worst first; empty when none"
+        }
+       },
+       "required": [
+        "is_contract",
+        "counterparty",
+        "document_type",
+        "summary",
+        "clauses",
+        "deviations",
+        "red_flags"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "is-contract": {
+    "id": "is-contract",
+    "type": "condition",
+    "name": "Is a contract?",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<reviewcontract.is_contract> === true",
+        "id": "is-contract-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "is-contract-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "send-summary": {
+    "id": "send-summary",
+    "type": "agent",
+    "name": "Send Internal Summary",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Send the internal contract-review summary by email using Outlook.\n\nRecipient: the address in <variable.internal_recipient>. If that value is empty, do NOT send anything; answer sent=false, recipient='', subject='' and note='internal_recipient is not configured — set it in the workflow variables'.\n\nDo not send to the counterparty or any external address. Do not guess an address.\n\nThe email:\n- To: <variable.internal_recipient>\n- Subject: 'Contract review — <reviewcontract.counterparty> — <reviewcontract.document_type>'\n- Body (plain text): the summary, then the four clauses (payment terms, liability, termination, renewal), then the deviations from standard terms (or 'standard terms not configured / no deviations found'), then the red-flag list as bullets. End with: 'Prepared by the contract intake workflow. Draft for internal review — not legal advice.'\n\nYou have the reviewer's findings from the previous step (summary, clauses, deviations, red_flags). After sending, answer with sent=true, the recipient and the subject. If sending fails, answer sent=false with the error in note."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "additionalProperties": false,
+       "properties": {
+        "note": {
+         "description": "Why not sent, or confirmation detail",
+         "type": "string"
+        },
+        "recipient": {
+         "type": "string"
+        },
+        "sent": {
+         "type": "boolean"
+        },
+        "subject": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "sent",
+        "recipient",
+        "subject",
+        "note"
+       ],
+       "type": "object"
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "sent",
+        "type": "boolean",
+        "value": "<sendinternalsummary.sent>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<reviewcontract.summary>"
+       },
+       {
+        "name": "red_flags",
+        "type": "array",
+        "value": "<reviewcontract.red_flags>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "not-contract": {
+    "id": "not-contract",
+    "type": "response",
+    "name": "Not a Contract",
+    "position": {
+     "x": 1080,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "sent",
+        "type": "boolean",
+        "value": "false"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "Not a contract or amendment; no review performed."
+       },
+       {
+        "name": "red_flags",
+        "type": "array",
+        "value": "[]"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_j3x4tA3v",
+    "source": "triage",
+    "target": "is-contract",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_wZNnSaRX",
+    "source": "is-contract",
+    "target": "send-summary",
+    "sourceHandle": "condition-is-contract-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_09tX9bjH",
+    "source": "is-contract",
+    "target": "not-contract",
+    "sourceHandle": "condition-is-contract-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_3J4KDAee",
+    "source": "send-summary",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Dlsi9DOr",
+    "source": "outlook",
+    "target": "triage",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_w4NhqkEl",
+    "source": "outlook",
+    "target": "send-summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-hw2uxii_": {
+    "id": "var-hw2uxii_",
+    "name": "standard_terms",
+    "type": "plain",
+    "value": "NOT SET — paste Northwind's standard contract terms here (payment terms, liability cap, termination notice, renewal mechanics). Until set, the workflow extracts clauses and reports deviations as 'not assessed — standard terms not configured'."
+   },
+   "var-xyeciygu": {
+    "id": "var-xyeciygu",
+    "name": "internal_recipient",
+    "type": "plain",
+    "value": ""
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

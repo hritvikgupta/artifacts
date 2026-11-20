@@ -7,6 +7,8 @@ import { LandingPage } from '@/pages/LandingPage'
 // The landing page comes in the first download; the app's pages (and their editors) load when opened.
 const PricingPage = lazy(() => import('@/pages/PricingPage').then((m) => ({ default: m.PricingPage })))
 const ExamplesPage = lazy(() => import('@/pages/ExamplesPage').then((m) => ({ default: m.ExamplesPage })))
+const TemplatesPage = lazy(() => import('@/pages/TemplatesPage').then((m) => ({ default: m.TemplatesPage })))
+const TemplatePage = lazy(() => import('@/pages/TemplatesPage').then((m) => ({ default: m.TemplatePage })))
 const RolesPage = lazy(() => import('@/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
 const RolePage = lazy(() => import('@/pages/RolePage').then((m) => ({ default: m.RolePage })))
 const IndustryPage = lazy(() => import('@/pages/IndustryPage').then((m) => ({ default: m.IndustryPage })))
@@ -56,6 +58,8 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/examples" element={<ExamplesPage />} />
+        <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/templates/:slug" element={<TemplatePage />} />
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/roles/:slug" element={<RolePage />} />
         <Route path="/industries/:slug" element={<IndustryPage />} />

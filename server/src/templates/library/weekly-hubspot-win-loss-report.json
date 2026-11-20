@@ -1,0 +1,264 @@
+{
+ "slug": "weekly-hubspot-win-loss-report",
+ "title": "Weekly HubSpot win/loss report",
+ "description": "Pulls the week's closed won and closed lost deals from HubSpot, analyzes win/loss patterns (deal size, industry, sales cycle length and objections) and writes a report with actionable recommendations. For sales leadership and reps who want a weekly read on what to change in how they qualify, position and close deals.",
+ "area": "sales",
+ "roles": [
+  "sales-manager",
+  "account-executive"
+ ],
+ "apps": [
+  "hubspot"
+ ],
+ "workflow": {
+  "description": "Pulls the week's closed won and closed lost deals from HubSpot, analyzes win/loss patterns (deal size, industry, sales cycle length and objections) and writes a report with actionable recommendations. For sales leadership and reps who want a weekly read on what to change in how they qualify, position and close deals.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "week_ending",
+        "type": "string",
+        "description": "Optional: the date the report should cover up to (YYYY-MM-DD). Leave empty to use today.",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "hubspot": {
+    "id": "hubspot",
+    "type": "app",
+    "name": "HubSpot",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "hubspot"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "analyze-deals": {
+    "id": "analyze-deals",
+    "type": "agent",
+    "name": "Analyze closed deals",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Pull every HubSpot deal closed in the last 7 days (both closed won and closed lost) using the HubSpot tools: for each deal get its name, amount, close date, create date, pipeline and stage, industry/industry-like properties of the associated company, the deal owner, and the loss reason / closed-lost reason and any notes or objections recorded on the deal. If HubSpot custom properties differ, discover them via the tools rather than guessing. Then analyze the week's closed deals as a group and against a longer recent baseline if the tools allow (e.g. the trailing 90 days of closed deals): compare wins vs losses on deal size, industry, sales cycle length (create date to close date), and objections/loss reasons. Identify the patterns that separate wins from losses and turn them into specific, actionable recommendations for the sales team (what to change in qualification, positioning, pricing, follow-up). Write the result as a report in this space: title 'Weekly win/loss report — <week ending date>', with an executive summary, the numbers (counts, win rate, average deal size won vs lost, average cycle length won vs lost), breakdowns by industry and by deal size band, the top objections and where they show up, and a short list of concrete recommended changes. Be explicit about sample size and data gaps; never invent deals or numbers — if a field is missing, say so. Return a short summary of the report and its id."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "create",
+        "kind": "report"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "summary": {
+    "id": "summary",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<analyzecloseddeals.content>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_YySHj1Gy",
+    "source": "hubspot",
+    "target": "analyze-deals",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_kM5g866k",
+    "source": "analyze-deals",
+    "target": "summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_2Tq8-UzF",
+    "source": "start",
+    "target": "analyze-deals",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

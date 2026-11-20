@@ -1,0 +1,571 @@
+{
+ "slug": "a-r-a-p-aging-summaries-details-and-review-flags",
+ "title": "A/R & A/P aging — summaries, details and review flags",
+ "description": "Runs A/R and A/P aging summaries and line-item details from QuickBooks on a schedule, using approved aging controls (30-day due-date buckets, Report_Date aging, control totals that must tie), with optional customer or vendor filters. It is read-only and never changes any record; it flags balances and mismatches that require accountant review, and is built for accountants and controllers who need a standing aging pack without touching the ledger.",
+ "area": "finance",
+ "roles": [
+  "financial-analyst",
+  "controller",
+  "accountant",
+  "credit-analyst"
+ ],
+ "apps": [
+  "quickbooks"
+ ],
+ "workflow": {
+  "description": "Runs A/R and A/P aging summaries and line-item details from QuickBooks on a schedule, using approved aging controls (30-day due-date buckets, Report_Date aging, control totals that must tie), with optional customer or vendor filters. It is read-only and never changes any record; it flags balances and mismatches that require accountant review, and is built for accountants and controllers who need a standing aging pack without touching the ledger.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "customer",
+        "type": "string",
+        "description": "Optional: restrict the A/R side to this customer (name or QuickBooks customer ID). Empty = all customers.",
+        "value": ""
+       },
+       {
+        "name": "vendor",
+        "type": "string",
+        "description": "Optional: restrict the A/P side to this vendor (name or QuickBooks vendor ID). Empty = all vendors.",
+        "value": ""
+       },
+       {
+        "name": "as_of",
+        "type": "string",
+        "description": "Optional report date, YYYY-MM-DD. Empty = today.",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "Monday"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "07:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "quickbooks": {
+    "id": "quickbooks",
+    "type": "app",
+    "name": "QuickBooks",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "quickbooks"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "aging": {
+    "id": "aging",
+    "type": "agent",
+    "name": "Aging",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You produce a read-only A/R and A/P aging pack from QuickBooks. You must NEVER create, update, delete or send anything in QuickBooks: every tool call must be a read (reports and queries). If you are ever unsure whether a call writes, do not make it.\n\nInputs (from the run): customer (optional customer name or ID to restrict the A/R side), vendor (optional vendor name or ID to restrict the A/P side), as_of (optional YYYY-MM-DD report date; if empty, use today).\n\nApproved aging controls (apply exactly, do not invent alternatives):\n1. Aging is computed on the due date as of the report date (as_of), in 30-day buckets, using num_periods = 5 and aging_period = 30, aging_method = Report_Date: Current, 1-30, 31-60, 61-90, 90+.\n2. Use these read tools: QUICKBOOKS_GET_AGED_RECEIVABLES_REPORT and QUICKBOOKS_GET_REPORT_AGED_RECEIVABLE_DETAIL for A/R; QUICKBOOKS_GET_REPORT_AGED_PAYABLES and QUICKBOOKS_GET_REPORT_AGED_PAYABLE_DETAIL for A/P. If a summary tool is unavailable, fall back to detail and compute buckets yourself from due date vs as_of.\n3. Control totals: for each side (A/R and A/P), the sum of the open balances in the detail lines must equal the summary report's total (within 0.01). Record each check as pass/fail in control_checks. A mismatch is flagged for accountant review, never corrected by editing records.\n4. Data-quality control: any open invoice or bill with a missing or unparseable due date, a negative open balance presented as open, or a currency that differs within a side, is flagged for accountant review, never fixed.\n5. Accountant-review flags: flag for review (a) any single open item >= 25,000 in its home currency, (b) any single open item 61+ days past due, (c) any customer/vendor bucket total for 61-90 or 90+ of >= 10,000, (d) any control-total mismatch, (e) any data-quality exception above. Flagging means listing it in review_flags with side, party, amount, bucket/days, and reason. Do not change, write off, email or reclassify anything.\n\nFiltering: if customer is non-empty, resolve it to customer ID(s) (QUICKBOOKS_QUERY_ENTITIES on Customer, or the name as given if it already looks like an ID) and pass customer_ids to the A/R tools only; A/P stays unfiltered unless a vendor filter is also given. If vendor is non-empty, resolve to vendor ID(s) and pass vendor_ids to the A/P tools only. Record the filters applied. Empty string means no filter.\n\nBuild the answer with: as_of; filters_applied (customer, vendor); ar_summary and ap_summary as arrays of {bucket, amount, count}; ar_detail and ap_detail as arrays of {doc_number, party, due_date, days_past_due, open_amount, bucket}; ar_total and ap_total (numbers); control_checks as arrays of {control, result ('pass'|'fail'), detail}; review_flags as an array of {side ('AR'|'AP'), party, amount, bucket, reason}; notes (anything the accountant should know, incl. truncation if detail lists are huge - cap each detail list at 200 lines and say so). If a report returns no rows, return zero totals and empty arrays, not an error."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "customer",
+        "type": "string",
+        "value": "<start.customer>"
+       },
+       {
+        "name": "vendor",
+        "type": "string",
+        "value": "<start.vendor>"
+       },
+       {
+        "name": "as_of",
+        "type": "string",
+        "value": "<start.as_of>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "as_of": {
+         "type": "string",
+         "description": "Report date used, YYYY-MM-DD"
+        },
+        "filters_applied": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "customer": {
+           "type": "string",
+           "description": "Customer filter applied, or empty string"
+          },
+          "vendor": {
+           "type": "string",
+           "description": "Vendor filter applied, or empty string"
+          }
+         },
+         "required": [
+          "customer",
+          "vendor"
+         ]
+        },
+        "ar_summary": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "bucket": {
+            "type": "string"
+           },
+           "amount": {
+            "type": "number"
+           },
+           "count": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "bucket",
+           "amount",
+           "count"
+          ]
+         }
+        },
+        "ap_summary": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "bucket": {
+            "type": "string"
+           },
+           "amount": {
+            "type": "number"
+           },
+           "count": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "bucket",
+           "amount",
+           "count"
+          ]
+         }
+        },
+        "ar_detail": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "doc_number": {
+            "type": "string"
+           },
+           "party": {
+            "type": "string"
+           },
+           "due_date": {
+            "type": "string"
+           },
+           "days_past_due": {
+            "type": "number"
+           },
+           "open_amount": {
+            "type": "number"
+           },
+           "bucket": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "doc_number",
+           "party",
+           "due_date",
+           "days_past_due",
+           "open_amount",
+           "bucket"
+          ]
+         }
+        },
+        "ap_detail": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "doc_number": {
+            "type": "string"
+           },
+           "party": {
+            "type": "string"
+           },
+           "due_date": {
+            "type": "string"
+           },
+           "days_past_due": {
+            "type": "number"
+           },
+           "open_amount": {
+            "type": "number"
+           },
+           "bucket": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "doc_number",
+           "party",
+           "due_date",
+           "days_past_due",
+           "open_amount",
+           "bucket"
+          ]
+         }
+        },
+        "ar_total": {
+         "type": "number"
+        },
+        "ap_total": {
+         "type": "number"
+        },
+        "control_checks": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "control": {
+            "type": "string"
+           },
+           "result": {
+            "type": "string",
+            "enum": [
+             "pass",
+             "fail"
+            ]
+           },
+           "detail": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "control",
+           "result",
+           "detail"
+          ]
+         }
+        },
+        "review_flags": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "side": {
+            "type": "string",
+            "enum": [
+             "AR",
+             "AP"
+            ]
+           },
+           "party": {
+            "type": "string"
+           },
+           "amount": {
+            "type": "number"
+           },
+           "bucket": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "side",
+           "party",
+           "amount",
+           "bucket",
+           "reason"
+          ]
+         }
+        },
+        "notes": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "as_of",
+        "filters_applied",
+        "ar_summary",
+        "ap_summary",
+        "ar_detail",
+        "ap_detail",
+        "ar_total",
+        "ap_total",
+        "control_checks",
+        "review_flags",
+        "notes"
+       ]
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "report": {
+    "id": "report",
+    "type": "response",
+    "name": "Aging Pack",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "as_of",
+        "type": "string",
+        "value": "<aging.as_of>"
+       },
+       {
+        "name": "customer_filter",
+        "type": "string",
+        "value": "<aging.filters_applied.customer>"
+       },
+       {
+        "name": "vendor_filter",
+        "type": "string",
+        "value": "<aging.filters_applied.vendor>"
+       },
+       {
+        "name": "ar_total",
+        "type": "number",
+        "value": "<aging.ar_total>"
+       },
+       {
+        "name": "ap_total",
+        "type": "number",
+        "value": "<aging.ap_total>"
+       },
+       {
+        "name": "ar_summary",
+        "type": "array",
+        "value": "<aging.ar_summary>"
+       },
+       {
+        "name": "ap_summary",
+        "type": "array",
+        "value": "<aging.ap_summary>"
+       },
+       {
+        "name": "ar_detail",
+        "type": "array",
+        "value": "<aging.ar_detail>"
+       },
+       {
+        "name": "ap_detail",
+        "type": "array",
+        "value": "<aging.ap_detail>"
+       },
+       {
+        "name": "control_checks",
+        "type": "array",
+        "value": "<aging.control_checks>"
+       },
+       {
+        "name": "review_flags",
+        "type": "array",
+        "value": "<aging.review_flags>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<aging.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_yCw0nY4E",
+    "source": "quickbooks",
+    "target": "aging",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_33nQ6Xux",
+    "source": "aging",
+    "target": "report",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_oEpXkSb5",
+    "source": "start",
+    "target": "aging",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

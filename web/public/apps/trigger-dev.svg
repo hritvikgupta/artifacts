@@ -1,0 +1,21 @@
+<svg viewBox='0 0 109 95' fill='none' xmlns='http://www.w3.org/2000/svg'>
+  <path
+    fill-rule='evenodd'
+    clip-rule='evenodd'
+    d='M32.57 38.19L54.53 0.16L108.96 94.42H0.1L22.07 56.38L37.6 65.35L31.18 76.48H77.89L54.53 36.03L48.11 47.16L32.57 38.19Z'
+    fill='url(#triggerdevicon-gradientid)'
+  />
+  <defs>
+    <linearGradient
+      id='triggerdevicon-gradientid'
+      x1='88.2367'
+      y1='94.4175'
+      x2='87.2207'
+      y2='27.8737'
+      gradientUnits='userSpaceOnUse'
+    >
+      <stop stop-color='#41FF54' />
+      <stop offset='1' stop-color='#E7FF52' />
+    </linearGradient>
+  </defs>
+</svg>

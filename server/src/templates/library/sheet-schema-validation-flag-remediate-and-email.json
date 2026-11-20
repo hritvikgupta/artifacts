@@ -1,0 +1,559 @@
+{
+ "slug": "sheet-schema-validation-flag-remediate-and-email",
+ "title": "Sheet schema validation — flag, remediate and email owner",
+ "description": "Validates a Google Sheets spreadsheet against a typed schema on a schedule, flags the rows that fail and writes a per-row remediation column describing what to fix. It then emails the sheet owner a summary of the run so bad data gets corrected before it is used.",
+ "area": "built",
+ "roles": [
+  "real-estate-broker",
+  "real-estate-agent",
+  "property-manager",
+  "construction-manager"
+ ],
+ "apps": [
+  "google-sheets",
+  "gmail"
+ ],
+ "workflow": {
+  "description": "Validates a Google Sheets spreadsheet against a typed schema on a schedule, flags the rows that fail and writes a per-row remediation column describing what to fix. It then emails the sheet owner a summary of the run so bad data gets corrected before it is used.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": "07:00"
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "sheets": {
+    "id": "sheets",
+    "type": "app",
+    "name": "Google Sheets",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "google-sheets"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "validate": {
+    "id": "validate",
+    "type": "agent",
+    "name": "Validate Sheet",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Validate the Google Sheets spreadsheet against a typed schema and write a remediation column back into the sheet.\n\nInputs you work with:\n- Spreadsheet ID: the value of workflow variable <variable.spreadsheet_id>\n- Sheet (tab) name: <variable.sheet_name>\n- Typed schema (JSON): <variable.schema_json> — an object with a \"columns\" array; each column has name, type (string, number, boolean, date, email, enum, url, phone), required (bool), and optional constraints (min/max, pattern, values for enum, format for date).\n\nSteps:\n1. Read the whole sheet (header row + all data rows) using the Google Sheets tools. Note the header row's column letters.\n2. For every data row, check each schema column: required present and non-empty; type parses (number is numeric, date matches YYYY-MM-DD and is a real date, email looks like an email, enum value is one of the allowed values, pattern matches, min/max respected, boolean is true/false). Collect every problem per row with the column name and what is wrong and what value would fix it.\n3. Find or add a column named \"Remediation\" immediately after the last existing column. For each data row, write into it: \"OK\" when the row passes, otherwise a short semicolon-separated list like \"amount: not a number (got 'abc') — enter a number >= 0; plan: 'gold' not in [free, pro, enterprise]\". Do not overwrite other columns. If the Remediation column already exists, overwrite its values for the data rows.\n4. Do NOT modify any other cell. Do not delete rows.\n5. Return: total_rows, error_rows (count), clean_rows, the spreadsheet id and sheet name, and up to 20 example problems (row number, column, problem, suggested fix). If everything passes, say so plainly."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "spreadsheet_id",
+        "type": "string",
+        "value": "<variable.spreadsheet_id>"
+       },
+       {
+        "name": "sheet_name",
+        "type": "string",
+        "value": "<variable.sheet_name>"
+       },
+       {
+        "name": "schema_json",
+        "type": "string",
+        "value": "<variable.schema_json>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "additionalProperties": false,
+       "properties": {
+        "clean_rows": {
+         "description": "Rows that passed",
+         "type": "number"
+        },
+        "error_rows": {
+         "description": "Rows with at least one validation error",
+         "type": "number"
+        },
+        "problems": {
+         "description": "Up to 20 example problems; empty when the sheet is clean",
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "column": {
+            "type": "string"
+           },
+           "problem": {
+            "type": "string"
+           },
+           "row": {
+            "type": "number"
+           },
+           "suggested_fix": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "row",
+           "column",
+           "problem",
+           "suggested_fix"
+          ],
+          "type": "object"
+         },
+         "type": "array"
+        },
+        "sheet_name": {
+         "type": "string"
+        },
+        "spreadsheet_id": {
+         "type": "string"
+        },
+        "summary": {
+         "description": "One-paragraph plain-English summary of the run",
+         "type": "string"
+        },
+        "total_rows": {
+         "description": "Data rows checked, excluding the header",
+         "type": "number"
+        }
+       },
+       "required": [
+        "total_rows",
+        "error_rows",
+        "clean_rows",
+        "spreadsheet_id",
+        "sheet_name",
+        "summary",
+        "problems"
+       ],
+       "type": "object"
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "email-owner": {
+    "id": "email-owner",
+    "type": "agent",
+    "name": "Email Sheet Owner",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Send an email to the owner of the validated spreadsheet with the results of the validation run.\n\nRecipient: <variable.owner_email>\nSpreadsheet: <variable.spreadsheet_id>, tab <variable.sheet_name>\nValidation result (from the Validate Sheet step):\n- Summary: <validatesheet.summary>\n- Total rows: <validatesheet.total_rows>, clean: <validatesheet.clean_rows>, with errors: <validatesheet.error_rows>\n- Problems found (JSON): <validatesheet.problems>\n\nWrite a concise, plain-English email: subject line like \"Sheet validation: <sheet_name> — <error_rows> row(s) need attention\" (or \"all rows pass\" when clean). Body: what was checked, how many rows passed/failed, the worst problems (up to 10) with row numbers and suggested fixes, and a note that the sheet's Remediation column lists the per-row fix for every row. Do not attach anything. Send exactly one email. Then answer with the recipient, subject and a one-line status."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "owner_email",
+        "type": "string",
+        "value": "<variable.owner_email>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<validatesheet.summary>"
+       },
+       {
+        "name": "total_rows",
+        "type": "number",
+        "value": "<validatesheet.total_rows>"
+       },
+       {
+        "name": "error_rows",
+        "type": "number",
+        "value": "<validatesheet.error_rows>"
+       },
+       {
+        "name": "clean_rows",
+        "type": "number",
+        "value": "<validatesheet.clean_rows>"
+       },
+       {
+        "name": "problems",
+        "type": "array",
+        "value": "<validatesheet.problems>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "additionalProperties": false,
+       "properties": {
+        "recipient": {
+         "type": "string"
+        },
+        "sent": {
+         "description": "True if the email was sent",
+         "type": "boolean"
+        },
+        "status": {
+         "description": "One line on what happened",
+         "type": "string"
+        },
+        "subject": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "sent",
+        "recipient",
+        "subject",
+        "status"
+       ],
+       "type": "object"
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "total_rows",
+        "type": "number",
+        "value": "<validatesheet.total_rows>"
+       },
+       {
+        "name": "error_rows",
+        "type": "number",
+        "value": "<validatesheet.error_rows>"
+       },
+       {
+        "name": "clean_rows",
+        "type": "number",
+        "value": "<validatesheet.clean_rows>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<validatesheet.summary>"
+       },
+       {
+        "name": "email_sent",
+        "type": "boolean",
+        "value": "<emailsheetowner.sent>"
+       },
+       {
+        "name": "recipient",
+        "type": "string",
+        "value": "<variable.owner_email>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_KSHWTvlE",
+    "source": "sheets",
+    "target": "validate",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_d-lu9XM4",
+    "source": "validate",
+    "target": "email-owner",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_aPBKPvPm",
+    "source": "gmail",
+    "target": "email-owner",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Kj342IfO",
+    "source": "email-owner",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_6Hf8f5H-",
+    "source": "start",
+    "target": "validate",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-whsyrxob": {
+    "id": "var-whsyrxob",
+    "name": "spreadsheet_id",
+    "type": "plain",
+    "value": "REPLACE_WITH_SPREADSHEET_ID"
+   },
+   "var-wbualrpf": {
+    "id": "var-wbualrpf",
+    "name": "sheet_name",
+    "type": "plain",
+    "value": "Sheet1"
+   },
+   "var-arc8m4yr": {
+    "id": "var-arc8m4yr",
+    "name": "owner_email",
+    "type": "plain",
+    "value": "owner@example.com"
+   },
+   "var-wmh1m4qj": {
+    "id": "var-wmh1m4qj",
+    "name": "schema_json",
+    "type": "plain",
+    "value": "{\"columns\":[{\"name\":\"id\",\"type\":\"string\",\"required\":true,\"pattern\":\"^[A-Z]{2}-[0-9]{4}$\"},{\"name\":\"email\",\"type\":\"email\",\"required\":true},{\"name\":\"amount\",\"type\":\"number\",\"required\":true,\"min\":0},{\"name\":\"signed_up\",\"type\":\"date\",\"required\":true,\"format\":\"YYYY-MM-DD\"},{\"name\":\"plan\",\"type\":\"enum\",\"values\":[\"free\",\"pro\",\"enterprise\"],\"required\":true}]}"
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

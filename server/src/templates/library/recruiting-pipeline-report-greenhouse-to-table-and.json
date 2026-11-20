@@ -1,0 +1,548 @@
+{
+ "slug": "recruiting-pipeline-report-greenhouse-to-table-and",
+ "title": "Recruiting pipeline report — Greenhouse to table and Slack",
+ "description": "Lists open Greenhouse jobs and active applications on a schedule, follows every cursor page, joins current interview stages and time-in-stage records, and writes per-role counts and stalled stages to the Recruiting pipeline database, then posts a summary to Slack. It is for the recruiting team and hiring managers who want a standing view of where candidates sit and which stages have gone quiet, without pulling the data by hand.",
+ "area": "people",
+ "roles": [
+  "hr-manager",
+  "hr-specialist",
+  "administrative-services-manager",
+  "hr-assistant"
+ ],
+ "apps": [
+  "greenhouse",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Lists open Greenhouse jobs and active applications on a schedule, follows every cursor page, joins current interview stages and time-in-stage records, and writes per-role counts and stalled stages to the Recruiting pipeline database, then posts a summary to Slack. It is for the recruiting team and hiring managers who want a standing view of where candidates sit and which stages have gone quiet, without pulling the data by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "monday"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "08:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "greenhouse": {
+    "id": "greenhouse",
+    "type": "app",
+    "name": "Greenhouse",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "greenhouse"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "collect": {
+    "id": "collect",
+    "type": "agent",
+    "name": "Collect pipeline data",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Pull the current recruiting pipeline from Greenhouse, following EVERY cursor page until there are no more.\n\n1. List all OPEN jobs (GREENHOUSE_LIST_JOBS, status=open; follow the cursor from the Link header until exhausted; per_page 100).\n2. List ALL active applications (GREENHOUSE_LIST_APPLICATIONS, status=active; follow every cursor page until exhausted; per_page 100-500). Keep for each: id, job_id, candidate_id, current stage (id and name), status, created_at, last_activity_at.\n3. List current stage rows (GREENHOUSE_LIST_APPLICATION_STAGES, current=true; follow every cursor page) to get each application's current stage: entered_at and the stage name/id.\n4. Join: for each open job, count its active applications; for each active application, compute days in its current stage from entered_at to now (UTC). The stalled_days input is the threshold: a stage is STALLED when days in stage >= stalled_days.\n5. Compute per role (job): open applications count, breakdown by current stage (\"Stage name: n\"), the stalled stages (stage name with count and the largest days-in-stage), and the maximum days any active application has sat in its current stage.\n6. Do NOT change anything in Greenhouse — read only.\n\nReturn the totals and one entry per open job that has at least one active application, plus jobs with zero active applications (with zero counts). Be exact with numbers; if a tool call fails, say so in notes rather than inventing values."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "stalled_days",
+        "type": "number",
+        "value": "<variable.stalled_days>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "jobs": {
+         "type": "array",
+         "description": "One entry per open job",
+         "items": {
+          "type": "object",
+          "properties": {
+           "job_id": {
+            "type": "number"
+           },
+           "job_name": {
+            "type": "string"
+           },
+           "open_applications": {
+            "type": "number"
+           },
+           "stage_breakdown": {
+            "type": "string",
+            "description": "e.g. 'Application Review: 4; Recruiter Screen: 2'"
+           },
+           "stalled_stages": {
+            "type": "string",
+            "description": "Per stage with at least one stalled application, e.g. 'Recruiter Screen: 2 stalled (max 21d)'; empty string when none"
+           },
+           "max_days_in_stage": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "job_id",
+           "job_name",
+           "open_applications",
+           "stage_breakdown",
+           "stalled_stages",
+           "max_days_in_stage"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "total_open_jobs": {
+         "type": "number"
+        },
+        "total_active_applications": {
+         "type": "number"
+        },
+        "total_stalled": {
+         "type": "number",
+         "description": "Applications in a stage for at least stalled_days"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything skipped or failed; empty when all clean"
+        }
+       },
+       "required": [
+        "jobs",
+        "total_open_jobs",
+        "total_active_applications",
+        "total_stalled",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "write-report": {
+    "id": "write-report",
+    "type": "agent",
+    "name": "Write report and notify",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You receive the collected pipeline data from the Collect pipeline data step in this run: jobs (array), total_open_jobs, total_active_applications, total_stalled, notes — plus the Slack channel to post to in slack_channel.\n\n1. For each job in the jobs array, add one record to the 'Recruiting snapshots' table of the 'Recruiting pipeline' database (item id dt_YiSRD78SaC) with: Snapshot date = today's date (YYYY-MM-DD), Role = job_name, Job ID = job_id, Open applications = open_applications, Stage breakdown = stage_breakdown, Stalled stages = stalled_stages (or 'None' if empty), Max days in current stage = max_days_in_stage. Use the database tools to add the records.\n2. Post ONE summary message to the Slack channel named by slack_channel (no '#' prefix): totals (open jobs, active applications, stalled applications), then per role a line with its open-application count and stalled stages (or 'no stalled stages'). Keep it compact; use Markdown. If the channel is not found, try the closest match and say so in your answer.\n3. Do not change anything in Greenhouse. If a write fails, report it in your answer; do not retry more than once. If notes is non-empty, mention it in your answer.\n\nReturn a short summary: rows written, whether the Slack message was posted, and any problems."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "jobs",
+        "type": "array",
+        "value": "<collectpipelinedata.jobs>"
+       },
+       {
+        "name": "total_open_jobs",
+        "type": "number",
+        "value": "<collectpipelinedata.total_open_jobs>"
+       },
+       {
+        "name": "total_active_applications",
+        "type": "number",
+        "value": "<collectpipelinedata.total_active_applications>"
+       },
+       {
+        "name": "total_stalled",
+        "type": "number",
+        "value": "<collectpipelinedata.total_stalled>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<collectpipelinedata.notes>"
+       },
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "value": "<variable.slack_channel>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_YiSRD78SaC"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "response": {
+    "id": "response",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "total_open_jobs",
+        "type": "number",
+        "value": "<collectpipelinedata.total_open_jobs>"
+       },
+       {
+        "name": "total_active_applications",
+        "type": "number",
+        "value": "<collectpipelinedata.total_active_applications>"
+       },
+       {
+        "name": "total_stalled",
+        "type": "number",
+        "value": "<collectpipelinedata.total_stalled>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<collectpipelinedata.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_P5qZMFqN",
+    "source": "greenhouse",
+    "target": "collect",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_m2UgZYLW",
+    "source": "slack",
+    "target": "write-report",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_W4LYVhF0",
+    "source": "collect",
+    "target": "write-report",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_yavjlimV",
+    "source": "write-report",
+    "target": "response",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_ugELoTek",
+    "source": "start",
+    "target": "collect",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-odi_r2-n": {
+    "id": "var-odi_r2-n",
+    "name": "slack_channel",
+    "type": "plain",
+    "value": "recruiting"
+   },
+   "var-llksq32f": {
+    "id": "var-llksq32f",
+    "name": "stalled_days",
+    "type": "number",
+    "value": "14"
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": [
+  {
+   "id": "dt_YiSRD78SaC",
+   "type": "database",
+   "title": "Recruiting pipeline",
+   "tables": [
+    {
+     "name": "Recruiting snapshots",
+     "fields": [
+      {
+       "name": "Snapshot date",
+       "type": "date"
+      },
+      {
+       "name": "Role",
+       "type": "text"
+      },
+      {
+       "name": "Job ID",
+       "type": "number"
+      },
+      {
+       "name": "Open applications",
+       "type": "number"
+      },
+      {
+       "name": "Stage breakdown",
+       "type": "long_text"
+      },
+      {
+       "name": "Stalled stages",
+       "type": "long_text"
+      },
+      {
+       "name": "Max days in current stage",
+       "type": "number"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

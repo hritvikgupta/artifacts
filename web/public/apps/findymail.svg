@@ -1,0 +1,39 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 45.4462 31.2952' fill='none'>
+  <path
+    fill-rule='evenodd'
+    clip-rule='evenodd'
+    d='M27.78 8.18C26.63 8.18 25.48 8.62 24.6 9.5L22.72 11.07L20.85 9.5C19.97 8.62 18.82 8.18 17.67 8.18C16.52 8.18 15.37 8.62 14.49 9.5C12.74 11.25 12.74 14.1 14.49 15.85L20.97 22.09C21.95 23.03 23.5 23.03 24.47 22.09L30.96 15.85C32.71 14.1 32.71 11.25 30.96 9.5C30.08 8.62 28.93 8.18 27.78 8.18Z'
+    fill='url(#findymailicon-gradient0)'
+  />
+  <path
+    fill-rule='evenodd'
+    clip-rule='evenodd'
+    d='M42.38 27.3C42.38 27.86 41.93 28.31 41.37 28.31H4.07C3.51 28.31 3.07 27.86 3.07 27.3V7.29C3.07 6.4 4.13 5.94 4.78 6.55L9.54 11C9.95 11.39 10.62 11.2 10.77 10.65C10.88 10.27 11.02 9.9 11.18 9.55C11.41 9.08 11.26 8.52 10.88 8.16L7.19 4.71C6.53 4.09 6.96 2.99 7.86 2.99H37.58C38.48 2.99 38.92 4.09 38.26 4.71L34.57 8.16C34.19 8.51 34.04 9.08 34.26 9.55C34.43 9.9 34.57 10.27 34.67 10.64C34.83 11.19 35.49 11.39 35.91 11L40.67 6.55C41.32 5.94 42.38 6.4 42.38 7.29V27.3ZM42.91 0H2.53C1.13 0 0 1.13 0 2.53V28.76C0 30.16 1.13 31.3 2.53 31.3H42.91C44.31 31.3 45.45 30.16 45.45 28.76V2.53C45.45 1.13 44.31 0 42.91 0Z'
+    fill='url(#findymailicon-gradient1)'
+  />
+  <defs>
+    <linearGradient
+      id='findymailicon-gradient0'
+      x1='20.5769'
+      y1='8.68821'
+      x2='24.6922'
+      y2='23.0919'
+      gradientUnits='userSpaceOnUse'
+    >
+      <stop stop-color='#F04249' />
+      <stop offset='0.289072' stop-color='#DE2337' />
+      <stop offset='1' stop-color='#B91C1C' />
+    </linearGradient>
+    <linearGradient
+      id='findymailicon-gradient1'
+      x1='22.7231'
+      y1='0'
+      x2='22.7231'
+      y2='31.2952'
+      gradientUnits='userSpaceOnUse'
+    >
+      <stop stop-color='#18181B' />
+      <stop offset='1' />
+    </linearGradient>
+  </defs>
+</svg>

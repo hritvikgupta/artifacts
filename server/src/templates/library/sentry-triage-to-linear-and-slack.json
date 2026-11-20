@@ -1,0 +1,611 @@
+{
+ "slug": "sentry-triage-to-linear-and-slack",
+ "title": "Sentry triage to Linear and Slack",
+ "description": "Polls Sentry on a schedule for new unresolved issues, classifies severity and groups similar occurrences, and opens a Linear ticket on the first occurrence above the severity threshold. It then pings the owning team in Slack so the right people see new high-severity issues as they appear.",
+ "area": "technology",
+ "roles": [
+  "software-developer",
+  "qa-analyst",
+  "systems-analyst",
+  "it-project-manager"
+ ],
+ "apps": [
+  "sentry",
+  "linear",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Polls Sentry on a schedule for new unresolved issues, classifies severity and groups similar occurrences, and opens a Linear ticket on the first occurrence above the severity threshold. It then pings the owning team in Slack so the right people see new high-severity issues as they appear.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "minutes"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": 15
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "sentry": {
+    "id": "sentry",
+    "type": "app",
+    "name": "Sentry",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "sentry"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "linear": {
+    "id": "linear",
+    "type": "app",
+    "name": "Linear",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "linear"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 600
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "triage": {
+    "id": "triage",
+    "type": "agent",
+    "name": "Triage Sentry Issues",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Poll Sentry for unresolved issues that are new or newly escalated since the last check (use the Sentry tools to list unresolved issues, most recent first; look back at least the last 24 hours). For each issue: (1) classify its severity as critical, high, medium or low from the Sentry level, event count, affected users and whether it is a regression; (2) group similar issues into clusters by fingerprint, title/culprit similarity and shared tags (same root cause = one group); (3) for each group, judge the owning team from the Sentry project, tags and stack trace (e.g. frontend, backend, mobile, infra/data). The severity threshold for action is HIGH: critical and high groups need a ticket; medium and low do not. For every group at or above the threshold, search Linear for an existing open issue whose title or description references the same Sentry fingerprint or group key; mark it action='create' only if no such open Linear issue exists (this is a first occurrence), otherwise action='skip' with the existing issue identifier. Return every group you found with its action. Do not create tickets or post to Slack yourself."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "groups": {
+         "type": "array",
+         "description": "One entry per group of similar unresolved Sentry issues",
+         "items": {
+          "type": "object",
+          "properties": {
+           "group_key": {
+            "type": "string",
+            "description": "Stable key for the group, e.g. the Sentry fingerprint or a short slug"
+           },
+           "title": {
+            "type": "string",
+            "description": "Short title for the group, suitable for a Linear issue title"
+           },
+           "severity": {
+            "type": "string",
+            "enum": [
+             "critical",
+             "high",
+             "medium",
+             "low"
+            ]
+           },
+           "event_count": {
+            "type": "number",
+            "description": "Total events across the group"
+           },
+           "affected_users": {
+            "type": "number",
+            "description": "Users affected, best estimate"
+           },
+           "sentry_issue_ids": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "Sentry issue ids in the group"
+           },
+           "sentry_links": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "Links to the Sentry issues"
+           },
+           "owning_team": {
+            "type": "string",
+            "description": "Best guess at the owning team, e.g. Frontend, Backend, Mobile, Infra/Data"
+           },
+           "slack_channel": {
+            "type": "string",
+            "description": "Best-guess Slack channel for that team, e.g. #team-frontend; empty if unknown"
+           },
+           "action": {
+            "type": "string",
+            "enum": [
+             "create",
+             "skip"
+            ],
+            "description": "create only for first occurrence at or above the severity threshold with no open Linear issue"
+           },
+           "existing_linear_issue": {
+            "type": "string",
+            "description": "Identifier of the existing Linear issue when action is skip, else empty"
+           },
+           "summary": {
+            "type": "string",
+            "description": "Two-line summary: what is broken, impact, and why this severity"
+           }
+          },
+          "required": [
+           "group_key",
+           "title",
+           "severity",
+           "event_count",
+           "affected_users",
+           "sentry_issue_ids",
+           "sentry_links",
+           "owning_team",
+           "slack_channel",
+           "action",
+           "summary"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "action_needed": {
+         "type": "boolean",
+         "description": "true if at least one group has action=create"
+        },
+        "threshold": {
+         "type": "string",
+         "description": "The severity threshold applied, e.g. 'high'"
+        },
+        "summary": {
+         "type": "string",
+         "description": "One paragraph overview of what was found"
+        }
+       },
+       "required": [
+        "groups",
+        "action_needed",
+        "threshold",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "threshold-check": {
+    "id": "threshold-check",
+    "type": "condition",
+    "name": "Any group above threshold?",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<triagesentryissues.action_needed> === true",
+        "id": "threshold-check-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "threshold-check-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "act": {
+    "id": "act",
+    "type": "agent",
+    "name": "Create Tickets and Notify",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "For each group in the Triage Sentry Issues output whose action is 'create' (severity at or above the threshold, first occurrence): (1) create one Linear issue titled like the group title, with a description containing the summary, severity, event count, affected users, the Sentry issue links, and the group key (put it in the description so future runs can find it), and set priority from severity (critical=Urgent, high=High), assigning or labeling the owning team if it exists in Linear, otherwise leave unassigned and say so. (2) Post one message to the owning team's Slack channel (use the slack_channel from triage; if it is empty or the channel does not exist, post to the most reasonable team channel and say which you used, or report that you could not find one — do not invent a channel id). The Slack message must name the Linear ticket, severity, event count, affected users and the Sentry links. Do not create a ticket or post a message for groups with action 'skip'; instead report them as already tracked with their existing Linear issue. If there is nothing to do, say so."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "triage_groups",
+        "type": "array",
+        "value": "<triagesentryissues.groups>"
+       },
+       {
+        "name": "triage_summary",
+        "type": "string",
+        "value": "<triagesentryissues.summary>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "nothing-to-do": {
+    "id": "nothing-to-do",
+    "type": "response",
+    "name": "Nothing to do",
+    "position": {
+     "x": 1080,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "no_action"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<triagesentryissues.summary>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "done"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<createticketsandnotify.content>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_9X4C_RE6",
+    "source": "sentry",
+    "target": "triage",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_a4PhcPU-",
+    "source": "slack",
+    "target": "act",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_vrRg0lEw",
+    "source": "triage",
+    "target": "threshold-check",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_EvxvikKq",
+    "source": "threshold-check",
+    "target": "act",
+    "sourceHandle": "condition-threshold-check-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Zs158CQk",
+    "source": "threshold-check",
+    "target": "nothing-to-do",
+    "sourceHandle": "condition-threshold-check-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_f2PFms9y",
+    "source": "act",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Lb76Wldq",
+    "source": "start",
+    "target": "triage",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

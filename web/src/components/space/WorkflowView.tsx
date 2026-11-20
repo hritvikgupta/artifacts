@@ -57,8 +57,9 @@ import { FIELD_KINDS, type FieldKind, newField, readResponseFormat, type Respons
 import { inWords, ValuePick, type ValueScope, ValueScopeContext, ValueText, valueScope } from './workflow/values'
 import { SpaceItems, ValueBox } from './workflow/value-view'
 import { APPS } from '@/lib/roles/apps'
-import { CONNECT } from '@shared/toolkits'
-import { INTEGRATION_BY_ID, INTEGRATION_GROUPS, INTEGRATIONS } from '@shared/integrations'
+import { ConnectDialog } from '@/components/toolkit/Integrations'
+import { CONNECT, TOOLKIT_NAMES } from '@shared/toolkits'
+import { INTEGRATION_BY_ID, INTEGRATION_GROUPS, INTEGRATIONS, type IntegrationEntry } from '@shared/integrations'
 import { ItemBar } from '@/components/space/ItemBar'
 
 type Op =
@@ -107,7 +108,7 @@ function applyLocally(d: WorkflowData, ops: Op[]): WorkflowData {
 const CARD_W = BLOCK_DIMENSIONS.FIXED_WIDTH
 const iconOf = (type: string) => BLOCK_ICONS[getBlock(type)?.icon ?? ''] ?? BLOCK_ICONS.AgentIcon
 /** A Tool kit app's or integration's name and its logo (web/public/apps/<id>.svg), for the App block. */
-const appName = (id: unknown) => (typeof id === 'string' && (APPS[id]?.name || INTEGRATION_BY_ID[id]?.name)) || (typeof id === 'string' ? id : '')
+const appName = (id: unknown) => (typeof id === 'string' && (APPS[id]?.name || TOOLKIT_NAMES[id] || INTEGRATION_BY_ID[id]?.name)) || (typeof id === 'string' ? id : '')
 const appLogos = new Map<string, ComponentType<{ className?: string }>>()
 function appLogo(id: string) {
   if (!appLogos.has(id)) appLogos.set(id, ({ className }) => <img src={`/apps/${id}.svg`} alt="" className={cn(className, 'rounded-sm bg-white p-px')} />)
@@ -367,6 +368,38 @@ const APP_OPTIONS: PickOption[] = [
 type AppOptions = { app: string; toolkit: string | null; integration?: string; note?: string; connected: boolean | null; events: Array<{ slug: string; name: string; description: string; config: { properties?: Record<string, { type?: string; description?: string; title?: string; items?: { type?: string } }>; required?: string[] }; payload: { properties?: Record<string, { type?: string; description?: string }> } }>; tools: Array<{ slug: string; name: string; description: string }>; pickers?: Record<string, { title: string; dependsOn: string[]; searchable: boolean; aliases: string[] }> }
 
 /** The App block's own fields (from Composio): its event, if one, and the event's settings; all the app's tools go to an attached Agent. */
+/**
+ * Connect an App block's app from the block, as the Tool kit page does: an app of Composio's opens its sign-in and comes
+ * back to this workflow; an integration opens the Tool kit's form for its details. It connects the viewer's own account.
+ */
+function ConnectApp({ app, itemId }: { app: string; itemId: string }) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [entry, setEntry] = useState<IntegrationEntry | null>(null)
+  const connect = async () => {
+    setBusy(true)
+    try {
+      if (INTEGRATION_BY_ID[app]) {
+        const { integrations } = await api.get<{ integrations: IntegrationEntry[] }>('/integrations')
+        setEntry(integrations.find((i) => i.id === app) ?? null)
+        setBusy(false)
+        return
+      }
+      const { url } = await api.post<{ url: string }>(`/toolkit/${app}/connect`, { back: window.location.pathname + window.location.search })
+      window.location.assign(url)
+    } catch (err) {
+      toast.error((err as Error).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void connect()}>{busy ? 'Opening…' : `Connect ${appName(app)}`}</Button>
+      {entry && <ConnectDialog integration={entry} onClose={() => { setEntry(null); void queryClient.invalidateQueries({ queryKey: ['workflow-app', itemId, app] }) }} />}
+    </>
+  )
+}
+
 function AppField({ block, sub, values, change, page }: { block: Block; sub: SubBlockConfig; values: Record<string, unknown>; change: (id: string, v: unknown) => void; page: PageData }) {
   const app = typeof values.app === 'string' ? values.app : ''
   const integration = !!INTEGRATION_BY_ID[app]
@@ -382,8 +415,9 @@ function AppField({ block, sub, values, change, page }: { block: Block; sub: Sub
             {data.note ? (
               <p className="text-xs text-muted-foreground">{data.note}</p>
             ) : (
-              <p className={cn('text-xs', data.connected ? 'text-emerald-700' : 'text-amber-700')}>{data.connected ? `${appName(app)} is connected.` : `${appName(app)} is not connected for the person this workflow runs as. Connect it in Tool kit.`}</p>
+              <p className={cn('text-xs', data.connected ? 'text-emerald-700' : 'text-amber-700')}>{data.connected ? `${appName(app)} is connected.` : `${appName(app)} is not connected for the person this workflow runs as.`}</p>
             )}
+            {data.connected === false && <ConnectApp app={app} itemId={page.itemId} />}
             <p className="text-xs text-muted-foreground">Connect this block to an Agent: the Agent gets all {data.tools.length} {appName(app)} tools.</p>
             {integration && <p className="text-xs text-muted-foreground">It has no events: start the run with Start, its schedule or a webhook.</p>}
           </>
@@ -1796,17 +1830,19 @@ function Panel({ d, revision, block, run, showRun, canEdit, send, add, close, ru
   )
 }
 
-function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; role: Role | null; render?: boolean; onReady?: () => void; initialBlock?: string }) {
+function Canvas({ item, role, render, onReady, initialBlock, preview }: { item: Item; role: Role | null; render?: boolean; onReady?: () => void; initialBlock?: string; preview?: WorkflowData }) {
   const canEdit = atLeast(role, 'edit')
   const queryClient = useQueryClient()
   const key = useMemo(() => ['workflow', item.id], [item.id])
-  const { data: d, dataUpdatedAt } = useQuery({ queryKey: key, queryFn: () => api.get<WorkflowData>(`/items/${item.id}/workflow`) })
+  const { data: fetched, dataUpdatedAt } = useQuery({ queryKey: key, queryFn: () => api.get<WorkflowData>(`/items/${item.id}/workflow`), enabled: !preview })
+  // A template's workflow (the Templates page): given, not fetched, and only looked at.
+  const d = preview ?? fetched
   // Edits sent and not yet answered: while any is, the workflow is fetched again only once they all are.
   const pending = useRef(0)
   const queue = useRef<Promise<void>>(Promise.resolve())
   useEffect(() => {
-    if (!pending.current) void queryClient.invalidateQueries({ queryKey: key })
-  }, [item.updated_at, queryClient, key])
+    if (!pending.current && !preview) void queryClient.invalidateQueries({ queryKey: key })
+  }, [item.updated_at, queryClient, key, preview])
   /**
    * An edit: shown on the page at once (so the next edit builds on it, not on the workflow as last fetched),
    * sent after the edits made before it (so none overtakes another), and, once every edit sent is answered,
@@ -1860,6 +1896,12 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
     }, 400)
     return () => clearTimeout(t)
   }, [onReady, drawn, flow])
+  // A template's workflow: every block in view once drawn (fitView on the canvas runs before the blocks are there).
+  useEffect(() => {
+    if (!preview || !drawn) return
+    const t = setTimeout(() => void flow.fitView({ padding: 0.12, maxZoom: 0.9 }), 300)
+    return () => clearTimeout(t)
+  }, [preview, drawn, flow])
   if (!d) return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading…</div>
   const block = selected ? d.blocks[selected] : undefined
   /** Run by hand: the whole workflow (from Start, or its event trigger with a stand-in event), from one trigger, or one block alone. */
@@ -1882,7 +1924,7 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
       <div className="flex h-full min-h-0">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* The schedule, the last run and Run: in the space page's one row at the top (ItemBar). */}
-          <ItemBar itemId={item.id} className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
+          {!preview && <ItemBar itemId={item.id} className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
             {d.schedule && (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {d.schedule.paused ? `Schedule paused${d.schedule.failures ? ` after ${d.schedule.failures} failed runs` : ''}` : `Next scheduled run ${next}`}
@@ -1895,7 +1937,7 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
                 ? <Button variant="outline" size="sm" onClick={() => api.post(`/items/${item.id}/workflow/stop`).catch((err) => toast.error((err as Error).message))}><Square className="size-3.5" />Stop</Button>
                 : <Button size="sm" disabled={!runnable} title={runnable ? undefined : 'Add a Start block or an event to run it.'} onClick={() => start()}><Play className="size-3.5" />Run</Button>)}
             </div>
-          </ItemBar>
+          </ItemBar>}
           <div className="sim-canvas relative min-h-0 flex-1 bg-[var(--bg)]">
             <ReactFlow
               nodes={nodes}
@@ -1904,7 +1946,7 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
               edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onNodeDragStop={(_, n) => send([{ op: 'move', id: n.id, x: n.position.x, y: n.position.y }])}
-              onNodeClick={(_, n) => setSelected(n.id)}
+              onNodeClick={(_, n) => !preview && setSelected(n.id)}
               onPaneClick={() => setSelected(null)}
               // An App with no event starts no run: its one edge goes into an Agent, which gets its tools.
               isValidConnection={(c) => { const from = d.blocks[c.source]; return !(from?.type === 'app' && !appHasEvent(valuesOf(from))) || d.blocks[c.target]?.type === 'agent' }}
@@ -1925,7 +1967,7 @@ function Canvas({ item, role, render, onReady, initialBlock }: { item: Item; rol
             </ReactFlow>
           </div>
         </div>
-        {(!render || block) && <Revision.Provider value={dataUpdatedAt}>
+        {!preview && (!render || block) && <Revision.Provider value={dataUpdatedAt}>
         <Panel d={d} revision={dataUpdatedAt} block={block} run={run} showRun={setShownRun} canEdit={canEdit} send={send} add={add} close={() => setSelected(null)} runOnly={(id) => void start({ block: id })} runFrom={(id) => void start({ trigger: id })} scheduleNext={next} itemId={item.id} spaceId={item.space_id} />
         </Revision.Provider>}
       </div>
@@ -1944,6 +1986,16 @@ export function WorkflowView({ item, role, render, onReady, initialBlock }: { it
   return (
     <ReactFlowProvider>
       <Canvas item={item} role={role} render={render} onReady={onReady} initialBlock={initialBlock} />
+    </ReactFlowProvider>
+  )
+}
+
+/** A template's workflow, read-only: the canvas of the given workflow, with no panel, no runs and nothing to change. */
+export function WorkflowPreview({ data }: { data: WorkflowData }) {
+  const item = useMemo(() => ({ id: 'template-preview', space_id: '', updated_at: 0 }) as unknown as Item, [])
+  return (
+    <ReactFlowProvider>
+      <Canvas item={item} role={null} preview={data} />
     </ReactFlowProvider>
   )
 }

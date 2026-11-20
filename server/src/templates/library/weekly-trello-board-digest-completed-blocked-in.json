@@ -1,0 +1,485 @@
+{
+ "slug": "weekly-trello-board-digest-completed-blocked-in",
+ "title": "Weekly Trello board digest — completed, blocked, in-progress, emailed to project owner",
+ "description": "Every week, reads the Trello board's movements over the past seven days — cards completed, cards blocked, and cards in progress — and emails a plain digest to the project owner. It keeps the owner on top of what shipped, what is stuck and what is moving without opening the board by hand.",
+ "area": "built",
+ "roles": [
+  "construction-manager",
+  "architect",
+  "engineering-manager"
+ ],
+ "apps": [
+  "trello",
+  "gmail"
+ ],
+ "workflow": {
+  "description": "Every week, reads the Trello board's movements over the past seven days — cards completed, cards blocked, and cards in progress — and emails a plain digest to the project owner. It keeps the owner on top of what shipped, what is stuck and what is moving without opening the board by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "trello": {
+    "id": "trello",
+    "type": "app",
+    "name": "Trello",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "trello"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "build-digest": {
+    "id": "build-digest",
+    "type": "agent",
+    "name": "Build Digest",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You build the weekly Trello board digest for the project owner.\n\nThe board to read is the workflow variable trello_board_id: <variable.trello_board_id>\nThe lookback window in days is the workflow variable lookback_days: <variable.lookback_days>\n\nIf trello_board_id is empty, do NOT touch anything: answer with board_configured=false, empty lists and a summary saying what is missing.\n\nOtherwise, using the Trello tools:\n1. List the board's lists and its open and recently-closed cards. Work out each card's current list and its recent activity over the last lookback_days days (today's date is available from the environment).\n2. Sort the movement into three buckets:\n   - Completed: cards moved into a Done/Complete/Done-equivalent list in the window (or marked complete).\n   - Blocked: cards currently in a Blocked list or carrying a blocked/blocked-by label, with what is blocking them when stated.\n   - In progress: cards currently in an In Progress / Doing list that had activity in the window.\n3. Note for each: card name, list, members, and date of last activity. Do not move, edit, archive or comment on any card; this is a read-only audit.\n4. Write a short plain-text email digest: a one-line headline (counts per bucket), then three sections (Completed, Blocked, In progress) with one line per card, then a short 'Needs attention' line calling out blocked cards with no recent activity. If a bucket is empty, say so in one line.\n\nAnswer with the subject, the plain-text body, the three counts, and a short summary."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "board_configured": {
+         "type": "boolean"
+        },
+        "subject": {
+         "type": "string",
+         "description": "Email subject, e.g. 'Weekly Trello digest — <board/date>: N done, M blocked, K in progress'"
+        },
+        "body_text": {
+         "type": "string",
+         "description": "The full plain-text email body: headline, three sections, needs-attention line"
+        },
+        "completed_count": {
+         "type": "number"
+        },
+        "blocked_count": {
+         "type": "number"
+        },
+        "in_progress_count": {
+         "type": "number"
+        },
+        "summary": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "board_configured",
+        "subject",
+        "body_text",
+        "completed_count",
+        "blocked_count",
+        "in_progress_count",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "send-digest": {
+    "id": "send-digest",
+    "type": "agent",
+    "name": "Send Digest",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Send the weekly Trello digest email via Gmail (GMAIL_SEND_EMAIL). Recipient: the address in the project_owner_email input (the project owner). Use the subject and body inputs exactly as given (do not rewrite them). Send as plain text (is_html false). If project_owner_email is empty, do NOT send anything: answer sent=false with detail 'project_owner_email is not configured — set it in the workflow variables'. If the send fails, report the error verbatim instead of claiming success."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "subject",
+        "type": "string",
+        "value": "<builddigest.subject>"
+       },
+       {
+        "name": "body_text",
+        "type": "string",
+        "value": "<builddigest.body_text>"
+       },
+       {
+        "name": "project_owner_email",
+        "type": "string",
+        "value": "<variable.project_owner_email>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "sent": {
+         "type": "boolean",
+         "description": "true only if Gmail confirmed the send"
+        },
+        "detail": {
+         "type": "string",
+         "description": "Gmail message id on success, or the error text on failure"
+        }
+       },
+       "required": [
+        "sent",
+        "detail"
+       ]
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Digest sent",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "sent",
+        "type": "boolean",
+        "value": "<senddigest.sent>"
+       },
+       {
+        "name": "detail",
+        "type": "string",
+        "value": "<senddigest.detail>"
+       },
+       {
+        "name": "completed_count",
+        "type": "number",
+        "value": "<builddigest.completed_count>"
+       },
+       {
+        "name": "blocked_count",
+        "type": "number",
+        "value": "<builddigest.blocked_count>"
+       },
+       {
+        "name": "in_progress_count",
+        "type": "number",
+        "value": "<builddigest.in_progress_count>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<builddigest.summary>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_gowSiDb2",
+    "source": "trello",
+    "target": "build-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_3RHHl9gT",
+    "source": "build-digest",
+    "target": "send-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_jLSq_etq",
+    "source": "gmail",
+    "target": "send-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_7DxHbDRD",
+    "source": "send-digest",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_cn0-u_yZ",
+    "source": "start",
+    "target": "build-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-dv6-km3r": {
+    "id": "var-dv6-km3r",
+    "name": "trello_board_id",
+    "type": "plain",
+    "value": ""
+   },
+   "var-er2ynt5f": {
+    "id": "var-er2ynt5f",
+    "name": "project_owner_email",
+    "type": "plain",
+    "value": ""
+   },
+   "var-hbb4ujds": {
+    "id": "var-hbb4ujds",
+    "name": "lookback_days",
+    "type": "number",
+    "value": "7"
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

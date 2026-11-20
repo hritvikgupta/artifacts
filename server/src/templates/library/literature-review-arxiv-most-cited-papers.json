@@ -1,0 +1,327 @@
+{
+ "slug": "literature-review-arxiv-most-cited-papers",
+ "title": "Literature review — arXiv most-cited papers",
+ "description": "Takes a research topic, queries arXiv for recent papers, uses web search to gauge which are most cited, summarizes each, and writes the result as a literature review document in this space. It gives researchers and clinical teams a fast, sourced starting point for a literature review without searching arXiv by hand.",
+ "area": "health",
+ "roles": [
+  "clinical-research-coordinator",
+  "epidemiologist",
+  "medical-scientist",
+  "bioinformatics-scientist"
+ ],
+ "apps": [
+  "arxiv"
+ ],
+ "workflow": {
+  "description": "Takes a research topic, queries arXiv for recent papers, uses web search to gauge which are most cited, summarizes each, and writes the result as a literature review document in this space. It gives researchers and clinical teams a fast, sourced starting point for a literature review without searching arXiv by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "topic",
+        "type": "string",
+        "description": "The research topic to review, e.g. 'retrieval-augmented generation in clinical NLP'",
+        "value": "large language models in clinical NLP"
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "arxiv": {
+    "id": "arxiv",
+    "type": "app",
+    "name": "arXiv",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "arxiv"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "researcher": {
+    "id": "researcher",
+    "type": "agent",
+    "name": "Research and write review",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You write a literature review on the topic given in the topic input, grounded in real papers from arXiv.\n\nSteps:\n1. Read the topic input and the lookback window in months from <variable.lookback_months>. The most-cited recent papers within that window are the target.\n2. Using the arXiv tools, search arXiv for papers on the topic submitted or updated within the window (use arxiv_search with searchField all or abs, sorted by submittedDate; use arxiv_get_paper for full metadata on candidates). Gather at least 15 candidates.\n3. arXiv does not report citation counts. Use web search to gauge each candidate's citation impact (e.g. Google Scholar or Semantic Scholar mentions, citation counts shown by publishers or indices). De-duplicate papers that appear under several searches. Rank by citation impact and keep the top <variable.max_papers> papers. If citation evidence is thin for very recent work, say so and rank by a mix of citation signals and relevance — never invent citation counts; where you could not verify a count, write \"citation count not verified\".\n4. For each kept paper, write a faithful 3-5 sentence summary of its abstract and contribution, plus title, authors, arXiv id, link and submission date. Do not invent findings, numbers, authors or dates.\n5. Create a new document in this space: a literature review titled \"Literature review — <topic> — <today's date>\". Structure it as: a short scope note (topic, window, how papers were selected and how citations were assessed, and the caveat that arXiv does not expose citation counts), an overview paragraph, then one section per paper (title linked to its arXiv page, authors, date, arXiv id, a \"Citations\" line with what you found or \"not verified\", then the summary), and a closing \"Themes and gaps\" section drawing the threads together. Use headings and keep it readable.\n6. Do not modify any other item in the space.\n\nAnswer with: the document's title and id, how many papers were kept, and a one-line note on anything that could not be verified."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "topic",
+        "type": "string",
+        "value": "<start.topic>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "create",
+        "kind": "doc"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "additionalProperties": false,
+       "properties": {
+        "document_id": {
+         "description": "The created document's item id",
+         "type": "string"
+        },
+        "document_title": {
+         "description": "Title of the literature review document created",
+         "type": "string"
+        },
+        "notes": {
+         "description": "Anything that could not be verified or failed; empty string when all went well",
+         "type": "string"
+        },
+        "papers_reviewed": {
+         "description": "How many papers were included in the review",
+         "type": "number"
+        }
+       },
+       "required": [
+        "document_title",
+        "document_id",
+        "papers_reviewed",
+        "notes"
+       ],
+       "type": "object"
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Review written",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "document_title",
+        "type": "string",
+        "value": "<researchandwritereview.document_title>"
+       },
+       {
+        "name": "document_id",
+        "type": "string",
+        "value": "<researchandwritereview.document_id>"
+       },
+       {
+        "name": "papers_reviewed",
+        "type": "number",
+        "value": "<researchandwritereview.papers_reviewed>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<researchandwritereview.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_a_zgo3kO",
+    "source": "arxiv",
+    "target": "researcher",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_LX4ZfgYI",
+    "source": "researcher",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_6yjgHlrZ",
+    "source": "start",
+    "target": "researcher",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-s58r7b7y": {
+    "id": "var-s58r7b7y",
+    "name": "lookback_months",
+    "type": "number",
+    "value": 24
+   },
+   "var-wvrffudq": {
+    "id": "var-wvrffudq",
+    "name": "max_papers",
+    "type": "number",
+    "value": 10
+   }
+  }
+ },
+ "items": []
+}

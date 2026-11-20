@@ -1,0 +1,717 @@
+{
+ "slug": "release-notes-draft-on-new-release-tag",
+ "title": "Release notes — draft on new release tag",
+ "description": "Watches the repository for new release tags, then gathers every pull request and commit merged since the previous tag, groups them into features, fixes and chores, and drafts customer-facing release notes. It posts the draft as a comment on the release so a person can review and approve it before the release is published.",
+ "area": "technology",
+ "roles": [
+  "software-developer",
+  "it-project-manager",
+  "technical-writer"
+ ],
+ "apps": [
+  "github"
+ ],
+ "workflow": {
+  "description": "Watches the repository for new release tags, then gathers every pull request and commit merged since the previous tag, groups them into features, fixes and chores, and drafts customer-facing release notes. It posts the draft as a comment on the release so a person can review and approve it before the release is published.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "github": {
+    "id": "github",
+    "type": "app",
+    "name": "GitHub",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "github"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": "GITHUB_GIT_REFERENCE_CREATED_TRIGGER"
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {
+       "owner": "your-github-org",
+       "repo": "your-repo",
+       "ref_prefix": "tags/"
+      }
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": [
+       {
+        "name": "event_type",
+        "type": "string",
+        "description": "Type of event that occurred."
+       },
+       {
+        "name": "node_id",
+        "type": "string",
+        "description": "The global node ID for the reference."
+       },
+       {
+        "name": "object_sha",
+        "type": "string",
+        "description": "The SHA-1 hash of the Git object this reference points to."
+       },
+       {
+        "name": "object_type",
+        "type": "string",
+        "description": "The type of Git object (typically 'commit')."
+       },
+       {
+        "name": "object_url",
+        "type": "string",
+        "description": "The API URL for the referenced Git object."
+       },
+       {
+        "name": "owner",
+        "type": "string",
+        "description": "Owner of the repository."
+       },
+       {
+        "name": "ref",
+        "type": "string",
+        "description": "The full Git reference name (e.g. 'refs/heads/feature-a' or 'refs/tags/v1.0')."
+       },
+       {
+        "name": "ref_url",
+        "type": "string",
+        "description": "The API URL for accessing this reference."
+       },
+       {
+        "name": "repo",
+        "type": "string",
+        "description": "Repository name."
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "note": {
+    "id": "note",
+    "type": "note",
+    "name": "Setup notes",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "content": {
+      "id": "content",
+      "type": "long-input",
+      "value": "Setup: in Tool kit, connect GitHub, then set this block's owner and repo (GitHub block's event settings) to the repository to watch. The trigger fires on ANY new tag (refs/tags/*); if the repository only tags releases, that is every release tag. GitHub must be connected for the run and for the tag trigger to be switched on. The workflow drafts notes and posts them as a comment on the release for a person to approve; it never publishes the release itself."
+     },
+     "color": {
+      "id": "color",
+      "type": "short-input",
+      "value": "carbon"
+     }
+    },
+    "enabled": true
+   },
+   "collect": {
+    "id": "collect",
+    "type": "agent",
+    "name": "Collect changes",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "A new release tag was just created in the repository (the event gave you tag_ref, object_sha, owner and repo). Use the GitHub tools to work out what changed since the previous release:\n1. List the repository's tags, find the tag immediately before tag_ref (by version order / date), call it previous_tag. If there is none, treat this as the first release and use the repository's first commit as the base.\n2. Use GITHUB_COMPARE_TWO_COMMITS (basehead: previous_tag...tag_ref) to list the commits between them.\n3. Use GITHUB_FIND_PULL_REQUESTS (state closed, is_merged true) and keep the PRs merged between the previous tag and this one; when in doubt use the compare results to decide inclusion.\n4. Group the changes into features (new capability), fixes (bug fixes) and chores (docs, deps, CI, tests, refactors — anything not customer-facing). Base the grouping on PR labels and titles and commit messages; when unsure, put it in chores.\nReturn previous_tag, new_tag (tag_ref without the refs/tags/ prefix), compare_url, the PR list (number, title, author, url, labels, merged_at), the commit list (sha, message, author, url), and the three grouped lists of one-line, customer-relevant summaries. Do not write the release notes yet."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "tag_ref",
+        "type": "string",
+        "value": "<github.ref>"
+       },
+       {
+        "name": "object_sha",
+        "type": "string",
+        "value": "<github.object_sha>"
+       },
+       {
+        "name": "owner",
+        "type": "string",
+        "value": "<github.owner>"
+       },
+       {
+        "name": "repo",
+        "type": "string",
+        "value": "<github.repo>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "previous_tag": {
+         "type": "string",
+         "description": "The tag before this release; empty string if this is the first tag"
+        },
+        "new_tag": {
+         "type": "string",
+         "description": "The new tag without the refs/tags/ prefix, e.g. v1.4.0"
+        },
+        "compare_url": {
+         "type": "string",
+         "description": "GitHub compare URL between the two tags, empty string if none"
+        },
+        "prs": {
+         "type": "array",
+         "description": "Merged pull requests in range",
+         "items": {
+          "type": "object",
+          "properties": {
+           "number": {
+            "type": "number"
+           },
+           "title": {
+            "type": "string"
+           },
+           "author": {
+            "type": "string"
+           },
+           "url": {
+            "type": "string"
+           },
+           "labels": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           },
+           "merged_at": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "number",
+           "title",
+           "url"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "commits": {
+         "type": "array",
+         "description": "Commits in range",
+         "items": {
+          "type": "object",
+          "properties": {
+           "sha": {
+            "type": "string"
+           },
+           "message": {
+            "type": "string"
+           },
+           "author": {
+            "type": "string"
+           },
+           "url": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "sha",
+           "message"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "features": {
+         "type": "array",
+         "description": "One-line customer-facing summaries of new capabilities",
+         "items": {
+          "type": "string"
+         }
+        },
+        "fixes": {
+         "type": "array",
+         "description": "One-line customer-facing summaries of bug fixes",
+         "items": {
+          "type": "string"
+         }
+        },
+        "chores": {
+         "type": "array",
+         "description": "One-line summaries of internal/non-customer-facing changes",
+         "items": {
+          "type": "string"
+         }
+        }
+       },
+       "required": [
+        "previous_tag",
+        "new_tag",
+        "compare_url",
+        "prs",
+        "commits",
+        "features",
+        "fixes",
+        "chores"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "draft": {
+    "id": "draft",
+    "type": "agent",
+    "name": "Draft release notes",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Write customer-facing release notes for the new release, from the changes the previous step collected. Rules: Markdown; a one-line headline; then sections 'What's new', 'Fixes' and 'Under the hood' (only sections that have items); plain language, no internal jargon, no commit SHAs in the body text; credit PR authors where natural; link the compare URL at the bottom. Keep it honest: if a group is empty, omit its section rather than inventing content. Return the notes as notes_markdown and the one-line headline as headline."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "new_tag",
+        "type": "string",
+        "value": "<collectchanges.new_tag>"
+       },
+       {
+        "name": "previous_tag",
+        "type": "string",
+        "value": "<collectchanges.previous_tag>"
+       },
+       {
+        "name": "compare_url",
+        "type": "string",
+        "value": "<collectchanges.compare_url>"
+       },
+       {
+        "name": "features",
+        "type": "array",
+        "value": "<collectchanges.features>"
+       },
+       {
+        "name": "fixes",
+        "type": "array",
+        "value": "<collectchanges.fixes>"
+       },
+       {
+        "name": "chores",
+        "type": "array",
+        "value": "<collectchanges.chores>"
+       },
+       {
+        "name": "prs",
+        "type": "array",
+        "value": "<collectchanges.prs>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "headline": {
+         "type": "string",
+         "description": "One-line headline for the release"
+        },
+        "notes_markdown": {
+         "type": "string",
+         "description": "The full customer-facing release notes in Markdown"
+        }
+       },
+       "required": [
+        "headline",
+        "notes_markdown"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "post": {
+    "id": "post",
+    "type": "agent",
+    "name": "Post draft for approval",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Post the drafted release notes as a comment on the GitHub release for the new tag, so a person can review and approve before publishing. Steps: find the release for the tag with GITHUB_GET_A_RELEASE_BY_TAG_NAME (or list releases and match tag_name). Then post the draft as a comment on that release or its linked discussion — search the available GitHub tools for the right one (for example a create-discussion-comment or release-comment tool) and use it. Prefix the comment with 'Draft release notes for approval (posted by automation):' and include the full notes_markdown. Do NOT publish, edit, or delete the release itself. If no release exists yet for the tag, do not create one — report that in your answer instead. Return posted (true only if the comment was actually posted), comment_url (the URL of the posted comment, or empty string) and note (one line: what happened, or what a person must do next)."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "new_tag",
+        "type": "string",
+        "value": "<collectchanges.new_tag>"
+       },
+       {
+        "name": "repo_owner",
+        "type": "string",
+        "value": "<github.owner>"
+       },
+       {
+        "name": "repo_name",
+        "type": "string",
+        "value": "<github.repo>"
+       },
+       {
+        "name": "headline",
+        "type": "string",
+        "value": "<draftreleasenotes.headline>"
+       },
+       {
+        "name": "notes_markdown",
+        "type": "string",
+        "value": "<draftreleasenotes.notes_markdown>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "posted": {
+         "type": "boolean",
+         "description": "True only if the draft comment was actually posted"
+        },
+        "comment_url": {
+         "type": "string",
+         "description": "URL of the posted comment, or empty string if not posted"
+        },
+        "note": {
+         "type": "string",
+         "description": "One line on what happened or what a person must do next"
+        }
+       },
+       "required": [
+        "posted",
+        "comment_url",
+        "note"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Result",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "tag",
+        "type": "string",
+        "value": "<collectchanges.new_tag>"
+       },
+       {
+        "name": "posted",
+        "type": "boolean",
+        "value": "<postdraftforapproval.posted>"
+       },
+       {
+        "name": "comment_url",
+        "type": "string",
+        "value": "<postdraftforapproval.comment_url>"
+       },
+       {
+        "name": "note",
+        "type": "string",
+        "value": "<postdraftforapproval.note>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_4WVjbsOM",
+    "source": "github",
+    "target": "collect",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_lvMo5yFb",
+    "source": "github",
+    "target": "draft",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_0_QF_6Ad",
+    "source": "github",
+    "target": "post",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_UAeOjLRI",
+    "source": "collect",
+    "target": "draft",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_rbeWgQ4t",
+    "source": "draft",
+    "target": "post",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_iV8IhmGV",
+    "source": "post",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

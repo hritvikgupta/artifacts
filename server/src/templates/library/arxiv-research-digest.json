@@ -1,0 +1,360 @@
+{
+ "slug": "arxiv-research-digest",
+ "title": "arXiv research digest",
+ "description": "Queries arXiv for new papers on the research team's tracked topics each week, summarizes their abstracts with an agent, and emails the digest to the research team. It keeps the team current on new literature without anyone searching arXiv by hand.",
+ "area": "health",
+ "roles": [
+  "health-informatics-specialist",
+  "medical-scientist",
+  "bioinformatics-scientist",
+  "research-director"
+ ],
+ "apps": [
+  "arxiv",
+  "gmail"
+ ],
+ "workflow": {
+  "description": "Queries arXiv for new papers on the research team's tracked topics each week, summarizes their abstracts with an agent, and emails the digest to the research team. It keeps the team current on new literature without anyone searching arXiv by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "08:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "arxiv": {
+    "id": "arxiv",
+    "type": "app",
+    "name": "arXiv",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "arxiv"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "digest": {
+    "id": "digest",
+    "type": "agent",
+    "name": "Build and send digest",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You build a weekly arXiv digest for the research team and email it to them.\n\n1. Read the tracked topics from the workflow variable <variable.topics> (a comma-separated list) and the lookback window in days from <variable.lookback_days>.\n2. Using the arXiv tools, search for papers submitted in the last <variable.lookback_days> days for each tracked topic (use arxiv_search; use arxiv_get_paper for full metadata/abstract when a search result is missing it). De-duplicate papers that appear under several topics. Keep the most relevant papers, at most 15.\n3. For each kept paper, write a 2-3 sentence summary of its abstract in plain language, plus its title, authors, arXiv id and link.\n4. Compose a digest email: subject 'arXiv digest — <today's date>', a short intro line naming the topics covered, then one section per paper (title linked to its arXiv page, authors, venue/date if known, and the summary). Group by topic if that reads better.\n5. Send the email to the recipients in <variable.recipients> using the Gmail tools (the send-message tool). If no papers were found for a topic, say so in the email rather than inventing papers.\n6. Do not invent papers, authors, dates or links: only what the arXiv tools returned. If the email cannot be sent, say so plainly in your answer.\n\nAnswer with: the number of papers found and emailed, the recipient list, and a one-line note on anything that failed."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "papers_found": {
+         "type": "number",
+         "description": "How many distinct papers were included in the digest; 0 when none were found"
+        },
+        "recipients": {
+         "type": "string",
+         "description": "The email addresses the digest was sent to, comma-separated"
+        },
+        "email_sent": {
+         "type": "boolean",
+         "description": "True only if the email was actually sent"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything that failed or was skipped; empty string when all went well"
+        }
+       },
+       "required": [
+        "papers_found",
+        "recipients",
+        "email_sent",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Digest sent",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "papers_found",
+        "type": "number",
+        "value": "<buildandsenddigest.papers_found>"
+       },
+       {
+        "name": "recipients",
+        "type": "string",
+        "value": "<buildandsenddigest.recipients>"
+       },
+       {
+        "name": "email_sent",
+        "type": "boolean",
+        "value": "<buildandsenddigest.email_sent>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<buildandsenddigest.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e__mrEhanZ",
+    "source": "arxiv",
+    "target": "digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_qeu4aArE",
+    "source": "gmail",
+    "target": "digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_INDEdW3f",
+    "source": "digest",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_WwfL9mkW",
+    "source": "start",
+    "target": "digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-s4sav4un": {
+    "id": "var-s4sav4un",
+    "name": "topics",
+    "type": "plain",
+    "value": "large language models, retrieval-augmented generation, clinical NLP"
+   },
+   "var-pnrcjdi1": {
+    "id": "var-pnrcjdi1",
+    "name": "recipients",
+    "type": "plain",
+    "value": "research-team@example.com"
+   },
+   "var-sn-pj8xj": {
+    "id": "var-sn-pj8xj",
+    "name": "lookback_days",
+    "type": "number",
+    "value": 7
+   }
+  }
+ },
+ "items": []
+}

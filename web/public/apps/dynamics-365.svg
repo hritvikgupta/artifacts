@@ -1,0 +1,136 @@
+<svg
+  viewBox='0 0 96 96'
+  fill='none'
+  xmlns='http://www.w3.org/2000/svg'
+>
+  <g clip-path='url(#microsoftdataverseicon-clip0)'>
+    <g clip-path='url(#microsoftdataverseicon-clip1)'>
+      <g clip-path='url(#microsoftdataverseicon-clip2)'>
+        <path
+          d='M13.88 21.82C29.1 8.14 49.75 8.19 62.96 18.91C74.98 28.68 77.47 44.32 70.85 55.78C64.23 67.24 52.53 70.15 39.5 62.62L31.73 76.09L31.72 76.09C27.42 83.53 17.89 86.08 10.44 81.78C7.45 80.06 5.25 77.49 3.97 74.55L3.96 74.55C-4.08 55.78 0.2 34.12 13.88 21.82Z'
+          fill='url(#microsoftdataverseicon-paint0)'
+        />
+        <path
+          d='M13.88 21.82C29.1 8.14 49.75 8.19 62.96 18.91C74.98 28.68 77.47 44.32 70.85 55.78C64.23 67.24 52.53 70.15 39.5 62.62L31.73 76.09L31.72 76.09C27.42 83.53 17.89 86.08 10.44 81.78C7.45 80.06 5.25 77.49 3.97 74.55L3.96 74.55C-4.08 55.78 0.2 34.12 13.88 21.82Z'
+          fill='url(#microsoftdataverseicon-paint1)'
+          fill-opacity='0.8'
+        />
+        <path
+          d='M85.43 14.22C88.45 15.97 90.67 18.57 91.95 21.54L91.95 21.54C99.94 40.29 95.65 61.91 82 74.18C66.77 87.87 46.13 87.82 32.92 77.09C20.89 67.32 18.41 51.69 25.02 40.23C31.64 28.76 43.35 25.86 56.37 33.38L64.14 19.93L64.15 19.92C68.45 12.47 77.98 9.92 85.43 14.22Z'
+          fill='url(#microsoftdataverseicon-paint2)'
+        />
+        <path
+          d='M85.43 14.22C88.45 15.97 90.67 18.57 91.95 21.54L91.95 21.54C99.94 40.29 95.65 61.91 82 74.18C66.77 87.87 46.13 87.82 32.92 77.09C20.89 67.32 18.41 51.69 25.02 40.23C31.64 28.76 43.35 25.86 56.37 33.38L64.14 19.93L64.15 19.92C68.45 12.47 77.98 9.92 85.43 14.22Z'
+          fill='url(#microsoftdataverseicon-paint3)'
+          fill-opacity='0.9'
+        />
+        <path
+          d='M39.5 62.63C52.53 70.15 64.24 67.25 70.85 55.78C77.25 44.71 75.14 29.74 64.15 19.93L56.38 33.38L39.5 62.63Z'
+          fill='url(#microsoftdataverseicon-paint4)'
+        />
+        <path
+          d='M56.38 33.38C43.35 25.86 31.65 28.76 25.03 40.23C18.63 51.3 20.74 66.27 31.74 76.08L39.5 62.63L56.38 33.38Z'
+          fill='url(#microsoftdataverseicon-paint5)'
+        />
+        <path
+          d='M33.32 56.45C37.98 64.52 48.31 67.29 56.38 62.63C64.46 57.96 67.23 47.64 62.56 39.56C57.9 31.49 47.58 28.72 39.5 33.38C31.43 38.04 28.66 48.37 33.32 56.45Z'
+          fill='url(#microsoftdataverseicon-paint6)'
+        />
+      </g>
+    </g>
+  </g>
+  <defs>
+    <radialGradient
+      id='microsoftdataverseicon-paint0'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientUnits='userSpaceOnUse'
+      gradientTransform='translate(46 49.5) rotate(-148.72) scale(46.22 47.54)'
+    >
+      <stop offset='0.47' stop-color='#09442A' />
+      <stop offset='0.7' stop-color='#136C6C' />
+      <stop offset='1' stop-color='#22918B' />
+    </radialGradient>
+    <radialGradient
+      id='microsoftdataverseicon-paint1'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientUnits='userSpaceOnUse'
+      gradientTransform='translate(50 32.5) rotate(123.57) scale(66.01 46.55)'
+    >
+      <stop offset='0.72' stop-color='#1A7F7C' stop-opacity='0' />
+      <stop offset='1' stop-color='#16BBDA' />
+    </radialGradient>
+    <radialGradient
+      id='microsoftdataverseicon-paint2'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientUnits='userSpaceOnUse'
+      gradientTransform='translate(50.5 44.5) rotate(30.75) scale(45.96 44.51)'
+    >
+      <stop offset='0.36' stop-color='#136C6C' />
+      <stop offset='0.79' stop-color='#42B870' />
+      <stop offset='1' stop-color='#76D45E' />
+    </radialGradient>
+    <radialGradient
+      id='microsoftdataverseicon-paint3'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientTransform='matrix(42.5 -36 31.18 36.81 49.5 55.5)'
+      gradientUnits='userSpaceOnUse'
+    >
+      <stop offset='0.58' stop-color='#76D45E' stop-opacity='0' />
+      <stop offset='1' stop-color='#C8F5B7' />
+    </radialGradient>
+    <radialGradient
+      id='microsoftdataverseicon-paint4'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientUnits='userSpaceOnUse'
+      gradientTransform='translate(47.5 48) rotate(-58.9) scale(32.69)'
+    >
+      <stop offset='0.49' stop-color='#22918B' />
+      <stop offset='0.73' stop-color='#42B870' />
+      <stop offset='1' stop-color='#43E5CA' />
+    </radialGradient>
+    <radialGradient
+      id='microsoftdataverseicon-paint5'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientUnits='userSpaceOnUse'
+      gradientTransform='translate(47.38 49.01) rotate(119.86) scale(31.13 29.4)'
+    >
+      <stop offset='0.46' stop-color='#08494E' />
+      <stop offset='0.74' stop-color='#1A7F7C' />
+      <stop offset='1' stop-color='#309C61' />
+    </radialGradient>
+    <radialGradient
+      id='microsoftdataverseicon-paint6'
+      cx='0'
+      cy='0'
+      r='1'
+      gradientUnits='userSpaceOnUse'
+      gradientTransform='translate(52.5 40) rotate(120.78) scale(27.35)'
+    >
+      <stop stop-color='#C8F5B7' />
+      <stop offset='0.25' stop-color='#98F0B0' />
+      <stop offset='0.64' stop-color='#52D17C' />
+      <stop offset='1' stop-color='#119FC5' />
+    </radialGradient>
+    <clipPath id='microsoftdataverseicon-clip0'>
+      <rect width='96' height='96' fill='white' />
+    </clipPath>
+    <clipPath id='microsoftdataverseicon-clip1'>
+      <rect width='96' height='96' fill='white' />
+    </clipPath>
+    <clipPath id='microsoftdataverseicon-clip2'>
+      <rect width='96' height='96' fill='white' />
+    </clipPath>
+  </defs>
+</svg>

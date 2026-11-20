@@ -36,8 +36,11 @@ toolkitRoutes.post('/toolkit/:app/connect', async (c) => {
   const app = c.req.param('app')
   // Back to the Tool kit on the site the person is on, with the app open.
   const origin = c.req.header('origin') ?? PUBLIC_URL
+  // Or the page the person connected from (a workflow's App block), a path of this site.
+  const b = (await c.req.json().catch(() => ({}))) as { back?: unknown }
+  const back = typeof b.back === 'string' && b.back.startsWith('/') && !b.back.startsWith('//') ? b.back : `/toolkit?app=${encodeURIComponent(app)}`
   try {
-    return c.json(await connectApp(actor.user.id, app, `${origin}/toolkit?app=${encodeURIComponent(app)}`))
+    return c.json(await connectApp(actor.user.id, app, `${origin}${back}`))
   } catch (err) {
     throw failed(err)
   }

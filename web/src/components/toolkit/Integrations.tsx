@@ -135,7 +135,7 @@ function startValue(f: IntegrationField, saved: Record<string, string | number |
   return saved[f.id] ?? f.default ?? ''
 }
 
-function ConnectDialog({ integration: i, onClose }: { integration: IntegrationEntry; onClose: () => void }) {
+export function ConnectDialog({ integration: i, onClose }: { integration: IntegrationEntry; onClose: () => void }) {
   const queryClient = useQueryClient()
   const saved = i.connection?.values ?? {}
   const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(i.fields.map((f) => [f.id, startValue(f, saved)])))

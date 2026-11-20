@@ -1,0 +1,314 @@
+{
+ "slug": "wikipedia-background-brief",
+ "title": "Wikipedia background brief",
+ "description": "Takes a topic you name, pulls the matching Wikipedia article, and turns its lead and infobox into a structured background brief saved as a new document in this space. Use it to get a fast, sourced background read on any subject before a meeting, class, pitch or decision.",
+ "area": "public",
+ "roles": [
+  "high-school-teacher",
+  "academic-advisor",
+  "librarian",
+  "archivist"
+ ],
+ "apps": [
+  "wikipedia"
+ ],
+ "workflow": {
+  "description": "Takes a topic you name, pulls the matching Wikipedia article, and turns its lead and infobox into a structured background brief saved as a new document in this space. Use it to get a fast, sourced background read on any subject before a meeting, class, pitch or decision.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "topic",
+        "type": "string",
+        "description": "The topic to brief on, e.g. \"Kyoto Protocol\" or \"Marie Curie\"",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "wikipedia": {
+    "id": "wikipedia",
+    "type": "app",
+    "name": "Wikipedia",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "wikipedia"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "brief": {
+    "id": "brief",
+    "type": "agent",
+    "name": "Write brief",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Write a structured background brief on the topic named in the input topic, using Wikipedia only.\n\n1. Use wikipedia_search to find the best-matching article for the topic. If nothing fits, use wikipedia_search once more with a simpler query before giving up.\n2. Use wikipedia_summary and wikipedia_content on that article to get its lead (the opening section, before the first heading) and its infobox (the key facts panel, usually rendered as a table of key/value pairs near the top of the page).\n3. Create a new Document in this space titled \"Background brief: <topic>\" containing, in this order:\n   - Title and one-line description of the topic (from the article's description).\n   - \"In a nutshell\": the lead, rewritten as 2-4 tight sentences, keeping the article's meaning and any qualifiers.\n   - \"Key facts\": the infobox as a clean two-column list (label: value). If the article has no infobox, write \"No infobox on this article.\" and instead list up to 8 key facts drawn from the lead, each marked as drawn from the lead.\n   - \"Background\": 3-6 short paragraphs of context from the lead and the first sections of the article, in plain prose.\n   - \"Open questions\": 2-4 things a reader should check further, based on gaps or contested points in the article.\n   - \"Source\": the article title, its URL and the date you retrieved it.\n4. Never invent facts: use only what the article contains. If the article is a disambiguation page, pick the most relevant entry only if the topic makes it obvious; otherwise say so in the brief and list the options instead of choosing. If no suitable article exists, create a short document saying so (with the searches you tried) instead of a fabricated brief, and set found to false.\n5. Keep the brief self-contained and readable by someone with no prior knowledge of the topic.\n\nAnswer with: the document's id and title, the article URL used (empty string if none), whether a suitable article was found, and any notes (fallbacks used, disambiguation, missing infobox)."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "topic",
+        "type": "string",
+        "value": "<start.topic>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "create",
+        "kind": "doc"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "document_title": {
+         "type": "string",
+         "description": "Title of the brief document created"
+        },
+        "article_url": {
+         "type": "string",
+         "description": "URL of the Wikipedia article used; empty string if none was found"
+        },
+        "found": {
+         "type": "boolean",
+         "description": "True when a suitable Wikipedia article was found and used"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Fallbacks used, disambiguation choices, missing infobox, or why no article was found; empty string when all went smoothly"
+        }
+       },
+       "required": [
+        "document_title",
+        "article_url",
+        "found",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Brief ready",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "document_title",
+        "type": "string",
+        "value": "<writebrief.document_title>"
+       },
+       {
+        "name": "article_url",
+        "type": "string",
+        "value": "<writebrief.article_url>"
+       },
+       {
+        "name": "found",
+        "type": "boolean",
+        "value": "<writebrief.found>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<writebrief.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_48U6Gvxr",
+    "source": "wikipedia",
+    "target": "brief",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_1pa3-p7S",
+    "source": "brief",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_68_8hFIm",
+    "source": "start",
+    "target": "brief",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

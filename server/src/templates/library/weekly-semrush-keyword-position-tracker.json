@@ -1,0 +1,453 @@
+{
+ "slug": "weekly-semrush-keyword-position-tracker",
+ "title": "Weekly Semrush keyword position tracker",
+ "description": "Pulls Semrush organic keyword position changes for the site each week, records them in the Position changes table, and posts a Slack summary of the biggest gainers and losers. It's for Maya and the marketing team to spot ranking movement early and act on it without pulling reports by hand.",
+ "area": "marketing",
+ "roles": [
+  "marketing-manager",
+  "market-research-analyst",
+  "search-marketing-strategist"
+ ],
+ "apps": [
+  "semrush",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Pulls Semrush organic keyword position changes for the site each week, records them in the Position changes table, and posts a Slack summary of the biggest gainers and losers. It's for Maya and the marketing team to spot ranking movement early and act on it without pulling reports by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "domain",
+        "type": "string",
+        "description": "Domain to track, e.g. northwind.example",
+        "value": "northwind.example"
+       },
+       {
+        "name": "database",
+        "type": "string",
+        "description": "Semrush regional database, e.g. us, uk, de",
+        "value": "us"
+       },
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "description": "Slack channel (name or ID) for the weekly summary",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "semrush": {
+    "id": "semrush",
+    "type": "app",
+    "name": "Semrush",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "semrush"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "track-keywords": {
+    "id": "track-keywords",
+    "type": "agent",
+    "name": "Track keyword positions",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Pull this week's organic keyword position changes for the domain given as domain in the inputs, using the Semrush tools (SEMRUSH_DOMAIN_ORGANIC_SEARCH_KEYWORDS, database = the database input). Make one call per change type: display_positions=rise, fall, new and lost, with display_daily=1, export_columns [Ph, Po, Pp, Pd, Nq, Ur, Tr, Kd], display_limit 100, and display_sort=po_desc. The response is semicolon-delimited text (Ph=keyword, Po=current position, Pp=previous position, Nq=volume, Ur=URL, Tr=traffic, Kd=keyword difficulty): parse it, treating an \"ERROR 50\" / empty result as no keywords of that type. For every keyword returned, add a record to the 'Position changes' table of the database given as artifact: Keyword=Ph, Change type = rise/fall/new/lost, Previous position=Pp (empty for new), Position=Po (empty for lost), Change = Pp - Po for rise/fall (positive means positions gained; leave empty for new/lost), URL=Ur, Volume=Nq, Keyword difficulty=Kd, Database=the database input, Domain=the domain input, Run date=today's date (YYYY-MM-DD). Then post one message to the Slack channel named in the slack_channel input with the biggest movers: a short header with the domain and date, the top 5 gainers and top 5 losers by absolute position change (keyword, previous → current position, volume), and a line saying how many rows were written to the table. If a change type returned nothing, say so in one line. Never invent numbers: if Semrush returns no data or an error, post that to Slack instead of estimates. Return a short summary: how many rows were written, the top gainer and top loser, and the Slack channel the summary was posted to."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "domain",
+        "type": "string",
+        "value": "<start.domain>"
+       },
+       {
+        "name": "database",
+        "type": "string",
+        "value": "<start.database>"
+       },
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "value": "<start.slack_channel>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_b7pAw7tetH"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "rows_written": {
+         "type": "number",
+         "description": "How many rows were added to the Position changes table"
+        },
+        "top_gainer": {
+         "type": "string",
+         "description": "Keyword that gained the most positions, or empty"
+        },
+        "top_loser": {
+         "type": "string",
+         "description": "Keyword that lost the most positions, or empty"
+        },
+        "slack_channel": {
+         "type": "string",
+         "description": "The Slack channel the summary was posted to"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything that failed or was skipped, else empty"
+        }
+       },
+       "required": [
+        "rows_written",
+        "top_gainer",
+        "top_loser",
+        "slack_channel",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "summary": {
+    "id": "summary",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "rows_written",
+        "type": "number",
+        "value": "<trackkeywordpositions.rows_written>"
+       },
+       {
+        "name": "top_gainer",
+        "type": "string",
+        "value": "<trackkeywordpositions.top_gainer>"
+       },
+       {
+        "name": "top_loser",
+        "type": "string",
+        "value": "<trackkeywordpositions.top_loser>"
+       },
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "value": "<trackkeywordpositions.slack_channel>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<trackkeywordpositions.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_gg4eStDz",
+    "source": "semrush",
+    "target": "track-keywords",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_-F-6eTxb",
+    "source": "slack",
+    "target": "track-keywords",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e__eQx4CRD",
+    "source": "track-keywords",
+    "target": "summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_q1NNtRAP",
+    "source": "start",
+    "target": "track-keywords",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": [
+  {
+   "id": "dt_b7pAw7tetH",
+   "type": "database",
+   "title": "Keyword position changes",
+   "tables": [
+    {
+     "name": "Position changes",
+     "fields": [
+      {
+       "name": "Keyword",
+       "type": "text"
+      },
+      {
+       "name": "Change type",
+       "type": "select",
+       "choices": [
+        "rise",
+        "fall",
+        "new",
+        "lost"
+       ]
+      },
+      {
+       "name": "Previous position",
+       "type": "number"
+      },
+      {
+       "name": "Position",
+       "type": "number"
+      },
+      {
+       "name": "Change",
+       "type": "number"
+      },
+      {
+       "name": "URL",
+       "type": "url"
+      },
+      {
+       "name": "Volume",
+       "type": "number"
+      },
+      {
+       "name": "Keyword difficulty",
+       "type": "number"
+      },
+      {
+       "name": "Database",
+       "type": "text"
+      },
+      {
+       "name": "Domain",
+       "type": "text"
+      },
+      {
+       "name": "Run date",
+       "type": "date"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

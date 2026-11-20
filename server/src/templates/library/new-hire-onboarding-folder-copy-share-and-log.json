@@ -1,0 +1,614 @@
+{
+ "slug": "new-hire-onboarding-folder-copy-share-and-log",
+ "title": "New-hire onboarding folder — copy, share and log",
+ "description": "Polls Greenhouse on a schedule for newly hired candidates, copies the standard Google Drive onboarding folder for each one, shares it with the new hire, and writes the folder link into the onboarding tracker. It is for HR and recruiting teams who want every new hire to get their onboarding materials without anyone copying folders and updating the tracker by hand.",
+ "area": "people",
+ "roles": [
+  "hr-manager",
+  "hr-specialist",
+  "administrative-services-manager",
+  "hr-assistant"
+ ],
+ "apps": [
+  "greenhouse",
+  "google-drive",
+  "google-sheets"
+ ],
+ "workflow": {
+  "description": "Polls Greenhouse on a schedule for newly hired candidates, copies the standard Google Drive onboarding folder for each one, shares it with the new hire, and writes the folder link into the onboarding tracker. It is for HR and recruiting teams who want every new hire to get their onboarding materials without anyone copying folders and updating the tracker by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": "08:00"
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "greenhouse": {
+    "id": "greenhouse",
+    "type": "app",
+    "name": "Greenhouse",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "greenhouse"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "google-drive": {
+    "id": "google-drive",
+    "type": "app",
+    "name": "Google Drive",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "google-drive"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "google-sheets": {
+    "id": "google-sheets",
+    "type": "app",
+    "name": "Google Sheets",
+    "position": {
+     "x": 0,
+     "y": 600
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "google-sheets"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "find-new-hires": {
+    "id": "find-new-hires",
+    "type": "agent",
+    "name": "Find new hires",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Use the Greenhouse tools to list applications with status \"hired\" whose last activity or hire was within the last 7 days (use GREENHOUSE_LIST_APPLICATIONS with status=hired and updated_after set to 7 days ago, and follow cursors). For each hired application, fetch the candidate (GREENHOUSE_LIST_CANDIDATES by id) to get their full name, primary email address, and the job/role if available.\n\nThen read the onboarding tracker to skip people already processed: use the Google Sheets tools to read the tab named in <variable.tracker_sheet_name> of the spreadsheet with id <variable.tracker_spreadsheet_id> (if the spreadsheet id variable is empty, report that in notes and process nobody). Treat a row as already processed when it contains the candidate id or the candidate's email.\n\nDo not change anything in Greenhouse, Drive or Sheets. Return only the new hires not already in the tracker: full name, email, job/role, candidate id, application id, hire/updated date. If none, return an empty list."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "count": {
+         "type": "number",
+         "description": "How many new hires to process; 0 when none"
+        },
+        "hires": {
+         "type": "array",
+         "description": "New hires not yet in the onboarding tracker",
+         "items": {
+          "type": "object",
+          "properties": {
+           "application_id": {
+            "type": "string"
+           },
+           "candidate_id": {
+            "type": "string"
+           },
+           "email": {
+            "type": "string"
+           },
+           "hired_at": {
+            "type": "string"
+           },
+           "job": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "candidate_id",
+           "name",
+           "email"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything the person should know, e.g. tracker not configured"
+        }
+       },
+       "required": [
+        "count",
+        "hires"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.2
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "any-new-hires": {
+    "id": "any-new-hires",
+    "type": "condition",
+    "name": "Any new hires?",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<findnewhires.count> > 0",
+        "id": "any-new-hires-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "any-new-hires-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "provision-onboarding": {
+    "id": "provision-onboarding",
+    "type": "agent",
+    "name": "Provision onboarding folders",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "For each new hire in the hires input, provision their onboarding folder in Google Drive and record it in the tracker:\n\n1. Find the standard onboarding template folder in Drive by name <variable.onboarding_template_folder> (use GOOGLEDRIVE_FIND_FILE with mimeType = 'application/vnd.google-apps.folder'). If it does not exist, stop for that hire and note it.\n2. Copy the template folder and its contents to a new folder named \"Onboarding — <hire full name>\". If <variable.new_hire_folders_parent> is set, create it inside that parent folder id; otherwise create it next to the template. Drive cannot duplicate a folder with one call: copy the folder, then copy each file inside it into the new folder (list children with GOOGLEDRIVE_FIND_FILE folder_id = template id, copy each with GOOGLEDRIVE_COPY_FILE_ADVANCED with parents=[new folder id]). Recurse into subfolders if the template has them.\n3. Share the new folder with the hire's email as a writer (GOOGLEDRIVE_CREATE_PERMISSION, type=user, role=writer, send_notification_email=true).\n4. Append one row to the onboarding tracker (Google Sheets, spreadsheet id <variable.tracker_spreadsheet_id>, tab <variable.tracker_sheet_name>) with: date processed (today), hire name, email, job, candidate id, application id, the new folder's webViewLink. Check the tracker first and skip any hire already listed (by candidate id or email) so a re-run does not duplicate.\n5. Do not modify the template folder or any Greenhouse data.\n\nReturn a summary: how many folders were created and shared, how many tracker rows were added, and one line per hire (done or why skipped/failed). If <variable.tracker_spreadsheet_id> is empty, still create and share the folders, and report the tracker was not updated (tracker not configured)."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "hires",
+        "type": "array",
+        "value": "<findnewhires.hires>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "folders_created": {
+         "type": "number"
+        },
+        "rows_added": {
+         "type": "number"
+        },
+        "notes": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "One line per hire"
+        }
+       },
+       "required": [
+        "folders_created",
+        "rows_added",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.2
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Onboarding provisioned",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "folders_created",
+        "type": "number",
+        "value": "<provisiononboardingfolders.folders_created>"
+       },
+       {
+        "name": "rows_added",
+        "type": "number",
+        "value": "<provisiononboardingfolders.rows_added>"
+       },
+       {
+        "name": "notes",
+        "type": "array",
+        "value": "<provisiononboardingfolders.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "no-new-hires": {
+    "id": "no-new-hires",
+    "type": "response",
+    "name": "No new hires",
+    "position": {
+     "x": 1080,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "no new hires to onboard"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_H58jbPrM",
+    "source": "greenhouse",
+    "target": "find-new-hires",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_9VPSvKcG",
+    "source": "google-drive",
+    "target": "provision-onboarding",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_rnyTTyfj",
+    "source": "google-sheets",
+    "target": "find-new-hires",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_gIwSdr6Y",
+    "source": "google-sheets",
+    "target": "provision-onboarding",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_7xLfDhBt",
+    "source": "find-new-hires",
+    "target": "any-new-hires",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_v9gLUo4S",
+    "source": "any-new-hires",
+    "target": "provision-onboarding",
+    "sourceHandle": "condition-any-new-hires-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_TvW_9ZtR",
+    "source": "any-new-hires",
+    "target": "no-new-hires",
+    "sourceHandle": "condition-any-new-hires-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_FjFC6LwJ",
+    "source": "provision-onboarding",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_SkToh6th",
+    "source": "start",
+    "target": "find-new-hires",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-6nz-wnzh": {
+    "id": "var-6nz-wnzh",
+    "name": "onboarding_template_folder",
+    "type": "plain",
+    "value": "Onboarding (template)"
+   },
+   "var-ygfhrval": {
+    "id": "var-ygfhrval",
+    "name": "new_hire_folders_parent",
+    "type": "plain",
+    "value": ""
+   },
+   "var-z-t4bheq": {
+    "id": "var-z-t4bheq",
+    "name": "tracker_spreadsheet_id",
+    "type": "plain",
+    "value": ""
+   },
+   "var-mnxunf2_": {
+    "id": "var-mnxunf2_",
+    "name": "tracker_sheet_name",
+    "type": "plain",
+    "value": "Onboarding"
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

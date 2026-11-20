@@ -1,0 +1,622 @@
+{
+ "slug": "interview-prep-greenhouse-morning-brief-and-30-min",
+ "title": "Interview prep — Greenhouse morning brief and 30-min Slack reminder",
+ "description": "Runs every 30 minutes through the day: finds today's Greenhouse interviews, assembles a one-page prep file per interview (candidate profile, prior interview notes, job rubric), emails it to each interviewer that morning, and sends the interviewer a Slack DM about 30 minutes before the slot. It keeps interviewers prepared with no manual pulling of profiles and rubrics.",
+ "area": "people",
+ "roles": [
+  "hr-manager",
+  "hr-specialist",
+  "executive-assistant"
+ ],
+ "apps": [
+  "greenhouse",
+  "gmail",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Runs every 30 minutes through the day: finds today's Greenhouse interviews, assembles a one-page prep file per interview (candidate profile, prior interview notes, job rubric), emails it to each interviewer that morning, and sends the interviewer a Slack DM about 30 minutes before the slot. It keeps interviewers prepared with no manual pulling of profiles and rubrics.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": []
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "minutes"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": 30
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "greenhouse": {
+    "id": "greenhouse",
+    "type": "app",
+    "name": "Greenhouse",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "greenhouse"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 600
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "find-interviews": {
+    "id": "find-interviews",
+    "type": "agent",
+    "name": "Find interviews",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Use the Greenhouse tools to list today's interviews (today in America/New_York) that are scheduled and not cancelled or deleted. For each interview, collect: the interview id; candidate id and full name; the job (id and name) and stage; the interviewers (name, work email, and Slack user id if resolvable); the interview's scheduled start and end time (ISO 8601, with timezone); and the interview type/stage name. Do not send or change anything in Greenhouse. If Greenhouse returns nothing scheduled today, return an empty list."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "count": {
+         "type": "number",
+         "description": "How many interviews today; 0 when none"
+        },
+        "interviews": {
+         "type": "array",
+         "description": "One row per interview today; empty when none",
+         "items": {
+          "type": "object",
+          "properties": {
+           "interview_id": {
+            "type": "string"
+           },
+           "candidate_id": {
+            "type": "string"
+           },
+           "candidate_name": {
+            "type": "string"
+           },
+           "job_id": {
+            "type": "string"
+           },
+           "job_name": {
+            "type": "string"
+           },
+           "stage": {
+            "type": "string"
+           },
+           "start_time": {
+            "type": "string",
+            "description": "ISO 8601 with timezone"
+           },
+           "end_time": {
+            "type": "string"
+           },
+           "interviewers": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string"
+              },
+              "email": {
+               "type": "string"
+              },
+              "slack_user_id": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "name"
+             ],
+             "additionalProperties": false
+            }
+           }
+          },
+          "required": [
+           "interview_id",
+           "candidate_name",
+           "start_time"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "count",
+        "interviews"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "any-interviews": {
+    "id": "any-interviews",
+    "type": "condition",
+    "name": "Any interviews today?",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<findinterviews.count> > 0",
+        "id": "any-interviews-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "any-interviews-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "prep-and-notify": {
+    "id": "prep-and-notify",
+    "type": "agent",
+    "name": "Prep and notify",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "For each interview in the interviews input, do the following; skip an action for an interview when it was already done (see the dedup notes).\n\n(1) Gather material from Greenhouse: the candidate's profile (source, current role/company, location, application date, resume highlights if available), prior interview notes and submitted scorecards for this candidate on this job, and the job's interview rubric (the scorecard / focus attributes for this stage).\n\n(2) Assemble a one-page prep file as Markdown: candidate name, job and stage, interview time and interviewers; a 3-4 line profile summary; the rubric's focus attributes with one line on what good evidence looks like for each; prior interview notes/scores so far (or 'first interview' when none); 3-5 suggested questions tied to the rubric; and any red flags or follow-ups from earlier stages.\n\n(3) Save it as a one-page report artifact titled 'Interview prep — <candidate name> — <job> — <YYYY-MM-DD>', unless an item with the same title already exists in this space (check first; do not create duplicates).\n\n(4) Email the prep to every interviewer for that interview via Gmail. Subject: 'Interview prep — <candidate name> — <job> — <date> [GH-<interview_id>]'. Body: the full one-page prep in plain text. DEDUP: before sending, search Sent mail for '[GH-<interview_id>]'; if a message with that marker already exists, do not resend.\n\n(5) Slack DM reminder: if the interview starts within the next 35 minutes (compare the current time with start_time), and no DM containing '[GH-<interview_id>]' has been sent to that interviewer yet (search Slack messages for the marker), send a short DM to the interviewer: 'Reminder: your <job> interview with <candidate name> starts at <time>. Prep is in your inbox. [GH-<interview_id>]'. If Slack search is unavailable, send only when the interview starts within 15 minutes to avoid duplicates.\n\nDo not modify any Greenhouse data. Return: how many prep files were created, emails sent, DMs sent, and one short note per interview of what was done or skipped and why."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "interviews",
+        "type": "array",
+        "value": "<findinterviews.interviews>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "create",
+        "kind": "report"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "preps_created": {
+         "type": "number",
+         "description": "One-page prep files created this run"
+        },
+        "emails_sent": {
+         "type": "number",
+         "description": "Prep emails sent this run"
+        },
+        "dms_sent": {
+         "type": "number",
+         "description": "Slack DMs sent this run"
+        },
+        "notes": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "One short line per interview: what was done or why it was skipped"
+        }
+       },
+       "required": [
+        "preps_created",
+        "emails_sent",
+        "dms_sent",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Prep complete",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "preps_created",
+        "type": "number",
+        "value": "<prepandnotify.preps_created>"
+       },
+       {
+        "name": "emails_sent",
+        "type": "number",
+        "value": "<prepandnotify.emails_sent>"
+       },
+       {
+        "name": "dms_sent",
+        "type": "number",
+        "value": "<prepandnotify.dms_sent>"
+       },
+       {
+        "name": "notes",
+        "type": "array",
+        "value": "<prepandnotify.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "no-interviews": {
+    "id": "no-interviews",
+    "type": "response",
+    "name": "No interviews",
+    "position": {
+     "x": 1080,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "no interviews scheduled today"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_dXxWJoB2",
+    "source": "greenhouse",
+    "target": "find-interviews",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_izksEqaY",
+    "source": "gmail",
+    "target": "prep-and-notify",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_WcV36c2g",
+    "source": "slack",
+    "target": "prep-and-notify",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_k_suGoMq",
+    "source": "find-interviews",
+    "target": "any-interviews",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_la6Gd9ef",
+    "source": "any-interviews",
+    "target": "prep-and-notify",
+    "sourceHandle": "condition-any-interviews-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_EuXsPXS2",
+    "source": "any-interviews",
+    "target": "no-interviews",
+    "sourceHandle": "condition-any-interviews-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_633p9JAx",
+    "source": "prep-and-notify",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_wiEN3p19",
+    "source": "start",
+    "target": "find-interviews",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {},
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

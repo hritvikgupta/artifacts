@@ -93,10 +93,64 @@ export async function toolkitApps(userId: string): Promise<ToolkitApp[]> {
 export async function connectApp(userId: string, app: string, back: string) {
   const toolkit = CONNECT[app]
   if (!toolkit) throw new Error(`"${app}" is not in the Tool kit.`)
-  const session = await composio().create(composioUser(userId), { toolkits: [toolkit], manageConnections: false })
+  const session = await createSession(userId, [toolkit])
   const request = await session.authorize(toolkit, { callbackUrl: back })
   if (!request.redirectUrl) throw new Error('Composio gave no sign-in page for this app.')
   return { url: request.redirectUrl }
+}
+
+// ---- apps whose sign-in Composio cannot set up by itself ----
+
+/**
+ * The project's own sign-in setup (Composio's "auth config") of each app Composio refused to set one up for by itself:
+ * an app signed in to with the person's key whose setup takes a value (Brex's API base URL), or that Composio just does
+ * not make (Infisical). Learnt from Composio's refusal (code 4300), kept for the life of the process.
+ */
+const ownSetup = new Map<string, string>()
+
+const composioApi = (path: string, init?: RequestInit) =>
+  fetch(`https://backend.composio.dev/api/v3${path}`, { ...init, headers: { 'x-api-key': process.env.COMPOSIO_API_KEY ?? '', 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
+
+type AuthField = { name: string; required?: boolean; default?: string | null }
+type AuthDetail = { mode: string; fields?: { auth_config_creation?: { required?: AuthField[]; optional?: AuthField[] } } }
+
+/**
+ * The app's sign-in setup in the project: one there already (not Composio's own), else one made of the app's first
+ * sign-in kind that is not OAuth (the person's key or token) whose setup values all have Composio's defaults. An app
+ * with none needs a sign-in app of Artifacts' own, which is not made here.
+ */
+async function setupOf(toolkit: string): Promise<string> {
+  const listed = await composioApi(`/auth_configs?toolkit_slug=${encodeURIComponent(toolkit)}&limit=50`)
+  if (!listed.ok) throw new Error(`Composio's sign-in setups for ${toolkit} did not load (${listed.status}).`)
+  const items = ((await listed.json()) as { items?: Array<{ id: string; status?: string; is_composio_managed?: boolean; toolkit?: { slug?: string } }> }).items ?? []
+  const had = items.find((i) => i.toolkit?.slug === toolkit && i.status !== 'DISABLED' && !i.is_composio_managed)
+  if (had) return had.id
+  const t = await composioApi(`/toolkits/${encodeURIComponent(toolkit)}`)
+  if (!t.ok) throw new Error(`Composio's details of ${toolkit} did not load (${t.status}).`)
+  const details = ((await t.json()) as { auth_config_details?: AuthDetail[] }).auth_config_details ?? []
+  const kind = details.find((d) => !/OAUTH/.test(d.mode) && (d.fields?.auth_config_creation?.required ?? []).every((f) => f.default))
+  if (!kind) throw new Error(`${toolkit} has no sign-in Composio sets up without a sign-in app of Artifacts' own.`)
+  const credentials = Object.fromEntries((kind.fields?.auth_config_creation?.required ?? []).map((f) => [f.name, f.default]))
+  const made = await composioApi('/auth_configs', { method: 'POST', body: JSON.stringify({ toolkit: { slug: toolkit }, auth_config: { type: 'use_custom_auth', authScheme: kind.mode, credentials } }) })
+  if (!made.ok) throw new Error(`Composio did not make the sign-in setup for ${toolkit} (${made.status}).`)
+  return ((await made.json()) as { auth_config: { id: string } }).auth_config.id
+}
+
+/** A Composio session over the person's apps, naming the project's own setup for each app Composio does not set up itself. */
+async function createSession(userId: string, toolkits: string[]) {
+  const make = () => {
+    const authConfigs = Object.fromEntries(toolkits.filter((t) => ownSetup.has(t)).map((t) => [t, ownSetup.get(t)!]))
+    return composio().create(composioUser(userId), { toolkits, manageConnections: false, ...(Object.keys(authConfigs).length ? { authConfigs } : {}) })
+  }
+  try {
+    return await make()
+  } catch (err) {
+    // "The following toolkits require auth configs but none exist and cannot be auto-created: brex, infisical."
+    const refused = /cannot be auto-created:\s*([a-z0-9_,\s-]+)/i.exec((err as Error).message)?.[1]?.split(',').map((x) => x.trim()).filter((x) => toolkits.includes(x))
+    if (!refused?.length) throw err
+    for (const toolkit of refused) ownSetup.set(toolkit, await setupOf(toolkit))
+    return make()
+  }
 }
 
 /** Removes the person's connections to the app; Composio forgets the sign-in. */
@@ -132,7 +186,7 @@ async function sessionOf(userId: string, toolkits: string[] = TOOLKITS) {
   const key = `${userId}|${[...toolkits].sort().join(',')}`
   const kept = sessions.get(key)
   if (kept && Date.now() - kept.at < HOUR / 2) return kept.session
-  const session = await composio().create(composioUser(userId), { toolkits, manageConnections: false })
+  const session = await createSession(userId, toolkits)
   sessions.set(key, { at: Date.now(), session })
   return session
 }

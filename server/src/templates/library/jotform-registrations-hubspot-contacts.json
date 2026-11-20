@@ -1,0 +1,400 @@
+{
+ "slug": "jotform-registrations-hubspot-contacts",
+ "title": "Jotform registrations → HubSpot contacts",
+ "description": "Reads new Jotform event registration submissions, upserts each attendee as a HubSpot contact with the answers mapped onto contact properties, and marks each submission as processed in the Submissions table. Runs on a daily schedule that is left paused; resume it once Jotform and HubSpot are connected in Tool kit.",
+ "area": "public",
+ "roles": [
+  "university-administrator",
+  "development-director",
+  "grant-writer",
+  "nonprofit-program-manager"
+ ],
+ "apps": [
+  "jotform",
+  "hubspot"
+ ],
+ "workflow": {
+  "description": "Reads new Jotform event registration submissions, upserts each attendee as a HubSpot contact with the answers mapped onto contact properties, and marks each submission as processed in the Submissions table. Runs on a daily schedule that is left paused; resume it once Jotform and HubSpot are connected in Tool kit.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "since",
+        "type": "string",
+        "description": "Only process submissions created after this date/time (ISO 8601). Empty = all unprocessed submissions.",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": "07:00"
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "jotform": {
+    "id": "jotform",
+    "type": "app",
+    "name": "Jotform",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "jotform"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "hubspot": {
+    "id": "hubspot",
+    "type": "app",
+    "name": "HubSpot",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "hubspot"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "sync-registrations": {
+    "id": "sync-registrations",
+    "type": "agent",
+    "name": "Sync Registrations",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Sync new Jotform event registrations into HubSpot and record them in the Submissions table of the Event registration submissions database (item dt_8aJBA6lEeq, table Submissions).\n\nSteps:\n1. List recent submissions with JOTFORM_GET_USER_SUBMISSIONS (use JOTFORM_GET_USER_FORMS first if you need to identify the event registration form; order by created_at, newest first). If the run was given a since value, only consider submissions created after it.\n2. Read the Submissions table and skip any submission whose Submission ID is already there with Status = Processed.\n3. For each remaining submission, read its answers (they are keyed by question ID; fullname and phone answers are nested objects). Map the answers onto HubSpot contact properties and upsert one contact per attendee with HUBSPOT_UPSERT_CONTACTS, idProperty \"email\": email -> email; name parts -> firstname/lastname; phone -> phone; company/organization -> company; job title -> jobtitle; city/state/country -> city/state/country; the event name and any other registration answers that match a standard HubSpot contact property go to that property; anything with no matching property is not forced in - note it in the record instead. If the email is missing or invalid, do not upsert; mark the submission Failed with a note.\n4. After each upsert, add a row to the Submissions table (create it if missing): Submission ID (the Jotform submission id), Form, Name, Email, Event, Submitted at, HubSpot contact (the contact id or email returned), Status (Processed or Failed), Processed at (today's date), Notes (anything unmapped or any error).\n5. Answer with counts: how many were processed, how many failed, and one line per failure.\n\nDo not delete or modify anything in Jotform. Do not touch HubSpot contacts beyond the upsert. If Jotform or HubSpot is not connected, say so plainly and stop."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_8aJBA6lEeq"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "processed": {
+         "type": "number",
+         "description": "Submissions upserted into HubSpot and marked Processed"
+        },
+        "failed": {
+         "type": "number",
+         "description": "Submissions that could not be processed"
+        },
+        "notes": {
+         "type": "string",
+         "description": "One line per failure or skipped submission; empty when all went well"
+        }
+       },
+       "required": [
+        "processed",
+        "failed",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "summary": {
+    "id": "summary",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "processed",
+        "type": "number",
+        "value": "<syncregistrations.processed>"
+       },
+       {
+        "name": "failed",
+        "type": "number",
+        "value": "<syncregistrations.failed>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<syncregistrations.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_QlnqHpvn",
+    "source": "jotform",
+    "target": "sync-registrations",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_0TIf49i4",
+    "source": "hubspot",
+    "target": "sync-registrations",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_EJM16iS3",
+    "source": "sync-registrations",
+    "target": "summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Nh2YGJBQ",
+    "source": "start",
+    "target": "sync-registrations",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": [
+  {
+   "id": "dt_8aJBA6lEeq",
+   "type": "database",
+   "title": "Event registration submissions",
+   "tables": [
+    {
+     "name": "Submissions",
+     "fields": [
+      {
+       "name": "Submission ID",
+       "type": "text"
+      },
+      {
+       "name": "Form",
+       "type": "text"
+      },
+      {
+       "name": "Name",
+       "type": "text"
+      },
+      {
+       "name": "Email",
+       "type": "text"
+      },
+      {
+       "name": "Event",
+       "type": "text"
+      },
+      {
+       "name": "Submitted at",
+       "type": "date"
+      },
+      {
+       "name": "HubSpot contact",
+       "type": "text"
+      },
+      {
+       "name": "Status",
+       "type": "select",
+       "choices": [
+        "Processed",
+        "Failed"
+       ]
+      },
+      {
+       "name": "Processed at",
+       "type": "date"
+      },
+      {
+       "name": "Notes",
+       "type": "long_text"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

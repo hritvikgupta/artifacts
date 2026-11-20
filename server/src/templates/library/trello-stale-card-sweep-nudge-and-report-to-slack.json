@@ -1,0 +1,505 @@
+{
+ "slug": "trello-stale-card-sweep-nudge-and-report-to-slack",
+ "title": "Trello stale-card sweep — nudge and report to Slack",
+ "description": "Scans the Trello board on a schedule for cards with no activity in 30 days, comments a nudge on each, and posts the stale-card list to Slack for the project owner. It exists so stalled work surfaces before it slips, without anyone auditing the board by hand.",
+ "area": "operations",
+ "roles": [
+  "operations-manager",
+  "project-manager",
+  "production-manager"
+ ],
+ "apps": [
+  "trello",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Scans the Trello board on a schedule for cards with no activity in 30 days, comments a nudge on each, and posts the stale-card list to Slack for the project owner. It exists so stalled work surfaces before it slips, without anyone auditing the board by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "trello": {
+    "id": "trello",
+    "type": "app",
+    "name": "Trello",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "trello"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "find-stale": {
+    "id": "find-stale",
+    "type": "agent",
+    "name": "Find and Nudge Stale Cards",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You audit a Trello board for stale cards and nudge them.\n\nThe board to scan is the workflow variable trello_board_id: <variable.trello_board_id>\nThe staleness threshold in days is the workflow variable stale_days: <variable.stale_days>\n\nIf trello_board_id is empty, do NOT touch anything: answer with board_configured=false, an empty stale_cards list, total_stale=0 and a summary saying what is missing.\n\nOtherwise, using the Trello tools:\n1. List the open (not archived/closed) cards on that board, across all lists.\n2. For each card, work out its last activity date (last comment, comment/action or field change; fall back to the card's last activity date the tools give you). A card is stale when its last activity is more than stale_days days before today.\n3. For EVERY stale card, add a comment on the card nudging its members, something like: \"This card has had no activity in over {stale_days} days. Is it still on track? Please update the card, move it, or close it out. — automated nudge\". Do not comment on cards that are already up to date.\n4. Do not move, archive, edit or delete any card. Only add the nudge comments.\n\nAnswer with the list of stale cards you found (card id, name, url, list name, last activity date, days since activity, assignees), how many you found, how many nudges you posted, and a short summary."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "board_configured": {
+         "type": "boolean"
+        },
+        "stale_cards": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "card_id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "url": {
+            "type": "string"
+           },
+           "list": {
+            "type": "string"
+           },
+           "last_activity": {
+            "type": "string"
+           },
+           "days_stale": {
+            "type": "number"
+           },
+           "assignees": {
+            "type": "string",
+            "description": "Comma-separated member names, or empty if unassigned"
+           }
+          },
+          "required": [
+           "card_id",
+           "name",
+           "url",
+           "list",
+           "last_activity",
+           "days_stale",
+           "assignees"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "total_stale": {
+         "type": "number"
+        },
+        "nudges_posted": {
+         "type": "number"
+        },
+        "summary": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "board_configured",
+        "stale_cards",
+        "total_stale",
+        "nudges_posted",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "post-slack": {
+    "id": "post-slack",
+    "type": "agent",
+    "name": "Post Stale List to Slack",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Post the stale-card report to Slack for the project owner.\n\nThe channel (or DM) to post in is the workflow variable slack_channel: <variable.slack_channel>\nIf that variable is empty, do NOT post anywhere: answer posted=false, channel='', note='slack_channel is not configured — set it in the workflow variables'.\n\nUse the stale card data from the Find and Nudge Stale Cards step (its summary and stale_cards list are in this run). If the scan reported board_configured=false, post a short note saying the stale-card sweep is not configured yet (trello_board_id missing) and answer posted=true with that in the note.\n\nOtherwise post ONE message to the channel: a headline like \"Stale Trello cards — no activity in (stale_days) days (<total> found)\", then a numbered list, one line per stale card: name (as a link if a url is available), list, days since activity, assignees. End with a line saying a nudge comment was posted on each. If there were no stale cards, post a short 'no stale cards this run' message.\n\nDo not post anywhere other than slack_channel. Answer with whether it was posted, the channel, and a short note."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<findandnudgestalecards.summary>"
+       },
+       {
+        "name": "total_stale",
+        "type": "number",
+        "value": "<findandnudgestalecards.total_stale>"
+       },
+       {
+        "name": "stale_cards",
+        "type": "array",
+        "value": "<findandnudgestalecards.stale_cards>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "posted": {
+         "type": "boolean"
+        },
+        "channel": {
+         "type": "string"
+        },
+        "note": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "posted",
+        "channel",
+        "note"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "ok"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<findandnudgestalecards.summary>"
+       },
+       {
+        "name": "total_stale",
+        "type": "number",
+        "value": "<findandnudgestalecards.total_stale>"
+       },
+       {
+        "name": "nudges_posted",
+        "type": "number",
+        "value": "<findandnudgestalecards.nudges_posted>"
+       },
+       {
+        "name": "slack_note",
+        "type": "string",
+        "value": "<poststalelisttoslack.note>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_gXlERn1I",
+    "source": "trello",
+    "target": "find-stale",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_gCKd8KKY",
+    "source": "slack",
+    "target": "post-slack",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_a3gCOBcd",
+    "source": "find-stale",
+    "target": "post-slack",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_VvV2ugil",
+    "source": "post-slack",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_lsgvdphL",
+    "source": "start",
+    "target": "find-stale",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-5ynekkp6": {
+    "id": "var-5ynekkp6",
+    "name": "trello_board_id",
+    "type": "plain",
+    "value": ""
+   },
+   "var-7gd-gepe": {
+    "id": "var-7gd-gepe",
+    "name": "slack_channel",
+    "type": "plain",
+    "value": ""
+   },
+   "var-zbl0fjnn": {
+    "id": "var-zbl0fjnn",
+    "name": "stale_days",
+    "type": "number",
+    "value": 30
+   }
+  }
+ },
+ "items": []
+}

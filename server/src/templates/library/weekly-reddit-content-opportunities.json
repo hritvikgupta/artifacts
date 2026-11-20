@@ -1,0 +1,405 @@
+{
+ "slug": "weekly-reddit-content-opportunities",
+ "title": "Weekly Reddit content opportunities",
+ "description": "Pulls the top questions from industry subreddits on Reddit each week, classifies them by theme and scores them as content opportunities. Writes them to the Content opportunities table so the marketing team can prioritize what to write next.",
+ "area": "marketing",
+ "roles": [
+  "marketing-manager",
+  "market-research-analyst",
+  "search-marketing-strategist",
+  "writer"
+ ],
+ "apps": [
+  "reddit"
+ ],
+ "workflow": {
+  "description": "Pulls the top questions from industry subreddits on Reddit each week, classifies them by theme and scores them as content opportunities. Writes them to the Content opportunities table so the marketing team can prioritize what to write next.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "subreddits",
+        "type": "string",
+        "description": "Comma-separated subreddits to scan, without r/ (e.g. marketing, seo, content_marketing)",
+        "value": "marketing, seo, content_marketing"
+       },
+       {
+        "name": "min_upvotes",
+        "type": "number",
+        "description": "Minimum upvotes a post needs to be kept",
+        "value": 25
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "reddit": {
+    "id": "reddit",
+    "type": "app",
+    "name": "Reddit",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "reddit"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "mine-questions": {
+    "id": "mine-questions",
+    "type": "agent",
+    "name": "Mine content questions",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Use the Reddit tools to find the top questions people asked this past week in each subreddit listed in the subreddits input (comma-separated, e.g. \"marketing,seo,content_marketing\"). For each subreddit, fetch hot/top posts from the past week (use the search or top-posts tool with time_filter=week or equivalent; if a tool only supports one sort, use top of the week). Keep a post only if it is a question or asks for advice (title contains a question mark, or starts with/contains how, what, why, which, should, best, anyone, recommend) and it has at least min_upvotes upvotes. Skip duplicates already in the table (read the Content opportunities table first and match on question text, case-insensitive) and skip obvious self-promotion. For each kept post, classify its theme as one of: How-to / Tutorial, Comparison / Alternatives, Pricing & Budget, Troubleshooting, Strategy & Planning, Tools & Stack, Careers & Team, or Other (use the closest fit; only invent a new theme if none fits). Score each opportunity from 1 to 10 (10 = many upvotes and comments, clear recurring pain, strong fit for a marketing team to answer; lower for niche or one-off questions). Set Priority: High for score >= 7, Medium for 4-6, Low for below 4. Write one record per question into the 'Opportunities' table of the Content opportunities database (the artifact): Question (the post title, trimmed), Theme, Subreddit (without r/), Upvotes, Comments, Opportunity score (one decimal), Priority, Suggested angle (one or two sentences on the content piece to write and the angle to take), Post URL (full https link), Status = New, Run date = today's date (YYYY-MM-DD). Never invent numbers: if Reddit returns no data for a subreddit, note it and move on. If nothing qualifies anywhere, write nothing and say so. Return a summary: how many opportunities were written, the top theme, and the single highest-scoring question."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "subreddits",
+        "type": "string",
+        "value": "<start.subreddits>"
+       },
+       {
+        "name": "min_upvotes",
+        "type": "number",
+        "value": "<start.min_upvotes>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_uc0up0mW0g"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "rows_written": {
+         "type": "number",
+         "description": "How many opportunity rows were added to the table"
+        },
+        "top_theme": {
+         "type": "string",
+         "description": "The theme with the most opportunities this run, or empty if none"
+        },
+        "top_question": {
+         "type": "string",
+         "description": "The highest-scoring question title, or empty if none"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything skipped or failed (subreddits with no data, errors), else empty"
+        }
+       },
+       "required": [
+        "rows_written",
+        "top_theme",
+        "top_question",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "summary": {
+    "id": "summary",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "rows_written",
+        "type": "number",
+        "value": "<mine-questions.rows_written>"
+       },
+       {
+        "name": "top_theme",
+        "type": "string",
+        "value": "<mine-questions.top_theme>"
+       },
+       {
+        "name": "top_question",
+        "type": "string",
+        "value": "<mine-questions.top_question>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<mine-questions.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_q71Hcikz",
+    "source": "reddit",
+    "target": "mine-questions",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_2_n9dj0J",
+    "source": "mine-questions",
+    "target": "summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_lPwasqsd",
+    "source": "start",
+    "target": "mine-questions",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": [
+  {
+   "id": "dt_uc0up0mW0g",
+   "type": "database",
+   "title": "Content opportunities",
+   "tables": [
+    {
+     "name": "Opportunities",
+     "fields": [
+      {
+       "name": "Question",
+       "type": "text"
+      },
+      {
+       "name": "Theme",
+       "type": "select",
+       "choices": [
+        "How-to / Tutorial",
+        "Comparison / Alternatives",
+        "Pricing & Budget",
+        "Troubleshooting",
+        "Strategy & Planning",
+        "Tools & Stack",
+        "Careers & Team",
+        "Other"
+       ]
+      },
+      {
+       "name": "Subreddit",
+       "type": "text"
+      },
+      {
+       "name": "Upvotes",
+       "type": "number"
+      },
+      {
+       "name": "Comments",
+       "type": "number"
+      },
+      {
+       "name": "Opportunity score",
+       "type": "number",
+       "decimals": 1
+      },
+      {
+       "name": "Priority",
+       "type": "select",
+       "choices": [
+        "High",
+        "Medium",
+        "Low"
+       ]
+      },
+      {
+       "name": "Suggested angle",
+       "type": "long_text"
+      },
+      {
+       "name": "Post URL",
+       "type": "url"
+      },
+      {
+       "name": "Status",
+       "type": "select",
+       "choices": [
+        "New",
+        "Prioritized",
+        "In progress",
+        "Done",
+        "Dismissed"
+       ]
+      },
+      {
+       "name": "Run date",
+       "type": "date"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

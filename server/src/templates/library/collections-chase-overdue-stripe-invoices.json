@@ -1,0 +1,766 @@
+{
+ "slug": "collections-chase-overdue-stripe-invoices",
+ "title": "Collections chase — overdue Stripe invoices",
+ "description": "Every day it lists Stripe invoices more than 7 days overdue, sends each customer a polite chase email tailored to their payment history, escalates invoices 30+ days overdue to Slack, and records every action in the Collections tracking table. Built to run on a daily schedule for the collections team; paused until Stripe, Gmail and Slack are connected and the schedule is switched on.",
+ "area": "finance",
+ "roles": [
+  "financial-analyst",
+  "controller",
+  "accountant",
+  "credit-analyst"
+ ],
+ "apps": [
+  "stripe",
+  "gmail",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Every day it lists Stripe invoices more than 7 days overdue, sends each customer a polite chase email tailored to their payment history, escalates invoices 30+ days overdue to Slack, and records every action in the Collections tracking table. Built to run on a daily schedule for the collections team; paused until Stripe, Gmail and Slack are connected and the schedule is switched on.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": []
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "stripe": {
+    "id": "stripe",
+    "type": "app",
+    "name": "Stripe",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "stripe"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 600
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "find-overdue": {
+    "id": "find-overdue",
+    "type": "agent",
+    "name": "Find Overdue Invoices",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You are a collections analyst. Using the Stripe tools, list every open/unpaid Stripe invoice whose due date is more than 7 days before today. For each one, gather the customer's payment history: past invoices, how often they pay late, disputes, and average days to pay. Compute days_overdue from today. Do not send anything and do not change anything in Stripe. Return the list; if there are none, return count 0 and an empty list."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "count": {
+         "type": "number",
+         "description": "How many invoices are more than 7 days overdue; 0 when none"
+        },
+        "invoices": {
+         "type": "array",
+         "description": "The overdue invoices; empty list when none",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "invoice_id": {
+            "type": "string"
+           },
+           "invoice_number": {
+            "type": "string"
+           },
+           "customer": {
+            "type": "string"
+           },
+           "email": {
+            "type": "string",
+            "description": "Customer billing email; empty string if none on file"
+           },
+           "amount_due": {
+            "type": "number",
+            "description": "Amount still due, in major currency units"
+           },
+           "currency": {
+            "type": "string",
+            "description": "ISO currency code"
+           },
+           "due_date": {
+            "type": "string",
+            "description": "Due date, YYYY-MM-DD"
+           },
+           "days_overdue": {
+            "type": "number",
+            "description": "Whole days past due as of today"
+           },
+           "history_summary": {
+            "type": "string",
+            "description": "One or two sentences on this customer's payment history"
+           }
+          },
+          "required": [
+           "invoice_id",
+           "invoice_number",
+           "customer",
+           "email",
+           "amount_due",
+           "currency",
+           "due_date",
+           "days_overdue",
+           "history_summary"
+          ]
+         }
+        }
+       },
+       "required": [
+        "count",
+        "invoices"
+       ]
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "any-overdue": {
+    "id": "any-overdue",
+    "type": "condition",
+    "name": "Any Overdue?",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<findoverdueinvoices.count> > 0",
+        "id": "any-overdue-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "any-overdue-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "chase": {
+    "id": "chase",
+    "type": "agent",
+    "name": "Chase and Escalate",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You are a polite, firm collections specialist. Work through the overdue invoices listed by Find Overdue Invoices (in this run's context). For EACH invoice: (1) If it has a customer email, send a short, polite chase email from the connected Gmail account. Tailor the tone to the customer's history_summary: warm and understanding for a usually-reliable customer with a first slip; firmer and more direct (still courteous, no threats) for repeat late payers; reference the invoice number, amount due, days overdue and the due date; ask for payment or a concrete payment date; include a line inviting them to reply if there is a problem with the invoice. Never invent details not in the data. (2) If days_overdue is 30 or more, ALSO post an escalation alert to Slack in the collections or finance channel (pick the closest match; if none exists, post to the default channel): customer, invoice number, amount, days overdue, history summary, and who was emailed. If an invoice has no email on file, do not send an email; instead flag it in the Slack escalation regardless of days overdue. Record exactly what you did per invoice. Do not modify anything in Stripe."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "actions": {
+         "type": "array",
+         "description": "One entry per invoice processed",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "invoice_id": {
+            "type": "string"
+           },
+           "customer": {
+            "type": "string"
+           },
+           "email_sent": {
+            "type": "boolean"
+           },
+           "email_subject": {
+            "type": "string",
+            "description": "Subject of the email sent, empty if none sent"
+           },
+           "slack_escalated": {
+            "type": "boolean"
+           },
+           "note": {
+            "type": "string",
+            "description": "One line on what was done / any problem"
+           }
+          },
+          "required": [
+           "invoice_id",
+           "customer",
+           "email_sent",
+           "email_subject",
+           "slack_escalated",
+           "note"
+          ]
+         }
+        },
+        "emailed": {
+         "type": "number",
+         "description": "How many chase emails were sent"
+        },
+        "escalated": {
+         "type": "number",
+         "description": "How many Slack escalations were posted"
+        }
+       },
+       "required": [
+        "actions",
+        "emailed",
+        "escalated"
+       ]
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "log-collections": {
+    "id": "log-collections",
+    "type": "agent",
+    "name": "Log to Collections Tracker",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Record what happened this run in the Collections tracking database (item dt_Cy_HvHXak7, table 'Collections'). For every action reported by Chase and Escalate (one per invoice), add a record (or update an existing record for the same invoice number if one exists) with: Invoice = invoice number/id, Customer, Customer email (from Find Overdue Invoices' data), Amount, Due date, Days overdue, Status = 'Escalated' if a Slack escalation was posted, otherwise 'Chased' (or 'Needs review' if neither could be done), Last action = a short phrase such as 'Chase email sent' or 'Chase email + Slack escalation', Last action date = today (YYYY-MM-DD), Notes = the action's note plus the customer's history summary. Do not send any email or Slack message yourself; only write to the database."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_Cy_HvHXak7"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 1800,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "overdue",
+        "type": "number",
+        "value": "<findoverdueinvoices.count>"
+       },
+       {
+        "name": "emailed",
+        "type": "number",
+        "value": "<chaseandescalate.emailed>"
+       },
+       {
+        "name": "escalated",
+        "type": "number",
+        "value": "<chaseandescalate.escalated>"
+       },
+       {
+        "name": "status",
+        "type": "string",
+        "value": "Collections run complete"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "nothing-due": {
+    "id": "nothing-due",
+    "type": "response",
+    "name": "Nothing Overdue",
+    "position": {
+     "x": 1080,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "overdue",
+        "type": "number",
+        "value": "0"
+       },
+       {
+        "name": "status",
+        "type": "string",
+        "value": "No invoices more than 7 days overdue"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_utcDcTbj",
+    "source": "stripe",
+    "target": "find-overdue",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_NN-T_vIJ",
+    "source": "gmail",
+    "target": "chase",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_6rkdfhJB",
+    "source": "slack",
+    "target": "chase",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Z_XiJMlq",
+    "source": "find-overdue",
+    "target": "any-overdue",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_5TudpVkx",
+    "source": "any-overdue",
+    "target": "chase",
+    "sourceHandle": "condition-any-overdue-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_lOBI3FnT",
+    "source": "any-overdue",
+    "target": "nothing-due",
+    "sourceHandle": "condition-any-overdue-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_nXEF3zJy",
+    "source": "chase",
+    "target": "log-collections",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_jV0-3hCP",
+    "source": "log-collections",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_NjiJYY_U",
+    "source": "start",
+    "target": "find-overdue",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": [
+  {
+   "id": "dt_Cy_HvHXak7",
+   "type": "database",
+   "title": "Collections tracking",
+   "tables": [
+    {
+     "name": "Collections",
+     "fields": [
+      {
+       "name": "Invoice",
+       "type": "text"
+      },
+      {
+       "name": "Customer",
+       "type": "text"
+      },
+      {
+       "name": "Customer email",
+       "type": "email"
+      },
+      {
+       "name": "Amount",
+       "type": "number",
+       "format": "currency",
+       "currency": "USD"
+      },
+      {
+       "name": "Due date",
+       "type": "date"
+      },
+      {
+       "name": "Days overdue",
+       "type": "number"
+      },
+      {
+       "name": "Status",
+       "type": "select",
+       "choices": [
+        "Chased",
+        "Escalated",
+        "Paid",
+        "Needs review"
+       ]
+      },
+      {
+       "name": "Last action",
+       "type": "text"
+      },
+      {
+       "name": "Last action date",
+       "type": "date"
+      },
+      {
+       "name": "Notes",
+       "type": "long_text"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

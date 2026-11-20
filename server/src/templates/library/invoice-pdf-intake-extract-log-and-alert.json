@@ -1,0 +1,700 @@
+{
+ "slug": "invoice-pdf-intake-extract-log-and-alert",
+ "title": "Invoice PDF intake — extract, log and alert",
+ "description": "Watches Gmail for new invoice emails, extracts the vendor, amount, due date and line items from the attached PDF, and logs each invoice to the Invoice tracking database in this space, then sends a Slack alert for any invoice due within 7 days. It is for accounts payable so emailed invoices are captured and chased before they fall due, without anyone keying them in by hand.",
+ "area": "finance",
+ "roles": [
+  "financial-analyst",
+  "controller",
+  "accountant",
+  "bookkeeper"
+ ],
+ "apps": [
+  "gmail",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Watches Gmail for new invoice emails, extracts the vendor, amount, due date and line items from the attached PDF, and logs each invoice to the Invoice tracking database in this space, then sends a Slack alert for any invoice due within 7 days. It is for accounts payable so emailed invoices are captured and chased before they fall due, without anyone keying them in by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": "GMAIL_NEW_GMAIL_MESSAGE"
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {
+       "query": "has:attachment (invoice OR bill OR receipt)",
+       "labelIds": "INBOX",
+       "userId": "me"
+      }
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": [
+       {
+        "name": "attachment_list",
+        "type": "array",
+        "description": "The list of attachments in the message"
+       },
+       {
+        "name": "id",
+        "type": "string",
+        "description": "The raw Gmail message ID"
+       },
+       {
+        "name": "label_ids",
+        "type": "array",
+        "description": "The Gmail label IDs applied to the message"
+       },
+       {
+        "name": "message_id",
+        "type": "string",
+        "description": "The message ID of the message"
+       },
+       {
+        "name": "message_text",
+        "type": "string",
+        "description": "The text of the message"
+       },
+       {
+        "name": "message_timestamp",
+        "type": "string",
+        "description": "The timestamp of the message"
+       },
+       {
+        "name": "payload",
+        "type": "object",
+        "description": "The payload of the message"
+       },
+       {
+        "name": "preview",
+        "type": "object",
+        "description": "The preview payload of the message"
+       },
+       {
+        "name": "sender",
+        "type": "string",
+        "description": "The sender of the message"
+       },
+       {
+        "name": "subject",
+        "type": "string",
+        "description": "The subject of the message"
+       },
+       {
+        "name": "thread_id",
+        "type": "string",
+        "description": "The thread ID of the message"
+       },
+       {
+        "name": "to",
+        "type": "string",
+        "description": "The recipient of the message"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "extract-invoice": {
+    "id": "extract-invoice",
+    "type": "agent",
+    "name": "Extract Invoice",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "An invoice email just arrived (the Gmail event that started this run). Read the email and its PDF attachment(s) using the Gmail tools, then extract the invoice details: vendor name, invoice number, total amount, currency, due date (YYYY-MM-DD; empty string if none is shown) and the line items (description, quantity, unit price and line amount each). If the run was started by hand with no event, find the newest inbox email that has a PDF attachment that looks like an invoice and use that instead. If no invoice or PDF attachment is found, still answer, with empty fields and a note saying what was missing."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "vendor": {
+         "type": "string",
+         "description": "Vendor / supplier name as printed on the invoice; empty string if not found"
+        },
+        "invoice_number": {
+         "type": "string",
+         "description": "Invoice number as printed; empty string if not found"
+        },
+        "amount": {
+         "type": "number",
+         "description": "Total amount due, as a number (e.g. 1250.50); 0 if not found"
+        },
+        "currency": {
+         "type": "string",
+         "description": "ISO currency code, e.g. USD; empty string if not shown"
+        },
+        "due_date": {
+         "type": "string",
+         "description": "Due date as YYYY-MM-DD; empty string if not found"
+        },
+        "received_date": {
+         "type": "string",
+         "description": "Date the invoice email was received, as YYYY-MM-DD"
+        },
+        "line_items": {
+         "type": "array",
+         "description": "The invoice's line items; empty array if none are readable",
+         "items": {
+          "type": "object",
+          "properties": {
+           "description": {
+            "type": "string"
+           },
+           "quantity": {
+            "type": "number"
+           },
+           "unit_price": {
+            "type": "number"
+           },
+           "amount": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "description",
+           "quantity",
+           "unit_price",
+           "amount"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "source_email": {
+         "type": "string",
+         "description": "The sender's email address"
+        },
+        "email_subject": {
+         "type": "string",
+         "description": "The email subject"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything unclear or missing; empty string if everything was read cleanly"
+        }
+       },
+       "required": [
+        "vendor",
+        "invoice_number",
+        "amount",
+        "currency",
+        "due_date",
+        "received_date",
+        "line_items",
+        "source_email",
+        "email_subject",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "log-invoice": {
+    "id": "log-invoice",
+    "type": "agent",
+    "name": "Log Invoice",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Add one record to the Invoices table of the Invoice tracking database in this space with the extracted invoice details: Vendor, Invoice number, Amount, Due date (if any), Line items (each line as 'description — qty x unit price = amount', one per line), Status 'Logged', Source email, Received date, and Notes. If a due date is missing, set Status to 'Needs review' and say so in Notes. If the vendor or amount could not be read, set Status to 'Needs review'. Do not create duplicate records: if a record with the same invoice number and vendor already exists, update it instead of adding a new one."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_SacZmMtAar"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "due-soon": {
+    "id": "due-soon",
+    "type": "condition",
+    "name": "Due Within 7 Days",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<extractinvoice.due_date> && Date.parse(<extractinvoice.due_date>) <= Date.now() + 7 * 24 * 60 * 60 * 1000",
+        "id": "due-soon-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "due-soon-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack-alert": {
+    "id": "slack-alert",
+    "type": "agent",
+    "name": "Slack Alert",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Post a short alert to the team's finance Slack channel (for example #finance or #accounts-payable; use the channel the person picks on the Slack block once it is connected). The message must name the vendor, the invoice number, the amount with currency, the due date, and that it is due within 7 days, and note that it has been logged in the Invoice tracking database. Keep it to a few lines."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1800,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "vendor",
+        "type": "string",
+        "value": "<extractinvoice.vendor>"
+       },
+       {
+        "name": "invoice_number",
+        "type": "string",
+        "value": "<extractinvoice.invoice_number>"
+       },
+       {
+        "name": "amount",
+        "type": "number",
+        "value": "<extractinvoice.amount>"
+       },
+       {
+        "name": "due_date",
+        "type": "string",
+        "value": "<extractinvoice.due_date>"
+       },
+       {
+        "name": "logged",
+        "type": "boolean",
+        "value": "true"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_1_p1bPmh",
+    "source": "gmail",
+    "target": "extract-invoice",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_WF8X0oeP",
+    "source": "extract-invoice",
+    "target": "log-invoice",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_wJntZ7Lm",
+    "source": "log-invoice",
+    "target": "due-soon",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_RZWReTR4",
+    "source": "due-soon",
+    "target": "slack-alert",
+    "sourceHandle": "condition-due-soon-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_ajupq5-t",
+    "source": "due-soon",
+    "target": "done",
+    "sourceHandle": "condition-due-soon-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_spZBcObq",
+    "source": "slack",
+    "target": "slack-alert",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_uxWceT-J",
+    "source": "slack-alert",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": [
+  {
+   "id": "dt_SacZmMtAar",
+   "type": "database",
+   "title": "Invoice tracking",
+   "tables": [
+    {
+     "name": "Invoices",
+     "fields": [
+      {
+       "name": "Vendor",
+       "type": "text"
+      },
+      {
+       "name": "Invoice number",
+       "type": "text"
+      },
+      {
+       "name": "Amount",
+       "type": "number",
+       "format": "currency",
+       "currency": "USD"
+      },
+      {
+       "name": "Due date",
+       "type": "date"
+      },
+      {
+       "name": "Line items",
+       "type": "long_text"
+      },
+      {
+       "name": "Status",
+       "type": "select",
+       "choices": [
+        "Logged",
+        "Due soon",
+        "Paid",
+        "Needs review"
+       ]
+      },
+      {
+       "name": "Source email",
+       "type": "text"
+      },
+      {
+       "name": "Received",
+       "type": "date"
+      },
+      {
+       "name": "Notes",
+       "type": "long_text"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

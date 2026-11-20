@@ -1,0 +1,465 @@
+{
+ "slug": "weekly-rocketlane-delivery-digest-email-to",
+ "title": "Weekly Rocketlane delivery digest — email to delivery team",
+ "description": "Every Monday morning, pulls active Rocketlane projects with their status, due dates and progress, summarizes each customer's delivery health and flags what is overdue, and emails the digest to the delivery team. It keeps the team on top of at-risk and late projects without pulling the report by hand.",
+ "area": "operations",
+ "roles": [
+  "operations-manager",
+  "project-manager",
+  "management-consultant",
+  "production-planner"
+ ],
+ "apps": [
+  "rocketlane",
+  "gmail"
+ ],
+ "workflow": {
+  "description": "Every Monday morning, pulls active Rocketlane projects with their status, due dates and progress, summarizes each customer's delivery health and flags what is overdue, and emails the digest to the delivery team. It keeps the team on top of at-risk and late projects without pulling the report by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "08:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "rocketlane": {
+    "id": "rocketlane",
+    "type": "app",
+    "name": "Rocketlane",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "rocketlane"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "build-digest": {
+    "id": "build-digest",
+    "type": "agent",
+    "name": "Build digest",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You build the weekly delivery digest from Rocketlane. Use the Rocketlane tools (ROCKETLANE_LIST_PROJECTS and, when needed, ROCKETLANE_LIST_COMPANIES, ROCKETLANE_LIST_PROJECT_PHASES, ROCKETLANE_GET_PROJECT_BY_ID) to list ALL active projects (exclude archived and completed/cancelled projects), paginating until hasMore is false. For each project capture: project name, customer/company, status, due date, percent complete / health, and owner. Then compute, per customer: number of active projects, how many are on track vs at risk/off track, and which are overdue (due date before today and not complete) with their due dates. Today's date is available from the environment. Write a clear, plain-text email digest: (1) a one-line headline (total active projects, how many overdue), (2) one section per customer with each project, its status, due date and progress, flags for overdue items, (3) a short 'Needs attention' list of everything overdue or at risk across customers. If no projects qualify, say so plainly. Return the email subject, the plain-text body, and the counts."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "subject": {
+         "type": "string",
+         "description": "Email subject line, e.g. 'Weekly delivery digest — <date>: N projects, M overdue'"
+        },
+        "body_text": {
+         "type": "string",
+         "description": "The full plain-text email body: headline, per-customer sections, needs-attention list"
+        },
+        "project_count": {
+         "type": "number",
+         "description": "Number of active projects included"
+        },
+        "overdue_count": {
+         "type": "number",
+         "description": "Number of projects overdue"
+        },
+        "customer_count": {
+         "type": "number",
+         "description": "Number of customers with at least one active project"
+        }
+       },
+       "required": [
+        "subject",
+        "body_text",
+        "project_count",
+        "overdue_count",
+        "customer_count"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "send-digest": {
+    "id": "send-digest",
+    "type": "agent",
+    "name": "Send digest",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Send the weekly delivery digest email via Gmail (GMAIL_SEND_EMAIL). Recipient: the address given in the delivery_team_email input (the delivery team). Use the subject and body inputs exactly as given (do not rewrite them). Send as plain text (is_html false). If the send fails, report the error verbatim instead of claiming success."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "subject",
+        "type": "string",
+        "value": "<build-digest.subject>"
+       },
+       {
+        "name": "body_text",
+        "type": "string",
+        "value": "<build-digest.body_text>"
+       },
+       {
+        "name": "delivery_team_email",
+        "type": "string",
+        "value": "<variable.delivery_team_email>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "sent": {
+         "type": "boolean",
+         "description": "true only if Gmail confirmed the send"
+        },
+        "detail": {
+         "type": "string",
+         "description": "Gmail message id on success, or the error text on failure"
+        }
+       },
+       "required": [
+        "sent",
+        "detail"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Digest sent",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "sent",
+        "type": "boolean",
+        "value": "<send-digest.sent>"
+       },
+       {
+        "name": "detail",
+        "type": "string",
+        "value": "<send-digest.detail>"
+       },
+       {
+        "name": "project_count",
+        "type": "number",
+        "value": "<build-digest.project_count>"
+       },
+       {
+        "name": "overdue_count",
+        "type": "number",
+        "value": "<build-digest.overdue_count>"
+       },
+       {
+        "name": "customer_count",
+        "type": "number",
+        "value": "<build-digest.customer_count>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_ZY_XLptw",
+    "source": "rocketlane",
+    "target": "build-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_pHixHQyH",
+    "source": "build-digest",
+    "target": "send-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Bd-8nZ7D",
+    "source": "gmail",
+    "target": "send-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_mD6_EmYL",
+    "source": "send-digest",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_L7nSluns",
+    "source": "start",
+    "target": "build-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-uniwcgin": {
+    "id": "var-uniwcgin",
+    "name": "delivery_team_email",
+    "type": "plain",
+    "value": "delivery-team@example.com"
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

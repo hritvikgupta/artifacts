@@ -1,0 +1,433 @@
+{
+ "slug": "weekly-competitor-page-watch-firecrawl-diff-to",
+ "title": "Weekly competitor page watch — Firecrawl diff to Slack",
+ "description": "Scrapes competitor pricing, product and changelog pages each week with Firecrawl, diffs each page against its stored snapshot, and posts what changed to Slack. It's for the marketing team to catch competitor moves without checking sites by hand.",
+ "area": "marketing",
+ "roles": [
+  "marketing-manager",
+  "public-relations-manager",
+  "market-research-analyst",
+  "search-marketing-strategist"
+ ],
+ "apps": [
+  "firecrawl",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Scrapes competitor pricing, product and changelog pages each week with Firecrawl, diffs each page against its stored snapshot, and posts what changed to Slack. It's for the marketing team to catch competitor moves without checking sites by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "description": "Slack channel (name or ID) for the weekly competitor-change summary",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "UTC"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "firecrawl": {
+    "id": "firecrawl",
+    "type": "app",
+    "name": "Firecrawl",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "firecrawl"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "scrape-diff": {
+    "id": "scrape-diff",
+    "type": "agent",
+    "name": "Scrape and diff pages",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Watch competitor pages weekly. Work through these steps:\n1. Read the 'Pages' table of the database given as artifact. Consider only rows where Active is true. If none, post a short note to Slack saying no pages are configured and stop.\n2. For each active page, use the Firecrawl tools to scrape its URL (clean markdown of the main content). If a scrape fails, note it and continue with the rest.\n3. For each scraped page, read the 'Snapshots' table of the same database and find the most recent snapshot for that page (by Run date). Compare the new content to the previous snapshot: normalize whitespace before comparing. If there is no previous snapshot, treat it as new (first baseline), not as a change.\n4. Write a new record to 'Snapshots' for every scraped page: Page = link to the page, Run date = today (YYYY-MM-DD), Content = the scraped markdown, Content hash = a short hash or fingerprint of the normalized content, Changed = true only if a previous snapshot existed and the content differs.\n5. Post one message to the Slack channel in the slack_channel input. If any pages changed, list each changed page (competitor, page type, URL) with a short plain-language summary of what changed (pricing, product or changelog details) — never invent details, only what the diff shows. If nothing changed, say so in one line. Always end the message with counts: pages scraped, pages changed, scrapes failed.\n6. Never post secrets or full page contents to Slack; summarize.\nReturn a short summary: pages scraped, pages changed, pages failed, and the Slack channel posted to."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "value": "<start.slack_channel>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": [
+       {
+        "action": "update",
+        "itemId": "dt_B6WK-m-ZK5"
+       }
+      ]
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "pages_scraped": {
+         "type": "number",
+         "description": "How many pages were scraped successfully"
+        },
+        "pages_changed": {
+         "type": "number",
+         "description": "How many pages differed from their stored snapshot"
+        },
+        "pages_failed": {
+         "type": "number",
+         "description": "How many pages failed to scrape"
+        },
+        "slack_channel": {
+         "type": "string",
+         "description": "The Slack channel the summary was posted to"
+        },
+        "notes": {
+         "type": "string",
+         "description": "Anything that failed or was skipped, else empty"
+        }
+       },
+       "required": [
+        "pages_scraped",
+        "pages_changed",
+        "pages_failed",
+        "slack_channel",
+        "notes"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "summary": {
+    "id": "summary",
+    "type": "response",
+    "name": "Summary",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "pages_scraped",
+        "type": "number",
+        "value": "<scrapeanddiffpages.pages_scraped>"
+       },
+       {
+        "name": "pages_changed",
+        "type": "number",
+        "value": "<scrapeanddiffpages.pages_changed>"
+       },
+       {
+        "name": "pages_failed",
+        "type": "number",
+        "value": "<scrapeanddiffpages.pages_failed>"
+       },
+       {
+        "name": "slack_channel",
+        "type": "string",
+        "value": "<scrapeanddiffpages.slack_channel>"
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<scrapeanddiffpages.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_iizobQ67",
+    "source": "firecrawl",
+    "target": "scrape-diff",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_9Xhfg-71",
+    "source": "slack",
+    "target": "scrape-diff",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_jnfr57jn",
+    "source": "scrape-diff",
+    "target": "summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_pc-bCYBi",
+    "source": "start",
+    "target": "scrape-diff",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": [
+  {
+   "id": "dt_B6WK-m-ZK5",
+   "type": "database",
+   "title": "Competitor watch",
+   "tables": [
+    {
+     "name": "Pages",
+     "fields": [
+      {
+       "name": "Name",
+       "type": "text"
+      },
+      {
+       "name": "Competitor",
+       "type": "text"
+      },
+      {
+       "name": "Page type",
+       "type": "select",
+       "choices": [
+        "pricing",
+        "product",
+        "changelog"
+       ]
+      },
+      {
+       "name": "URL",
+       "type": "url"
+      },
+      {
+       "name": "Active",
+       "type": "checkbox"
+      }
+     ]
+    },
+    {
+     "name": "Snapshots",
+     "fields": [
+      {
+       "name": "Run date",
+       "type": "date"
+      },
+      {
+       "name": "Page",
+       "type": "link",
+       "link": "tbl_BFbUt6my"
+      },
+      {
+       "name": "Content",
+       "type": "long_text"
+      },
+      {
+       "name": "Content hash",
+       "type": "text"
+      },
+      {
+       "name": "Changed",
+       "type": "checkbox"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

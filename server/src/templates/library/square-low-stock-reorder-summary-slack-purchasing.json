@@ -1,0 +1,521 @@
+{
+ "slug": "square-low-stock-reorder-summary-slack-purchasing",
+ "title": "Square low-stock reorder summary → Slack purchasing",
+ "description": "Lists the Square catalog and on-hand inventory on a schedule, flags items that are low or out of stock, and drafts a reorder summary grouped by supplier. It is for the purchasing team: it turns Square stock data into a ready-to-act reorder list in the purchasing Slack channel so buyers can reorder before shelves run empty.",
+ "area": "operations",
+ "roles": [
+  "operations-manager",
+  "supply-chain-manager",
+  "purchasing-manager",
+  "purchasing-agent"
+ ],
+ "apps": [
+  "square",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Lists the Square catalog and on-hand inventory on a schedule, flags items that are low or out of stock, and drafts a reorder summary grouped by supplier. It is for the purchasing team: it turns Square stock data into a ready-to-act reorder list in the purchasing Slack channel so buyers can reorder before shelves run empty.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "weekly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": "MON"
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "square": {
+    "id": "square",
+    "type": "app",
+    "name": "Square",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "square"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "scan-stock": {
+    "id": "scan-stock",
+    "type": "agent",
+    "name": "Scan Square Inventory",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "List the Square catalog and current inventory and flag items that need reordering.\n\nUsing the Square tools:\n1. List catalog items (ITEM objects, with their variations) via SQUARE_SEARCH_CATALOG_OBJECTS (include related objects so variations come with them; page through with the cursor until done).\n2. For those variations, retrieve current on-hand counts via SQUARE_RETRIEVE_INVENTORY_COUNTS_BATCH (state IN_STOCK; page through with the cursor). Use SQUARE_LIST_LOCATIONS if you need location ids.\n3. Flag an item variation as OUT OF STOCK when on-hand quantity is 0, and LOW when on-hand quantity is greater than 0 and at or below the low-stock threshold. The threshold is the workflow variable low_stock_threshold: <variable.low_stock_threshold> (if it is empty or not a number, use 5). If a variation carries a reorder point or low-stock threshold in its catalog data or custom attributes, prefer that value over the default.\n4. For the supplier, look for supplier/vendor information on the catalog object (custom attributes such as supplier, vendor, supplier_name, or a vendor field). If none is found, use 'Unassigned supplier' and say so in the summary. Do not invent suppliers.\n5. For the suggested reorder quantity, use the catalog object's reorder quantity if present; otherwise suggest enough to bring on-hand up to twice the threshold (or to 10 if no threshold applies), rounded up to a whole number, and mark it as an estimate.\n\nReturn every flagged variation (out of stock first, then low stock, each sorted by supplier then name), plus total counts. Do not post anything anywhere in this step."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "flagged_items": {
+         "type": "array",
+         "description": "Low or out-of-stock variations to reorder; empty when none",
+         "items": {
+          "type": "object",
+          "properties": {
+           "item_name": {
+            "type": "string"
+           },
+           "variation": {
+            "type": "string"
+           },
+           "sku": {
+            "type": "string"
+           },
+           "on_hand": {
+            "type": "number"
+           },
+           "status": {
+            "type": "string",
+            "enum": [
+             "out",
+             "low"
+            ]
+           },
+           "supplier": {
+            "type": "string"
+           },
+           "suggested_reorder_qty": {
+            "type": "number"
+           },
+           "qty_is_estimate": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "item_name",
+           "variation",
+           "on_hand",
+           "status",
+           "supplier",
+           "suggested_reorder_qty",
+           "qty_is_estimate"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "total_flagged": {
+         "type": "number"
+        },
+        "out_of_stock": {
+         "type": "number"
+        },
+        "low_stock": {
+         "type": "number"
+        },
+        "summary": {
+         "type": "string",
+         "description": "One short paragraph: what was scanned, how many items flagged, and any caveats (missing supplier info, missing thresholds)"
+        }
+       },
+       "required": [
+        "flagged_items",
+        "total_flagged",
+        "out_of_stock",
+        "low_stock",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "post-summary": {
+    "id": "post-summary",
+    "type": "agent",
+    "name": "Post Reorder Summary to Slack",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Draft the reorder summary and post it to the purchasing Slack channel.\n\nThe Slack channel is the workflow variable slack_channel: <variable.slack_channel>. If it is empty, default to 'purchasing'. Use the Slack tools to find the channel by that name (SLACK_FIND_CHANNELS) and post the message with SLACK_SEND_MESSAGE (markdown_text). Do not post to any other channel.\n\nMessage format:\n- Header: 'Reorder summary — <today's date>'\n- One short line with the totals: X items out of stock, Y low.\n- One section per supplier (alphabetical), each listing its flagged items as bullets: item name + variation, SKU if present, on-hand quantity, OUT OF STOCK or LOW, suggested reorder qty (mark estimates with '~').\n- Close with a line noting the data source (Square catalog + inventory counts) and that suggested quantities are estimates unless marked otherwise.\n\nIf the flagged list is empty, post a short message saying the scan found no low or out-of-stock items today.\nDo not invent items, suppliers or quantities — use only the flagged_items from the scan step. If posting fails, do not retry in a loop; report the error.\n\nAnswer with whether it was posted, the channel, the message timestamp, and a short note."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "flagged_items",
+        "type": "array",
+        "value": "<scan-stock.flagged_items>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<scan-stock.summary>"
+       },
+       {
+        "name": "total_flagged",
+        "type": "number",
+        "value": "<scan-stock.total_flagged>"
+       },
+       {
+        "name": "out_of_stock",
+        "type": "number",
+        "value": "<scan-stock.out_of_stock>"
+       },
+       {
+        "name": "low_stock",
+        "type": "number",
+        "value": "<scan-stock.low_stock>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "posted": {
+         "type": "boolean"
+        },
+        "channel": {
+         "type": "string"
+        },
+        "message_ts": {
+         "type": "string"
+        },
+        "note": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "posted",
+        "channel",
+        "message_ts",
+        "note"
+       ]
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "posted",
+        "type": "boolean",
+        "value": "<post-summary.posted>"
+       },
+       {
+        "name": "channel",
+        "type": "string",
+        "value": "<post-summary.channel>"
+       },
+       {
+        "name": "total_flagged",
+        "type": "number",
+        "value": "<scan-stock.total_flagged>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<scan-stock.summary>"
+       },
+       {
+        "name": "note",
+        "type": "string",
+        "value": "<post-summary.note>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_RSSal0Je",
+    "source": "square",
+    "target": "scan-stock",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_tPxI7Jej",
+    "source": "scan-stock",
+    "target": "post-summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_pf81_b9E",
+    "source": "slack",
+    "target": "post-summary",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_wtaV9nFS",
+    "source": "post-summary",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_2kaVGBvS",
+    "source": "start",
+    "target": "scan-stock",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-auh97e8k": {
+    "id": "var-auh97e8k",
+    "name": "slack_channel",
+    "type": "plain",
+    "value": "purchasing"
+   },
+   "var-gtfbx6ch": {
+    "id": "var-gtfbx6ch",
+    "name": "low_stock_threshold",
+    "type": "number",
+    "value": "5"
+   }
+  }
+ },
+ "items": []
+}

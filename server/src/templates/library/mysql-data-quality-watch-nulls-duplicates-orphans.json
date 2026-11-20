@@ -1,0 +1,551 @@
+{
+ "slug": "mysql-data-quality-watch-nulls-duplicates-orphans",
+ "title": "MySQL data-quality watch — nulls, duplicates, orphans",
+ "description": "Runs scheduled data-quality checks against the MySQL database — null values, duplicates and orphaned foreign keys — and has an agent describe any issues found. When the issue counts are non-zero it alerts the team in Slack; it is built for catching data-integrity drift before it reaches reports, and is paused until the schedule and connections are set.",
+ "area": "technology",
+ "roles": [
+  "data-scientist",
+  "qa-analyst",
+  "database-architect",
+  "it-director"
+ ],
+ "apps": [
+  "mysql",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Runs scheduled data-quality checks against the MySQL database — null values, duplicates and orphaned foreign keys — and has an agent describe any issues found. When the issue counts are non-zero it alerts the team in Slack; it is built for catching data-integrity drift before it reaches reports, and is paused until the schedule and connections are set.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": "07:00"
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "mysql": {
+    "id": "mysql",
+    "type": "app",
+    "name": "MySQL",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "mysql"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "run-checks": {
+    "id": "run-checks",
+    "type": "agent",
+    "name": "Run Checks",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You are checking the connected MySQL database for data-quality problems. First introspect the schema (tables, columns, primary keys, foreign keys). Then, for every table where it applies, run three kinds of read-only checks: (1) NULL counts on columns that should never be null (primary keys and obvious required fields), (2) duplicate rows on each primary key or unique-looking column set, (3) orphaned foreign keys: rows whose foreign key value has no matching parent row. Keep the queries read-only (SELECT/SHOW/DESCRIBE only). Report: null_count (total null violations found), duplicate_count (total duplicate groups), orphan_count (total orphaned rows), total_issues (sum of the three), a short human-readable summary, and findings: one entry per issue with check (null|duplicate|orphan), table, detail and count. If the database is empty or unreachable, say so in summary and set the counts accordingly, noting in findings with check 'error' what could not be checked."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": []
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "null_count": {
+         "type": "number",
+         "description": "Total rows found with unexpected NULLs"
+        },
+        "duplicate_count": {
+         "type": "number",
+         "description": "Total duplicate groups found"
+        },
+        "orphan_count": {
+         "type": "number",
+         "description": "Total orphaned foreign-key rows found"
+        },
+        "total_issues": {
+         "type": "number",
+         "description": "Sum of the three counts"
+        },
+        "summary": {
+         "type": "string",
+         "description": "One-paragraph plain-language summary of what was found, or that nothing was found"
+        },
+        "findings": {
+         "type": "array",
+         "description": "One entry per issue; empty when there are none",
+         "items": {
+          "type": "object",
+          "properties": {
+           "check": {
+            "type": "string",
+            "description": "null, duplicate, orphan or error"
+           },
+           "table": {
+            "type": "string"
+           },
+           "detail": {
+            "type": "string"
+           },
+           "count": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "check",
+           "table",
+           "detail",
+           "count"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "null_count",
+        "duplicate_count",
+        "orphan_count",
+        "total_issues",
+        "summary",
+        "findings"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "issues-found": {
+    "id": "issues-found",
+    "type": "condition",
+    "name": "Issues found?",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<runchecks.total_issues> > 0",
+        "id": "issues-found-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "issues-found-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "post-alert": {
+    "id": "post-alert",
+    "type": "agent",
+    "name": "Post Slack Alert",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "The database data-quality check just found issues. Using the Run Checks output (the counts, the summary and the findings list), write a clear, concise Slack alert for the team: a one-line headline with the totals (nulls / duplicates / orphans), then a short bullet list of the worst findings (table, what is wrong, how many rows), and one line on what to do next. Post it to the team's Slack channel using the Slack tools available (post to the channel picked on the Slack block; if no channel is picked, say so in your answer instead of guessing one). Then answer with the exact message you posted (or the reason you could not post it)."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<runchecks.summary>"
+       },
+       {
+        "name": "null_count",
+        "type": "number",
+        "value": "<runchecks.null_count>"
+       },
+       {
+        "name": "duplicate_count",
+        "type": "number",
+        "value": "<runchecks.duplicate_count>"
+       },
+       {
+        "name": "orphan_count",
+        "type": "number",
+        "value": "<runchecks.orphan_count>"
+       },
+       {
+        "name": "findings",
+        "type": "string",
+        "value": "<runchecks.findings>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "alert-sent": {
+    "id": "alert-sent",
+    "type": "response",
+    "name": "Alert sent",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "alert_sent"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<runchecks.summary>"
+       },
+       {
+        "name": "total_issues",
+        "type": "number",
+        "value": "<runchecks.total_issues>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "no-issues": {
+    "id": "no-issues",
+    "type": "response",
+    "name": "No issues",
+    "position": {
+     "x": 1080,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "clean"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<runchecks.summary>"
+       },
+       {
+        "name": "total_issues",
+        "type": "number",
+        "value": "<runchecks.total_issues>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_rG4eDD6y",
+    "source": "mysql",
+    "target": "run-checks",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_bkfx4llg",
+    "source": "run-checks",
+    "target": "issues-found",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_T6YVGMkH",
+    "source": "issues-found",
+    "target": "post-alert",
+    "sourceHandle": "condition-issues-found-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_8p0oCA3X",
+    "source": "issues-found",
+    "target": "no-issues",
+    "sourceHandle": "condition-issues-found-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_MZxkf8O2",
+    "source": "slack",
+    "target": "post-alert",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_aOwCCdXv",
+    "source": "post-alert",
+    "target": "alert-sent",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_q4WFn4CL",
+    "source": "start",
+    "target": "run-checks",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

@@ -1,0 +1,505 @@
+{
+ "slug": "hubspot-slack-deal-stage-new-contact-and-revenue",
+ "title": "HubSpot → Slack — deal stage, new contact and revenue milestone alerts",
+ "description": "Watches HubSpot for deal stage changes and new contacts, and posts instant notifications to the sales team's Slack channel — including a flag when a deal is closed won at or above the revenue milestone. It gives the sales team real-time visibility into pipeline movement, new leads and revenue milestones without watching HubSpot.",
+ "area": "sales",
+ "roles": [
+  "sales-manager",
+  "account-executive"
+ ],
+ "apps": [
+  "hubspot",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Watches HubSpot for deal stage changes and new contacts, and posts instant notifications to the sales team's Slack channel — including a flag when a deal is closed won at or above the revenue milestone. It gives the sales team real-time visibility into pipeline movement, new leads and revenue milestones without watching HubSpot.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": null
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": false
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "deal-event": {
+    "id": "deal-event",
+    "type": "app",
+    "name": "HubSpot deal stage event",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "hubspot"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": "HUBSPOT_DEAL_STAGE_UPDATED_TRIGGER"
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {
+       "app_id": "REPLACE_WITH_HUBSPOT_APP_ID",
+       "developer_api_key": "REPLACE_WITH_HUBSPOT_DEVELOPER_API_KEY"
+      }
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": [
+       {
+        "name": "objectId",
+        "type": "string",
+        "description": "The ID of the object."
+       },
+       {
+        "name": "subscriptionType",
+        "type": "string",
+        "description": "The type of the event subscription."
+       },
+       {
+        "name": "subscription_id",
+        "type": "string",
+        "description": "The ID of the subscription."
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "contact-event": {
+    "id": "contact-event",
+    "type": "app",
+    "name": "HubSpot contact created event",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "hubspot"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": "HUBSPOT_CONTACT_CREATED_TRIGGER"
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {
+       "app_id": "REPLACE_WITH_HUBSPOT_APP_ID",
+       "developer_api_key": "REPLACE_WITH_HUBSPOT_DEVELOPER_API_KEY"
+      }
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": [
+       {
+        "name": "objectId",
+        "type": "string",
+        "description": "The ID of the object."
+       },
+       {
+        "name": "subscriptionType",
+        "type": "string",
+        "description": "The type of the event subscription."
+       },
+       {
+        "name": "subscription_id",
+        "type": "string",
+        "description": "The ID of the subscription."
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 600
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "deal-analyst": {
+    "id": "deal-analyst",
+    "type": "agent",
+    "name": "Deal stage and revenue milestones",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "A HubSpot deal stage change just fired (subscriptionType, objectId and subscription_id are in this run's event). Using the HubSpot tools, fetch the deal: name, amount, pipeline, stage (previous and current if available), close date, owner, associated company, and any notes. Decide what happened: (a) an ordinary stage move, or (b) a revenue milestone — the deal moved to Closed Won with an amount of at least the milestone (the workflow variable revenue_milestone, in USD), or its amount crossed that level. Compose one Slack message for the sales team: for (a), e.g. \"Deal <name> moved to <stage> (<amount>) — owner <owner>\"; for (b), prefix with a milestone marker like \"🏆 Revenue milestone:\" and include the amount. Post it with the Slack tools to the sales team's channel (the channel named sales / sales-team; find it with the Slack tools if unsure; if none exists, say so instead of posting elsewhere). When running by hand with no event, look up the most recently modified deal and report on that instead. Never invent amounts, names or stages — if a field is missing in HubSpot, say so in the message. Return a one-line summary of what you posted."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "objectId",
+        "type": "string",
+        "value": "<hubspotdealstageevent.objectId>"
+       },
+       {
+        "name": "subscriptionType",
+        "type": "string",
+        "value": "<hubspotdealstageevent.subscriptionType>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "contact-notifier": {
+    "id": "contact-notifier",
+    "type": "agent",
+    "name": "New contact notifier",
+    "position": {
+     "x": 360,
+     "y": 200
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "A new contact was created in HubSpot (objectId is in this run's event). Using the HubSpot tools, fetch the contact: name, email, company, job title, lifecycle stage, lead owner and how they were sourced. Compose a short Slack message for the sales team: who the new lead is, their company and title, and who owns them. Post it with the Slack tools to the sales team's channel (the channel named sales / sales-team; find it with the Slack tools if unsure; if none exists, say so instead of posting elsewhere). When running by hand with no event, look up the most recently created contact and report on that instead. Never invent details — if a field is missing in HubSpot, say so in the message. Return a one-line summary of what you posted."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "objectId",
+        "type": "string",
+        "value": "<hubspotcontactcreatedevent.objectId>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "deal-done": {
+    "id": "deal-done",
+    "type": "response",
+    "name": "Deal path result",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<dealstageandrevenuemilestones.content>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "contact-done": {
+    "id": "contact-done",
+    "type": "response",
+    "name": "Contact path result",
+    "position": {
+     "x": 720,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<newcontactnotifier.content>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_GD680pWh",
+    "source": "deal-event",
+    "target": "deal-analyst",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_SYmHb8I2",
+    "source": "contact-event",
+    "target": "contact-notifier",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_RtOAzKpa",
+    "source": "slack",
+    "target": "deal-analyst",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Zdxi7V6p",
+    "source": "slack",
+    "target": "contact-notifier",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_xy4vAK7N",
+    "source": "deal-analyst",
+    "target": "deal-done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Kaovw8-z",
+    "source": "contact-notifier",
+    "target": "contact-done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var-bgs52u0t": {
+    "id": "var-bgs52u0t",
+    "name": "revenue_milestone",
+    "type": "number",
+    "value": 50000
+   }
+  }
+ },
+ "items": []
+}

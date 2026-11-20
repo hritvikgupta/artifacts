@@ -1,0 +1,805 @@
+{
+ "slug": "drive-retention-sweep-monthly-slack-approval",
+ "title": "Drive retention sweep — monthly, Slack approval",
+ "description": "Finds Google Drive files past the retention horizon set in its policy variable, asks the owner for approval over Slack, and archives or trashes the approved files. It exists so Northwind can enforce records retention every month without anyone deleting files by hand.",
+ "area": "legal",
+ "roles": [
+  "lawyer",
+  "paralegal",
+  "legal-secretary",
+  "compliance-manager"
+ ],
+ "apps": [
+  "google-drive",
+  "slack"
+ ],
+ "workflow": {
+  "description": "Finds Google Drive files past the retention horizon set in its policy variable, asks the owner for approval over Slack, and archives or trashes the approved files. It exists so Northwind can enforce records retention every month without anyone deleting files by hand.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": []
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "monthly"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": 1
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": "09:00"
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "drive": {
+    "id": "drive",
+    "type": "app",
+    "name": "Google Drive",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "google-drive"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "slack": {
+    "id": "slack",
+    "type": "app",
+    "name": "Slack",
+    "position": {
+     "x": 0,
+     "y": 400
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "slack"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "scan": {
+    "id": "scan",
+    "type": "agent",
+    "name": "Find Past-Retention Files",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "You audit Google Drive for files whose retention period has expired.\n\nRetention policy (from the workflow variable): <variable.retention_policy>\n\nIf the policy is NOT SET or empty, do NOT touch anything: answer with policy_configured=false, an empty candidates list, total_candidates=0 and a summary saying what is missing.\n\nOtherwise, using the Google Drive tools, find files that are past the retention horizon the policy describes. Do NOT move, trash or edit anything in this step — you only find and report. For each candidate decide the action the policy dictates: 'archive' (move to the archive folder) or 'delete' (send to trash). If the policy does not say which, use 'archive'. Never propose 'delete' for anything the policy does not clearly mark for deletion. Give the file id, name, path, last modified time, owner, proposed action and a one-line reason. Return at most 50 candidates, oldest first."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": null
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "policy_configured": {
+         "type": "boolean",
+         "description": "false when retention_policy is NOT SET or empty; then candidates is empty"
+        },
+        "candidates": {
+         "type": "array",
+         "description": "Files past the retention horizon; empty when none or policy not set",
+         "items": {
+          "type": "object",
+          "properties": {
+           "file_id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "path": {
+            "type": "string"
+           },
+           "modified_time": {
+            "type": "string"
+           },
+           "owner": {
+            "type": "string"
+           },
+           "action": {
+            "type": "string",
+            "enum": [
+             "archive",
+             "delete"
+            ]
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "file_id",
+           "name",
+           "path",
+           "modified_time",
+           "owner",
+           "action",
+           "reason"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "total_candidates": {
+         "type": "number"
+        },
+        "summary": {
+         "type": "string",
+         "description": "One short paragraph: what was scanned and what was found, or what is missing"
+        }
+       },
+       "required": [
+        "policy_configured",
+        "candidates",
+        "total_candidates",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "request-approval": {
+    "id": "request-approval",
+    "type": "agent",
+    "name": "Ask Owner in Slack",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Post the retention review to Slack for the owner's approval.\n\nThe channel (or DM) to post in is the workflow variable slack_channel: <variable.slack_channel>\nIf that variable is empty, do NOT post anywhere: answer posted=false, channel='', message_ts='', note='slack_channel is not configured — set it in the workflow variables'.\n\nIf the scan found no candidates (candidates is empty), post a short note in the channel saying the monthly retention sweep found nothing to action, and answer posted=true with that fact in note.\n\nOtherwise post one message listing every candidate: name, path, last modified, owner, proposed action (archive/delete) and reason, numbered 1..N. End the message asking the owner to reply in the thread with one of: 'APPROVE' (do all as proposed), 'APPROVE EXCEPT <numbers or file ids>' (skip those), or 'REJECT' (do nothing). If the list is long, post the summary in the main message and the full list in a thread reply.\n\nDo not approve or act on anything yourself. Answer with whether it was posted, the channel, the message timestamp (ts), and a short note."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "candidates",
+        "type": "array",
+        "value": "<findpast-retentionfiles.candidates>"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<findpast-retentionfiles.summary>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "posted": {
+         "type": "boolean"
+        },
+        "channel": {
+         "type": "string"
+        },
+        "message_ts": {
+         "type": "string"
+        },
+        "note": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "posted",
+        "channel",
+        "message_ts",
+        "note"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "approval": {
+    "id": "approval",
+    "type": "human_in_the_loop",
+    "name": "Owner Approval",
+    "position": {
+     "x": 1080,
+     "y": 0
+    },
+    "subBlocks": {
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<findpast-retentionfiles.summary>"
+       },
+       {
+        "name": "candidates",
+        "type": "array",
+        "value": "<findpast-retentionfiles.candidates>"
+       },
+       {
+        "name": "slack_note",
+        "type": "string",
+        "value": "<askownerinslack.note>"
+       }
+      ]
+     },
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "approved",
+        "type": "boolean",
+        "description": "Tick only if the owner approved in Slack (APPROVE or APPROVE EXCEPT). Unticked = do nothing."
+       },
+       {
+        "name": "exclusions",
+        "type": "string",
+        "description": "File ids or list numbers the owner excluded (APPROVE EXCEPT ...). Empty if none."
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "description": "Anything the owner said in Slack worth recording (optional)"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "approved": {
+    "id": "approved",
+    "type": "condition",
+    "name": "Approved?",
+    "position": {
+     "x": 1440,
+     "y": 0
+    },
+    "subBlocks": {
+     "conditions": {
+      "id": "conditions",
+      "type": "condition-input",
+      "value": [
+       {
+        "title": "if",
+        "value": "<ownerapproval.approved> === true",
+        "id": "approved-if"
+       },
+       {
+        "title": "else",
+        "value": "",
+        "id": "approved-else"
+       }
+      ]
+     }
+    },
+    "enabled": true
+   },
+   "apply": {
+    "id": "apply",
+    "type": "agent",
+    "name": "Archive or Trash Approved Files",
+    "position": {
+     "x": 1800,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Apply the owner-approved retention actions in Google Drive.\n\nApproved candidates: the 'candidates' input (file_id, name, path, action: archive|delete).\nExclusions from the owner (skip any that match a file id or list number): <ownerapproval.exclusions>\nOwner's notes: <ownerapproval.notes>\nArchive folder id (workflow variable): <variable.archive_folder_id>\n\nFor each candidate NOT excluded:\n- action 'archive': move the file into the archive folder with id <variable.archive_folder_id>. If that variable is empty, do NOT move it; report it as skipped with reason 'archive_folder_id not configured'.\n- action 'delete': move the file to trash (never permanently delete).\nTouch nothing that is not in the candidates list. If the owner excluded a file, skip it and say so.\n\nAnswer with what was done, what was skipped and why, and any errors."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "candidates",
+        "type": "array",
+        "value": "<findpast-retentionfiles.candidates>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "applied": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "file_id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "action": {
+            "type": "string"
+           },
+           "result": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "file_id",
+           "name",
+           "action",
+           "result"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "skipped": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "file_id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "file_id",
+           "name",
+           "reason"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "errors": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "summary": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "applied",
+        "skipped",
+        "errors",
+        "summary"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "done": {
+    "id": "done",
+    "type": "response",
+    "name": "Done",
+    "position": {
+     "x": 2160,
+     "y": 0
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "applied"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "<archiveortrashapprovedfiles.summary>"
+       },
+       {
+        "name": "applied_count",
+        "type": "number",
+        "value": "<findpast-retentionfiles.total_candidates>"
+       },
+       {
+        "name": "errors",
+        "type": "array",
+        "value": "<archiveortrashapprovedfiles.errors>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "declined": {
+    "id": "declined",
+    "type": "response",
+    "name": "Not Approved",
+    "position": {
+     "x": 1800,
+     "y": 200
+    },
+    "subBlocks": {
+     "dataMode": {
+      "id": "dataMode",
+      "type": "dropdown",
+      "value": "structured"
+     },
+     "builderData": {
+      "id": "builderData",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "status",
+        "type": "string",
+        "value": "declined"
+       },
+       {
+        "name": "summary",
+        "type": "string",
+        "value": "Owner did not approve in Slack; no files were changed."
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "value": "<ownerapproval.notes>"
+       }
+      ]
+     },
+     "data": {
+      "id": "data",
+      "type": "code",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_QtGw7T_j",
+    "source": "drive",
+    "target": "scan",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_UBawlu4P",
+    "source": "drive",
+    "target": "apply",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_LsPmIQpd",
+    "source": "slack",
+    "target": "request-approval",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_-45IbCvg",
+    "source": "scan",
+    "target": "request-approval",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_rtVtWasw",
+    "source": "request-approval",
+    "target": "approval",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_X4qR0zl-",
+    "source": "approval",
+    "target": "approved",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_RLBQMbMb",
+    "source": "approved",
+    "target": "apply",
+    "sourceHandle": "condition-approved-if",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_q-T6aK39",
+    "source": "approved",
+    "target": "declined",
+    "sourceHandle": "condition-approved-else",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_9ZU_DJ-h",
+    "source": "apply",
+    "target": "done",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_Z0yAzEqZ",
+    "source": "start",
+    "target": "scan",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {
+   "var--rsd0awm": {
+    "id": "var--rsd0awm",
+    "name": "retention_policy",
+    "type": "plain",
+    "value": "NOT SET — describe the retention horizon here, e.g. 'files not modified in 7 years, outside any folder named Keep, may be deleted; everything else must be archived'. Until this is set, the scan reports itself unconfigured and changes nothing."
+   },
+   "var-2k-gnytx": {
+    "id": "var-2k-gnytx",
+    "name": "archive_folder_id",
+    "type": "plain",
+    "value": ""
+   },
+   "var-enj7ehaa": {
+    "id": "var-enj7ehaa",
+    "name": "slack_channel",
+    "type": "plain",
+    "value": ""
+   }
+  },
+  "computer": {
+   "size": "small",
+   "internet": true,
+   "files": []
+  }
+ },
+ "items": []
+}

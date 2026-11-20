@@ -1,0 +1,359 @@
+{
+ "slug": "daily-research-digest",
+ "title": "Daily Research Digest",
+ "description": "Searches the web each morning for the latest articles, papers and news on Maya's chosen topics, picks the five most relevant pieces and writes a one-paragraph summary of each, then emails the curated digest to her inbox. It is for staying current on research and industry developments without manually scanning sources every day.",
+ "area": "health",
+ "roles": [
+  "clinical-research-coordinator",
+  "epidemiologist",
+  "health-informatics-specialist",
+  "research-director"
+ ],
+ "apps": [
+  "gmail"
+ ],
+ "workflow": {
+  "description": "Searches the web each morning for the latest articles, papers and news on Maya's chosen topics, picks the five most relevant pieces and writes a one-paragraph summary of each, then emails the curated digest to her inbox. It is for staying current on research and industry developments without manually scanning sources every day.",
+  "blocks": {
+   "start": {
+    "id": "start",
+    "type": "start_trigger",
+    "name": "Start",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "subBlocks": {
+     "inputFormat": {
+      "id": "inputFormat",
+      "type": "input-format",
+      "value": [
+       {
+        "name": "topics",
+        "type": "string",
+        "description": "Comma-separated topics to watch, e.g. clinical research, health data, clinical trials",
+        "value": "clinical research, clinical trials, health data science, healthcare operations"
+       },
+       {
+        "name": "recipient",
+        "type": "string",
+        "description": "Email address the digest is sent to",
+        "value": ""
+       }
+      ]
+     },
+     "schedule": {
+      "id": "schedule",
+      "type": "switch",
+      "value": true
+     },
+     "scheduleType": {
+      "id": "scheduleType",
+      "type": "dropdown",
+      "value": "daily"
+     },
+     "minutesInterval": {
+      "id": "minutesInterval",
+      "type": "short-input",
+      "value": null
+     },
+     "hourlyMinute": {
+      "id": "hourlyMinute",
+      "type": "short-input",
+      "value": null
+     },
+     "dailyTime": {
+      "id": "dailyTime",
+      "type": "time-input",
+      "value": "07:00"
+     },
+     "weeklyDay": {
+      "id": "weeklyDay",
+      "type": "dropdown",
+      "value": null
+     },
+     "weeklyDayTime": {
+      "id": "weeklyDayTime",
+      "type": "time-input",
+      "value": null
+     },
+     "monthlyDay": {
+      "id": "monthlyDay",
+      "type": "short-input",
+      "value": null
+     },
+     "monthlyTime": {
+      "id": "monthlyTime",
+      "type": "time-input",
+      "value": null
+     },
+     "cronExpression": {
+      "id": "cronExpression",
+      "type": "short-input",
+      "value": null
+     },
+     "timezone": {
+      "id": "timezone",
+      "type": "dropdown",
+      "value": "America/New_York"
+     },
+     "scheduleInfo": {
+      "id": "scheduleInfo",
+      "type": "schedule-info",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "research": {
+    "id": "research",
+    "type": "agent",
+    "name": "Research Digest",
+    "position": {
+     "x": 360,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Search the web (web_search) for the latest articles, papers, preprints and news from roughly the last 7 days on these topics: <start.topics>. Use several varied queries to cover each topic and both news and primary research. From everything you find, pick the 5 most relevant, credible and non-duplicate pieces (prefer primary sources and reputable outlets; prefer recent over older). For each pick, write a one-paragraph summary (about 60-100 words) that says what it is, what it found or reports, and why it matters. Also write a short markdown digest (digest_markdown) with a title line with today's date, then for each of the 5 picks: its title as a link, the source and date, and the one-paragraph summary. If you cannot find five strong pieces, return as many as genuinely qualify rather than padding. Do not invent articles, dates, authors or links; every item must come from a page you actually opened or found in search results."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "topics",
+        "type": "string",
+        "value": "<start.topics>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": {
+       "type": "object",
+       "properties": {
+        "digest_markdown": {
+         "type": "string",
+         "description": "The full digest as markdown: a title with today's date, then each of the 5 picks with title link, source, date and one-paragraph summary"
+        },
+        "items": {
+         "type": "array",
+         "description": "The picked pieces, most relevant first",
+         "items": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           },
+           "url": {
+            "type": "string"
+           },
+           "source": {
+            "type": "string"
+           },
+           "published": {
+            "type": "string",
+            "description": "Publication date as shown on the page, or empty if unknown"
+           },
+           "summary": {
+            "type": "string",
+            "description": "One paragraph on what it is, what it says and why it matters"
+           }
+          },
+          "required": [
+           "title",
+           "url",
+           "source",
+           "summary"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "digest_markdown",
+        "items"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   },
+   "gmail": {
+    "id": "gmail",
+    "type": "app",
+    "name": "Gmail",
+    "position": {
+     "x": 0,
+     "y": 200
+    },
+    "subBlocks": {
+     "app": {
+      "id": "app",
+      "type": "dropdown",
+      "value": "gmail"
+     },
+     "picks": {
+      "id": "picks",
+      "type": "app-picks",
+      "value": {}
+     },
+     "event": {
+      "id": "event",
+      "type": "app-event",
+      "value": ""
+     },
+     "eventConfig": {
+      "id": "eventConfig",
+      "type": "app-event-config",
+      "value": {}
+     },
+     "eventOutputs": {
+      "id": "eventOutputs",
+      "type": "app-event-config",
+      "value": []
+     }
+    },
+    "enabled": true
+   },
+   "send-digest": {
+    "id": "send-digest",
+    "type": "agent",
+    "name": "Send Digest",
+    "position": {
+     "x": 720,
+     "y": 0
+    },
+    "subBlocks": {
+     "task": {
+      "id": "task",
+      "type": "long-input",
+      "value": "Send the curated reading digest by email using the Gmail tools. Send to: recipient (if it is empty, do NOT send; instead answer that delivery was skipped because no recipient was set, and include the digest in your answer). Subject: 'Your reading digest — <today's date>'. Body: the digest_markdown exactly as given, as HTML or plain text as the tool prefers. Send exactly one email. Do not alter the content beyond minimal formatting for email. Answer with what you did: sent (to whom, subject) or skipped and why."
+     },
+     "inputs": {
+      "id": "inputs",
+      "type": "response-format",
+      "value": [
+       {
+        "name": "recipient",
+        "type": "string",
+        "value": "<start.recipient>"
+       },
+       {
+        "name": "digest_markdown",
+        "type": "string",
+        "value": "<researchdigest.digest_markdown>"
+       }
+      ]
+     },
+     "artifacts": {
+      "id": "artifacts",
+      "type": "artifact-input",
+      "value": []
+     },
+     "responseFormat": {
+      "id": "responseFormat",
+      "type": "code",
+      "value": null
+     },
+     "model": {
+      "id": "model",
+      "type": "combobox",
+      "value": "thinkingmachines/inkling-2-small"
+     },
+     "files": {
+      "id": "files",
+      "type": "file-upload",
+      "value": null
+     },
+     "skills": {
+      "id": "skills",
+      "type": "skill-input",
+      "value": []
+     },
+     "temperature": {
+      "id": "temperature",
+      "type": "slider",
+      "value": 0.3
+     },
+     "maxTokens": {
+      "id": "maxTokens",
+      "type": "short-input",
+      "value": null
+     },
+     "fallbackModels": {
+      "id": "fallbackModels",
+      "type": "model-fallback-list",
+      "value": null
+     }
+    },
+    "enabled": true
+   }
+  },
+  "edges": [
+   {
+    "id": "e_Nmoeuvub",
+    "source": "research",
+    "target": "send-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_-c35EpFb",
+    "source": "gmail",
+    "target": "send-digest",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   },
+   {
+    "id": "e_XwZbiRYC",
+    "source": "start",
+    "target": "research",
+    "sourceHandle": "source",
+    "targetHandle": "target"
+   }
+  ],
+  "variables": {}
+ },
+ "items": []
+}

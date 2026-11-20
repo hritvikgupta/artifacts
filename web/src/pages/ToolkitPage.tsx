@@ -8,7 +8,7 @@ import { useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { LATER, type ToolkitApp } from '@shared/toolkits'
+import { LATER, TOOLKIT_NAMES, type ToolkitApp } from '@shared/toolkits'
 import { AppShell } from '@/components/shell/AppShell'
 import { Integrations } from '@/components/toolkit/Integrations'
 import { TopBar } from '@/components/shell/TopBar'
@@ -32,6 +32,9 @@ export function ToolkitPage() {
 }
 
 const onet = ONET as { roles: Record<string, { apps: string[] }> }
+
+/** An app's name: the role pages' (apps.ts), else the Tool kit's own (shared/toolkits.ts MORE). */
+const nameOf = (id: string) => APPS[id]?.name ?? TOOLKIT_NAMES[id] ?? id
 
 /** Each area of work's apps: the ones its roles use (O*NET), then the ones everyone uses. */
 const AREAS = CATEGORIES.map((c) => ({
@@ -62,7 +65,7 @@ function Toolkit() {
   useEffect(() => {
     const status = params.get('status')
     if (!status) return
-    const name = back && APPS[back] ? APPS[back].name : 'The app'
+    const name = back && (APPS[back] || TOOLKIT_NAMES[back]) ? nameOf(back) : 'The app'
     if (status === 'success') toast.success(`${name} is connected`)
     else toast.error(`${name} was not connected`)
     queryClient.invalidateQueries({ queryKey: ['toolkit'] })
@@ -81,7 +84,7 @@ function Toolkit() {
     return apps.filter((a) => {
       if (area === CONNECTED && !a.connection) return false
       if (inArea && !inArea.apps.has(a.id)) return false
-      const text = `${APPS[a.id]?.name ?? a.id} ${a.description}`.toLowerCase()
+      const text = `${nameOf(a.id)} ${a.description}`.toLowerCase()
       return words.every((w) => text.includes(w))
     })
   }, [apps, query, area])
@@ -160,7 +163,7 @@ function Toolkit() {
                       {Object.keys(LATER).map((id) => (
                         <li key={id} className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[13px] text-muted-foreground">
                           <img src={`/apps/${id}.svg`} alt="" className="size-4 object-contain opacity-60 grayscale" loading="lazy" />
-                          {APPS[id]?.name ?? id}
+                          {nameOf(id)}
                         </li>
                       ))}
                     </ul>
@@ -177,7 +180,7 @@ function Toolkit() {
 /** One app: what it is, and Connect (straight to Composio's sign-in) or its connection. */
 function AppCard({ app }: { app: ToolkitApp }) {
   const queryClient = useQueryClient()
-  const name = APPS[app.id]?.name ?? app.id
+  const name = nameOf(app.id)
   const [busy, setBusy] = useState(false)
 
   async function connect() {
