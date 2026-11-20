@@ -101,6 +101,7 @@ const REFERENCE = [
     { g: 'brands', title: 'Brands', tools: 'Brand tools', about: 'Tools for brands: list, create and change them, and choose the one a space wears.' },
     { g: 'assets', title: 'Pictures and assets', tools: 'Picture and asset tools', about: 'Tools for the pictures and files agents put in items: find pictures, add them, and capture a web page.' },
     { g: 'apps', title: 'Connected apps (Composio)', tools: 'Connected app tools', about: 'The composio_ tools, for the outside apps people connect in Tool kit (Gmail, Google Sheets, Slack, Salesforce and the rest, through Composio): list them, search for the tool for a job, read its schema, and execute it with the person’s own account.' },
+    { g: 'integrations', title: 'Integrations', tools: 'Integration tools', about: 'The integration_ tools, for the services in Tool kit that sign in with their own details (databases, data warehouses, AWS, Pinecone, Call any API) or need none (arXiv, Wikipedia, DuckDuckGo): list them, read a tool’s schema, and run it with the saved connection, which the agent never sees.' },
   ] },
   { group: 'Office', pages: [
     kind('sheets', 'Spreadsheets', 'Spreadsheet tools', 'sheets'), kind('docs', 'Documents', 'Document tools', 'docs'), kind('wikis', 'Wiki pages', 'Wiki tools', 'wikis'), kind('reports', 'Reports', 'Report tools', 'reports'),
