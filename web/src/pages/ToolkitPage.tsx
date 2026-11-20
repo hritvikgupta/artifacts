@@ -10,6 +10,7 @@ import { Check, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { LATER, type ToolkitApp } from '@shared/toolkits'
 import { AppShell } from '@/components/shell/AppShell'
+import { Integrations } from '@/components/toolkit/Integrations'
 import { TopBar } from '@/components/shell/TopBar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -123,7 +124,15 @@ function Toolkit() {
                   </Select>
                 </div>
 
-                <h2 className="mt-6 text-[13px] font-medium text-muted-foreground">
+                {area === ALL && (
+                  <>
+                    <h2 className="mt-6 text-[13px] font-medium text-muted-foreground">Integrations</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Your own databases and services, with the details you give once. Artifacts runs them itself.</p>
+                    <Integrations query={query} />
+                  </>
+                )}
+
+                <h2 className="mt-8 text-[13px] font-medium text-muted-foreground">
                   Apps {kit.data ? <span className="tabular-nums">· {shown.length}</span> : null}
                   {connected > 0 && <span className="tabular-nums"> · {connected} connected</span>}
                 </h2>

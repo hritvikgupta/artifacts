@@ -1,0 +1,93 @@
+// From Sim (github.com/simstudioai/sim, apps/sim/tools/cloudwatch/describe_log_groups.ts, commit 50dd74c0, Apache-2.0); imports point at Artifacts' integrations.
+import type {
+  CloudWatchDescribeLogGroupsParams,
+  CloudWatchDescribeLogGroupsResponse,
+} from './types.ts'
+import { AWS_CREDENTIAL_OAUTH } from '../../kit/saved-credentials.ts'
+import type { InternalToolConfig } from '../../kit/types.ts'
+
+export const describeLogGroupsTool: InternalToolConfig<
+  CloudWatchDescribeLogGroupsParams,
+  CloudWatchDescribeLogGroupsResponse
+> = {
+  id: 'cloudwatch_describe_log_groups',
+  name: 'CloudWatch Describe Log Groups',
+  description: 'List available CloudWatch log groups',
+  version: '1.0.0',
+  oauth: AWS_CREDENTIAL_OAUTH,
+
+  params: {
+    awsRegion: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'AWS region (e.g., us-east-1)',
+    },
+    awsAccessKeyId: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'AWS access key ID',
+    },
+    awsSecretAccessKey: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'AWS secret access key',
+    },
+    prefix: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter log groups by name prefix',
+    },
+    limit: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Maximum number of log groups to return',
+    },
+  },
+
+  operation: {
+    input: (params) => ({
+      region: params.awsRegion,
+      accessKeyId: params.awsAccessKeyId,
+      secretAccessKey: params.awsSecretAccessKey,
+      ...(params.prefix && { prefix: params.prefix }),
+      ...(params.limit !== undefined && { limit: params.limit }),
+    }),
+  },
+
+  transformResponse: async (response: Response) => {
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to describe CloudWatch log groups')
+    }
+
+    return {
+      success: true,
+      output: {
+        logGroups: data.output.logGroups,
+      },
+    }
+  },
+
+  outputs: {
+    logGroups: {
+      type: 'array',
+      description: 'List of CloudWatch log groups with metadata',
+      items: {
+        type: 'object',
+        properties: {
+          logGroupName: { type: 'string', description: 'Log group name' },
+          arn: { type: 'string', description: 'Log group ARN' },
+          storedBytes: { type: 'number', description: 'Total stored bytes' },
+          retentionInDays: { type: 'number', description: 'Retention period in days (if set)' },
+          creationTime: { type: 'number', description: 'Creation time in epoch milliseconds' },
+        },
+      },
+    },
+  },
+}

@@ -11,21 +11,25 @@
  *   for the person's connection (server/src/workflows/apps.ts); Composio sends each event and a run starts.
  *   Without an event the block is not a step of a run: its edge only gives an Agent its tools.
  *
+ * An integration (shared/integrations.ts: a database, Pinecone, Wikipedia…) is picked here too: into an Agent its edge
+ * gives the three integration_ tools over that integration (no events).
+ *
  * Sim's counterpart is one block per integration (apps/sim/blocks/blocks/<service>.ts) with its trigger
  * mode, and integrations added to an Agent's tool list; Artifacts has one App block for all of them.
  */
+import { INTEGRATIONS } from '../integrations.ts'
 import { CONNECT } from '../toolkits.ts'
 import type { BlockConfig } from './types.ts'
 
 export const AppBlock: BlockConfig = {
   type: 'app',
   name: 'App',
-  description: 'An app from Tool kit: connected to an Agent it gives its tools; with an event picked it starts the workflow',
-  longDescription: 'Use an app the person has connected in Tool kit (Gmail, Google Sheets, Slack, HubSpot…). Connected to an Agent, it gives the Agent all of the app’s tools. With an event picked, the event also starts the workflow and is the block’s output.',
+  description: 'An app or integration from Tool kit: connected to an Agent it gives its tools; with an event picked it starts the workflow',
+  longDescription: 'Use an app the person has connected in Tool kit (Gmail, Google Sheets, Slack, HubSpot…), or an integration (a database such as PostgreSQL, a data warehouse such as Snowflake, an AWS service such as S3, Pinecone, Call any API, Wikipedia…). Connected to an Agent, it gives the Agent all of its tools. An app can also have an event picked: the event then starts the workflow and is the block’s output. An integration has no events.',
   bestPractices: `
-  - Connect it to an Agent with one edge: the Agent finds and runs the app's tools with composio_search_tools and composio_execute_tool.
+  - Connect it to an Agent with one edge. For an app, the Agent finds and runs its tools with composio_search_tools and composio_execute_tool; for an integration, with integration_list, integration_tool_schemas and integration_run.
   - Without an event, its edges go only into Agents. With an event, the run starts here and the event reaches the next blocks; an Agent reads its fields by itself, others by tags such as <gmail.subject>.
-  - The app must be connected in Tool kit by the person the workflow runs as.
+  - The app or integration must be connected in Tool kit by the person the workflow runs as (Wikipedia, arXiv and DuckDuckGo need no connection).
   `,
   category: 'triggers',
   bgColor: '#0F172A',
@@ -33,12 +37,13 @@ export const AppBlock: BlockConfig = {
   triggerAllowed: true,
   canvasPresentation: { defaultTitle: 'App' },
   subBlocks: [
-    { id: 'app', title: 'App', type: 'dropdown', required: true, options: () => Object.keys(CONNECT).map((id) => ({ id, label: id })) },
+    { id: 'app', title: 'App', type: 'dropdown', required: true, options: () => [...Object.keys(CONNECT).map((id) => ({ id, label: id })), ...INTEGRATIONS.map((i) => ({ id: i.id, label: i.name }))] },
     // The app's own things picked by name from the person's account (a spreadsheet and its sheet, a channel, a
     // base…), kept with their ids: { [setting]: { title, items: [{ id, label }] } }. The Agents it is connected to
     // work with these, event or no event, and the event's matching settings take them (server app-pickers.ts).
     { id: 'picks', type: 'app-picks', defaultValue: {} },
-    { id: 'event', title: 'Event', type: 'app-event', description: 'An event of this app that starts the workflow. Leave it empty to use the app only as tools.' },
+    // An integration has no events: the field is not shown for one.
+    { id: 'event', title: 'Event', type: 'app-event', description: 'An event of this app that starts the workflow. Leave it empty to use the app only as tools.', condition: { field: 'app', value: INTEGRATIONS.map((i) => i.id), not: true } },
     { id: 'eventConfig', title: 'Event settings', type: 'app-event-config', condition: { field: 'event', value: [''], not: true } },
     // The chosen event's fields (from Composio, written when the event is picked): the block's outputs.
     { id: 'eventOutputs', type: 'app-event-config', hidden: true },

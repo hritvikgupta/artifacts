@@ -17,6 +17,8 @@ import { appConnected, appTools, appTriggerTypes } from '../toolkit.ts'
 import { pickChoices, pickersOf } from '../workflows/app-pickers.ts'
 import { PUBLIC_URL } from '../mcp/util.ts'
 import { CONNECT } from '../../../shared/toolkits.ts'
+import { INTEGRATION_BY_ID } from '../../../shared/integrations.ts'
+import { integrationAsApp } from '../mcp/tools/integrations.ts'
 import { requireActor } from '../auth.ts'
 import { dataFile } from '../assets/data.ts'
 import { createReportItem, createWhiteboardItem, createWorkflowItem, createWikiItem, createCodeItem, createCompareItem, createDashboardItem, createDatabaseItem, createDesignItem, createDiagramItem, createFormItem, createCalendarItem, createKanbanItem, createMediaItem, createPollItem, createSceneItem, createTimelineItem, createWeatherItem, createStockItem, createInvoiceItem, createDocItem, createMapItem, createPageItem, createPdfItem, createProductsItem, createSheetItem, createSlidesItem, filePath, removeItem } from '../items.ts'
@@ -434,14 +436,18 @@ items.get('/items/:id/workflow', async (c) => {
   })
 })
 
-/** What an App block offers for one app: whether the person the workflow runs as has it connected, its trigger events (settings and fields) and its tools. */
+/**
+ * What an App block offers for one app: whether the person the workflow runs as has it connected, its trigger events
+ * (settings and fields) and its tools. For an integration (a database, S3, Call any API…): no events and no picks.
+ */
 items.get('/items/:id/workflow/app/:app', async (c) => {
   const { item } = requireItem(c.req.param('id'), requireActor(c))
   if (item.type !== 'workflow') throw new HTTPException(400, { message: 'Not a workflow.' })
   const app = c.req.param('app')
-  const toolkit = CONNECT[app]
-  if (!toolkit) throw new HTTPException(400, { message: `"${app}" is not a Tool kit app.` })
   const d = workflowData(item)
+  if (INTEGRATION_BY_ID[app]) return c.json({ ...integrationAsApp(d.runsAs ?? item.created_by, app), toolkit: null, events: [], pickers: {} })
+  const toolkit = CONNECT[app]
+  if (!toolkit) throw new HTTPException(400, { message: `"${app}" is not a Tool kit app or integration.` })
   const [connected, events, tools] = await Promise.all([appConnected(d.runsAs ?? item.created_by, toolkit).catch(() => false), appTriggerTypes(toolkit), appTools(toolkit)])
   // The event settings that name the person's own things, which the panel lists by name (app-pickers.ts).
   return c.json({ app, toolkit, connected, events, tools, pickers: pickersOf(app) })

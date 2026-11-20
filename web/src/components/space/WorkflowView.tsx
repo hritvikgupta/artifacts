@@ -1,4 +1,4 @@
-import { type ComponentType, createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import dagre from '@dagrejs/dagre'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Background, BackgroundVariant, type Connection, ConnectionLineType, Controls, type Edge, type EdgeProps, type Node, type NodeProps, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyflow/react'
@@ -44,7 +44,7 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
@@ -58,6 +58,7 @@ import { inWords, ValuePick, type ValueScope, ValueScopeContext, ValueText, valu
 import { SpaceItems, ValueBox } from './workflow/value-view'
 import { APPS } from '@/lib/roles/apps'
 import { CONNECT } from '@shared/toolkits'
+import { INTEGRATION_BY_ID, INTEGRATION_GROUPS, INTEGRATIONS } from '@shared/integrations'
 import { ItemBar } from '@/components/space/ItemBar'
 
 type Op =
@@ -105,8 +106,8 @@ function applyLocally(d: WorkflowData, ops: Op[]): WorkflowData {
 
 const CARD_W = BLOCK_DIMENSIONS.FIXED_WIDTH
 const iconOf = (type: string) => BLOCK_ICONS[getBlock(type)?.icon ?? ''] ?? BLOCK_ICONS.AgentIcon
-/** A Tool kit app's name and its logo (web/public/apps/<id>.svg), for the App block. */
-const appName = (id: unknown) => (typeof id === 'string' && APPS[id]?.name) || (typeof id === 'string' ? id : '')
+/** A Tool kit app's or integration's name and its logo (web/public/apps/<id>.svg), for the App block. */
+const appName = (id: unknown) => (typeof id === 'string' && (APPS[id]?.name || INTEGRATION_BY_ID[id]?.name)) || (typeof id === 'string' ? id : '')
 const appLogos = new Map<string, ComponentType<{ className?: string }>>()
 function appLogo(id: string) {
   if (!appLogos.has(id)) appLogos.set(id, ({ className }) => <img src={`/apps/${id}.svg`} alt="" className={cn(className, 'rounded-sm bg-white p-px')} />)
@@ -137,7 +138,7 @@ function display(sub: SubBlockConfig, v: unknown, values: Record<string, unknown
       return artifactsOf(v).map((a) => (a.action === 'create' ? `New ${ARTIFACT_KINDS.find((k) => k.type === a.kind)?.label.toLowerCase() ?? a.kind}` : 'Update an item')).join(', ') || null
     case 'dropdown':
     case 'combobox':
-      if (sub.id === 'app' && typeof v === 'string' && CONNECT[v]) return appName(v)
+      if (sub.id === 'app' && typeof v === 'string' && (CONNECT[v] || INTEGRATION_BY_ID[v])) return appName(v)
       return optionsOf(sub, values).find((o) => o.id === v)?.label ?? text(v)
     case 'app-event':
       // Composio's event slug in words: GMAIL_NEW_GMAIL_MESSAGE is "New gmail message".
@@ -288,8 +289,8 @@ function Status({ status }: { status: string }) {
 
 // ---- the side panel's fields: one per Sim sub-block type ----
 
-/** An option of a panel dropdown: its value, its words, and an optional picture before them (an app's logo). */
-type PickOption = { id: string; label: string; icon?: React.ReactNode }
+/** An option of a panel dropdown: its value, its words, an optional picture before them (an app's logo), and the heading it is listed under, if any. */
+type PickOption = { id: string; label: string; icon?: React.ReactNode; group?: string }
 /** Base UI keeps no item whose value is "", so an empty choice ("no event") travels under this name. */
 const EMPTY = '\u0000empty'
 /**
@@ -304,12 +305,23 @@ function Pick({ value, options, onChange, placeholder = 'Select…', className }
         <SelectValue className="min-w-0">{() => (chosen ? <span className="flex min-w-0 items-center gap-2">{chosen.icon}<span className="truncate">{chosen.label}</span></span> : <span className="truncate text-muted-foreground">{placeholder}</span>)}</SelectValue>
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} className="max-h-72">
-        {options.map((o) => (
-          <SelectItem key={o.id || EMPTY} value={o.id || EMPTY}>
-            {o.icon}
-            <span className="truncate">{o.label}</span>
-          </SelectItem>
-        ))}
+        {/* Options with a heading are listed under it, the headings in the order their first option comes. */}
+        {[...new Set(options.map((o) => o.group))].map((group) => {
+          const items = options.filter((o) => o.group === group).map((o) => (
+            <SelectItem key={o.id || EMPTY} value={o.id || EMPTY}>
+              {o.icon}
+              <span className="truncate">{o.label}</span>
+            </SelectItem>
+          ))
+          return group ? (
+            <SelectGroup key={group}>
+              <SelectLabel>{group}</SelectLabel>
+              {items}
+            </SelectGroup>
+          ) : (
+            <Fragment key="">{items}</Fragment>
+          )
+        })}
       </SelectContent>
     </Select>
   )
@@ -343,29 +355,44 @@ function Saved({ value, onSave, multiline, placeholder, mono, rows, type }: { va
   )
 }
 
-type AppOptions = { app: string; toolkit: string; connected: boolean; events: Array<{ slug: string; name: string; description: string; config: { properties?: Record<string, { type?: string; description?: string; title?: string; items?: { type?: string } }>; required?: string[] }; payload: { properties?: Record<string, { type?: string; description?: string }> } }>; tools: Array<{ slug: string; name: string; description: string }>; pickers?: Record<string, { title: string; dependsOn: string[]; searchable: boolean; aliases: string[] }> }
+/** The App block's choices: Tool kit's apps (Composio), then its integrations under their groups, as Tool kit lists them. */
+const APP_OPTIONS: PickOption[] = [
+  ...Object.keys(CONNECT)
+    .sort((a, b) => appName(a).localeCompare(appName(b)))
+    .map((id) => ({ id, label: appName(id), group: 'Apps' })),
+  ...INTEGRATION_GROUPS.flatMap((group) => INTEGRATIONS.filter((i) => i.group === group).map((i) => ({ id: i.id, label: i.name, group }))),
+].map((o) => ({ ...o, icon: <img src={`/apps/${o.id}.svg`} alt="" className="size-4 shrink-0 rounded-sm" /> }))
+
+/** What the server says of the App block's app; an integration's has its name in `integration`, no events and no pickers, and a `note` when it needs no connection. */
+type AppOptions = { app: string; toolkit: string | null; integration?: string; note?: string; connected: boolean | null; events: Array<{ slug: string; name: string; description: string; config: { properties?: Record<string, { type?: string; description?: string; title?: string; items?: { type?: string } }>; required?: string[] }; payload: { properties?: Record<string, { type?: string; description?: string }> } }>; tools: Array<{ slug: string; name: string; description: string }>; pickers?: Record<string, { title: string; dependsOn: string[]; searchable: boolean; aliases: string[] }> }
 
 /** The App block's own fields (from Composio): its event, if one, and the event's settings; all the app's tools go to an attached Agent. */
 function AppField({ block, sub, values, change, page }: { block: Block; sub: SubBlockConfig; values: Record<string, unknown>; change: (id: string, v: unknown) => void; page: PageData }) {
   const app = typeof values.app === 'string' ? values.app : ''
+  const integration = !!INTEGRATION_BY_ID[app]
   const { data, error, isLoading } = useQuery({ queryKey: ['workflow-app', page.itemId, app], queryFn: () => api.get<AppOptions>(`/items/${page.itemId}/workflow/app/${app}`), enabled: !!app, staleTime: 5 * 60_000 })
   if (sub.id === 'app')
     return (
       <div className="space-y-1.5">
-        <Pick value={app} placeholder="Pick an app…" onChange={(v) => change('app', v)} options={Object.keys(CONNECT).sort((a, b) => appName(a).localeCompare(appName(b))).map((id) => ({ id, label: appName(id), icon: <img src={`/apps/${id}.svg`} alt="" className="size-4 shrink-0 rounded-sm" /> }))} />
-        {app && isLoading && <p className="text-xs text-muted-foreground">Loading {appName(app)} from Composio…</p>}
+        <Pick value={app} placeholder="Pick an app…" onChange={(v) => change('app', v)} options={APP_OPTIONS} />
+        {app && isLoading && <p className="text-xs text-muted-foreground">Loading {appName(app)}{integration ? '' : ' from Composio'}…</p>}
         {app && error && <p className="text-xs text-red-600">{(error as Error).message}</p>}
         {app && data && (
           <>
-            <p className={cn('text-xs', data.connected ? 'text-emerald-700' : 'text-amber-700')}>{data.connected ? `${appName(app)} is connected.` : `${appName(app)} is not connected for the person this workflow runs as. Connect it in Tool kit.`}</p>
+            {data.note ? (
+              <p className="text-xs text-muted-foreground">{data.note}</p>
+            ) : (
+              <p className={cn('text-xs', data.connected ? 'text-emerald-700' : 'text-amber-700')}>{data.connected ? `${appName(app)} is connected.` : `${appName(app)} is not connected for the person this workflow runs as. Connect it in Tool kit.`}</p>
+            )}
             <p className="text-xs text-muted-foreground">Connect this block to an Agent: the Agent gets all {data.tools.length} {appName(app)} tools.</p>
+            {integration && <p className="text-xs text-muted-foreground">It has no events: start the run with Start, its schedule or a webhook.</p>}
           </>
         )}
       </div>
     )
   if (sub.type === 'app-picks' && (!app || isLoading || error || !data)) return null
   if (!app) return <p className="text-xs text-muted-foreground">Pick the app first.</p>
-  if (isLoading) return <p className="text-xs text-muted-foreground">Loading {appName(app)} from Composio…</p>
+  if (isLoading) return <p className="text-xs text-muted-foreground">Loading {appName(app)}{integration ? '' : ' from Composio'}…</p>
   if (error || !data) return <p className="text-xs text-red-600">{(error as Error)?.message ?? 'Could not load the app.'}</p>
   const event = data.events.find((e) => e.slug === values.event)
   if (sub.type === 'app-picks') {

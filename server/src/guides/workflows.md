@@ -275,6 +275,18 @@ use it or not. It lives at most as long as the VM service allows (Agent37: 24 ho
   Agent finds the tool for the job and runs it. Put what never changes (the spreadsheet, the channel,
   the inbox label) in the App block's `picks`, by its id and name, not in the task: every run then
   reads the same place, event or not. An App with an event brings the event itself into the run.
+- **In from their own systems**: an App block with an integration in `app` (`postgresql`, `snowflake`,
+  `s3`, `dynamodb`, `http`… `workflow-blocks` lists them) gives the Agent that service's tools with the
+  details the person saved in Tool kit. It has no picks and no event: name the table, bucket or endpoint
+  in the task ("Sum yesterday's orders by region from the orders table"), and start the run with Start,
+  its schedule or a webhook. Check it is connected with `app_events` before you build on it; when it is
+  not, tell the person to connect it in Tool kit.
+
+```json
+{ "operation_type": "add", "block_id": "orders-db", "params": {
+    "type": "app", "name": "Orders DB", "inputs": { "app": "postgresql" },
+    "connections": { "source": "sum-orders" } } }
+```
 - **Out**: the result goes where the job says, in the form that place takes: rows into a sheet, a
   section of a doc, records in a database, a new report. Give the Agent its artifacts (the item it
   updates, or the kind it creates) and say in the task what goes where: "Add each new lead as a record

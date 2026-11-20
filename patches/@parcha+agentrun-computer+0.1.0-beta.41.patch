@@ -1,0 +1,114 @@
+diff --git a/node_modules/@parcha/agentrun-computer/dist/agent37.js b/node_modules/@parcha/agentrun-computer/dist/agent37.js
+index f7f5c84..37eb8ef 100644
+--- a/node_modules/@parcha/agentrun-computer/dist/agent37.js
++++ b/node_modules/@parcha/agentrun-computer/dist/agent37.js
+@@ -204,8 +204,29 @@ function tunnelOf(ws, host) {
+         ws.addEventListener("close", ({ code, reason }) => {
+             if (!open)
+                 reject(new SshTunnelError(`the SSH tunnel to ${host} was refused (closed with ${code ?? "no code"}${reason ? `: ${reason}` : ""}); the edge opens it for the workspace's API key alone`));
+-            else
++            else {
+                 duplex.push(null);
++                // Closed by the edge while ssh2 still uses it (seen live: 1006 in the middle of the daemon's upload, about
++                // one create in ten), not by ssh2's own end (final). An end of the read side alone is all ssh2 hears then:
++                // it ends the connection but closes none of its channels, and its keepalive stops, so a channel in flight
++                // waits out its whole bound. The stream is destroyed once what came before the close is read: ssh2 then
++                // closes the connection and every channel on it at once, and the next exec opens a new tunnel.
++                if (!duplex.writableEnded && !duplex.destroyed) {
++                    const dropped = new SshTunnelError(`the SSH tunnel to ${host} was closed while in use (${code ?? "no code"}${reason ? `: ${reason}` : ""})`);
++                    const destroy = () => {
++                        clearTimeout(late);
++                        if (!duplex.destroyed)
++                            duplex.destroy(dropped);
++                    };
++                    // ssh2 reads the stream as it comes, so its end follows at once; the timer is for a stream no one reads.
++                    const late = setTimeout(destroy, 1_000);
++                    late.unref?.();
++                    if (duplex.readableEnded)
++                        destroy();
++                    else
++                        duplex.once("end", destroy);
++                }
++            }
+         });
+     });
+     opened.catch(() => { });
+diff --git a/node_modules/@parcha/agentrun-computer/dist/hosted/provider.js b/node_modules/@parcha/agentrun-computer/dist/hosted/provider.js
+index 8d0499c..d8eded5 100644
+--- a/node_modules/@parcha/agentrun-computer/dist/hosted/provider.js
++++ b/node_modules/@parcha/agentrun-computer/dist/hosted/provider.js
+@@ -45,6 +45,9 @@ const USER = /^(\d+):(\d+)$/;
+ /** A spec's user, where the host takes one: a uid, or uid:gid, in numbers (a uid alone is its own gid). */
+ const SPEC_USER = /^(\d+)(?::(\d+))?$/;
+ const MAX_ID = 4_294_967_294;
++/** How many times the daemon's upload is sent when its connection is cut under it, and the first pause between (it grows). */
++const UPLOAD_TRIES = 3;
++const UPLOAD_RETRY_MS = 1_000;
+ const DEFAULTS = {
+     requestMs: 30_000,
+     createMs: 120_000,
+@@ -951,9 +954,19 @@ export class HostedProvider {
+         const staging = commands.install[4];
+         const bytes = new Uint8Array(daemon.buffer, daemon.byteOffset, daemon.byteLength);
+         const upload = this.host.upload?.bind(this.host);
+-        const uploaded = upload
+-            ? await this.#call(`the daemon's upload into ${ref.name}`, (ctx) => upload(ref.id, staging, bytes, ctx), uploadMs, signal)
+-            : await uploadThroughExec(this.host, ref.id, staging, bytes, uploadMs, signal);
++        // The daemon's upload, sent again when its connection was cut under it (an SSH tunnel the vendor's edge closed in the
++        // middle, seen live in about one create in ten): the next try goes over a new connection and writes the whole file
++        // again, and the install reads back its sha256. Not after a timeout (the try's bound was spent) or an abort.
++        let uploaded;
++        for (let attempt = 1;; attempt++) {
++            uploaded = upload
++                ? await this.#call(`the daemon's upload into ${ref.name}`, (ctx) => upload(ref.id, staging, bytes, ctx), uploadMs, signal)
++                : await uploadThroughExec(this.host, ref.id, staging, bytes, uploadMs, signal);
++            if (uploaded.ok || attempt >= UPLOAD_TRIES || uploaded.error.code === "timeout" || uploaded.error.code === "aborted" || signal?.aborted)
++                break;
++            this.#onNote?.({ computer: ref.name, note: `the daemon's upload was cut (${uploaded.error.message}), so it is sent again (try ${attempt + 1} of ${UPLOAD_TRIES})` });
++            await pause(UPLOAD_RETRY_MS * attempt, signal);
++        }
+         if (!uploaded.ok)
+             return this.#fail(uploaded.error.code, `the daemon's upload was refused: ${uploaded.error.message}`);
+         const install = await runToExit(this.host, ref.id, commands.install, { ms: execMs, ...(signal ? { signal } : {}), what: `the daemon's install in ${ref.name}` });
+diff --git a/node_modules/@parcha/agentrun-computer/dist/hosted/ssh-exec.js b/node_modules/@parcha/agentrun-computer/dist/hosted/ssh-exec.js
+index c131941..7faa469 100644
+--- a/node_modules/@parcha/agentrun-computer/dist/hosted/ssh-exec.js
++++ b/node_modules/@parcha/agentrun-computer/dist/hosted/ssh-exec.js
+@@ -350,11 +350,16 @@ export class SshExec {
+         let closed = false;
+         // ssh2 closes every channel when the connection goes (utils.js, ChannelManager.cleanup), so the close is enough.
+         let done = () => { };
++        // Writes not yet taken by the channel: ssh2 holds a write's callback until the machine's window takes its bytes, and
++        // a channel the connection's end closes never calls it, so the close fails them (else a write waits out its bound).
++        const writing = new Set();
+         const exited = new Promise((resolve) => {
+             done = (code) => {
+                 if (closed)
+                     return;
+                 closed = true;
++                for (const fail of [...writing])
++                    fail(new Error("the process has ended: its channel closed before its input was taken"));
+                 this.#letGo(held);
+                 resolve(code);
+             };
+@@ -366,7 +371,19 @@ export class SshExec {
+             write: (bytes) => new Promise((resolve, reject) => {
+                 if (ended || closed)
+                     return reject(new Error(ended ? "stdin was ended" : "the process has ended"));
+-                channel.write(bytes, (error) => (error ? reject(this.#redacted(id, error)) : resolve()));
++                const fail = (error) => {
++                    writing.delete(fail);
++                    reject(error);
++                };
++                writing.add(fail);
++                channel.write(bytes, (error) => {
++                    if (!writing.delete(fail))
++                        return;
++                    if (error)
++                        reject(this.#redacted(id, error));
++                    else
++                        resolve();
++                });
+             }),
+             end: async () => {
+                 if (ended || closed)

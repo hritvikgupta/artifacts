@@ -1,0 +1,177 @@
+---
+name: Microsoft SQL Server
+source: Sim's guide page (github.com/simstudioai/sim, apps/docs/content/docs/integrations/mssql.mdx, commit 50dd74c0, Apache-2.0)
+---
+
+# Microsoft SQL Server
+
+In Artifacts the person connects it in Tool kit (its details are saved encrypted and never shown to you). Run a tool with `integration_run` and its id (the `### <Tool>` headings below, as `mssql_…` ids that `integration_list` names); `integration_tool_schemas` gives its input. Where this page speaks of a block, Sim's workflow editor, the same tools are yours. The connection's own fields (host, port, login, key) are filled for you: leave them out.
+
+Use [Microsoft SQL Server](https://www.microsoft.com/sql-server) to query or modify rows, execute T-SQL, and inspect tables, keys, and indexes.
+
+### Connection setup
+
+In **Integrations**, add a connection with the host, port, database, username, password, and transport-security settings. Sim proves the connection with `SELECT 1` before saving it encrypted, then reads it on the server for each run; the block, the workflow, and agents never see the password. Reconnect the connection from Integrations when its credentials change. The runtime must be able to reach the database host.
+
+- **Encrypt connection** requests TLS; leave it enabled. A server that does not support encryption gets an unencrypted session rather than an error, so confirm the server has encryption on.
+- **Trust server certificate** skips certificate validation. Enable it only for a server with a self-signed certificate you trust.
+- Named instances are not supported; give the instance a static TCP port and connect to that port.
+
+Workflows built before saved connections keep their inline connection fields and run unchanged.
+
+## What it does
+
+Query, insert, update, delete, execute raw T-SQL, and introspect schemas.
+
+## Tools
+
+### Microsoft SQL Server Query
+
+Execute a SELECT query on a Microsoft SQL Server database
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `connectionTimeout` | number | No | Connection and request timeout in milliseconds \(default: 15000\) |
+| `query` | string | Yes | T-SQL SELECT query to execute, optionally led by a WITH clause. Statements that modify data or schema are rejected — use the Execute Raw SQL operation for those. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+| `rows` | array | Array of rows returned from the query |
+| `rowCount` | number | Number of rows returned |
+| `truncated` | boolean | Present and true only when rows were dropped to stay inside the response ceilings. Absent means the recordset is complete |
+| `truncationReason` | string | Which ceiling was hit and how to read the remaining rows |
+
+### Microsoft SQL Server Insert
+
+Insert data into a Microsoft SQL Server table
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `connectionTimeout` | number | No | Connection and request timeout in milliseconds \(default: 15000\) |
+| `table` | string | Yes | Table name to insert data into |
+| `data` | object | Yes | Data object to insert \(key-value pairs\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+| `rows` | array | Rows returned by the statement \(empty for a plain INSERT\) |
+| `rowCount` | number | Number of rows inserted |
+| `truncated` | boolean | Present and true only when rows were dropped to stay inside the response ceilings. Absent means the recordset is complete |
+| `truncationReason` | string | Which ceiling was hit and how to read the remaining rows |
+
+### Microsoft SQL Server Update
+
+Update rows in a Microsoft SQL Server table
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `connectionTimeout` | number | No | Connection and request timeout in milliseconds \(default: 15000\) |
+| `table` | string | Yes | Table name to update |
+| `data` | object | Yes | Data object with the columns to set \(key-value pairs\) |
+| `where` | string | Yes | WHERE condition identifying the rows to update |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+| `rows` | array | Rows returned by the statement \(empty for a plain UPDATE\) |
+| `rowCount` | number | Number of rows updated |
+| `truncated` | boolean | Present and true only when rows were dropped to stay inside the response ceilings. Absent means the recordset is complete |
+| `truncationReason` | string | Which ceiling was hit and how to read the remaining rows |
+
+### Microsoft SQL Server Delete
+
+Delete rows from a Microsoft SQL Server table
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `connectionTimeout` | number | No | Connection and request timeout in milliseconds \(default: 15000\) |
+| `table` | string | Yes | Table name to delete rows from |
+| `where` | string | Yes | WHERE condition identifying the rows to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+| `rows` | array | Rows returned by the statement \(empty for a plain DELETE\) |
+| `rowCount` | number | Number of rows deleted |
+| `truncated` | boolean | Present and true only when rows were dropped to stay inside the response ceilings. Absent means the recordset is complete |
+| `truncationReason` | string | Which ceiling was hit and how to read the remaining rows |
+
+### Microsoft SQL Server Execute
+
+Execute a raw T-SQL statement on a Microsoft SQL Server database
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `connectionTimeout` | number | No | Connection and request timeout in milliseconds \(default: 15000\) |
+| `query` | string | Yes | T-SQL statement to execute |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+| `rows` | array | Rows returned by the statement, when it returns a result set |
+| `rowCount` | number | Number of rows returned or affected |
+| `truncated` | boolean | Present and true only when rows were dropped to stay inside the response ceilings. Absent means the recordset is complete |
+| `truncationReason` | string | Which ceiling was hit and how to read the remaining rows |
+
+### Microsoft SQL Server Introspect
+
+Introspect a Microsoft SQL Server schema to retrieve table structures, columns, keys, and indexes. Results only cover objects the login can see, so a low-privilege account returns a partial schema rather than an error
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `connectionTimeout` | number | No | Connection and request timeout in milliseconds \(default: 15000\) |
+| `schema` | string | No | Schema to introspect \(default: dbo\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+| `tables` | array | Array of table schemas with columns, keys, and indexes |
+|   ↳ `name` | string | Table name |
+|   ↳ `schema` | string | Schema name \(e.g., dbo\) |
+|   ↳ `columns` | array | Table columns in ordinal position order |
+|     ↳ `name` | string | Column name |
+|     ↳ `type` | string | Data type \(e.g., int, nvarchar, datetime2\) |
+|     ↳ `nullable` | boolean | Whether the column allows NULL values |
+|     ↳ `default` | string | Default value expression |
+|     ↳ `isPrimaryKey` | boolean | Whether the column is part of the primary key |
+|     ↳ `isForeignKey` | boolean | Whether the column is a foreign key |
+|     ↳ `references` | object | Foreign key reference information |
+|       ↳ `schema` | string | Referenced schema name |
+|       ↳ `table` | string | Referenced table name |
+|       ↳ `column` | string | Referenced column name |
+|   ↳ `primaryKey` | array | Primary key column names, in key order |
+|   ↳ `foreignKeys` | array | Foreign key constraints declared on this table |
+|     ↳ `column` | string | Local column name |
+|     ↳ `referencesSchema` | string | Referenced schema name |
+|     ↳ `referencesTable` | string | Referenced table name |
+|     ↳ `referencesColumn` | string | Referenced column name |
+|   ↳ `indexes` | array | Non-primary-key rowstore indexes on this table |
+|     ↳ `name` | string | Index name |
+|     ↳ `columns` | array | Key columns included in the index, in key order |
+|     ↳ `unique` | boolean | Whether the index enforces uniqueness |
+| `schemas` | array | List of available schemas in the database |

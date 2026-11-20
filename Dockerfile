@@ -14,10 +14,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 build-e
 
 WORKDIR /app
 
-# The workspaces' package files first, so installing is cached until a dependency changes.
+# The workspaces' package files first, so installing is cached until a dependency changes. patches/ are applied
+# to installed packages after the install (patch-package): the Oracle Database driver's, from Sim, which makes it connect
+# only through the integrations' checking proxy (server/src/integrations/operations/oracledb/connect-proxy.ts); and
+# AgentRun's computer package's, so a workflow VM's connection cut by the vendor is noticed at once and the daemon's
+# upload sent again (tests/workflows/backend/computer-tunnel.test.ts).
 COPY package.json package-lock.json ./
 COPY server/package.json ./server/
 COPY web/package.json ./web/
+COPY patches ./patches
 RUN npm ci
 
 # Chromium and the system libraries it needs, at the version playwright-core expects.

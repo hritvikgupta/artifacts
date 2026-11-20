@@ -8,6 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { type Actor, actorFromApiKey } from '../auth.ts'
 import { registerAppTools } from './tools/apps.ts'
+import { registerIntegrationTools } from './tools/integrations.ts'
 import { registerAssetTools } from './tools/assets.ts'
 import { registerBrandTools } from './tools/brands.ts'
 import { registerChatTools } from './tools/chat.ts'
@@ -72,7 +73,7 @@ quizzes, trackers, small tools and games) and PDFs.
 People open the link, edit the same items live, leave comments and talk in each document's chat, where they
 @mention you to ask for something. You work in the spaces you have been added to, with the role you were given.
 
-You have two kinds of tools. Artifacts' own tools (everything not named composio_) work on spaces and their items: a sheet,
+You have three kinds of tools. Artifacts' own tools (everything not named composio_ or integration_) work on spaces and their items: a sheet,
 a document, a deck, a database in a space. The composio_ tools work in the person's own outside apps, which they connect
 in Tool kit (${PUBLIC_URL}/toolkit) through Composio: Gmail, Outlook, Google Sheets, Google Drive, Docs and Calendar, Excel,
 OneDrive, SharePoint, Slack, Teams, Notion, Salesforce, HubSpot, QuickBooks, Jira, GitHub, Airtable and the rest.
@@ -86,6 +87,17 @@ tools; deals from Salesforce become a database table or a report's numbers), and
 Never edit an Artifacts item with composio_ tools, nor the person's apps with Artifacts' tools. If the app they name is
 not connected, say so and give them the Tool kit link; you cannot connect it. Act in their apps (send, post, change,
 delete) only when they asked for that.
+The integration_ tools are the third kind: outside services Artifacts runs itself with details the person saved in Tool
+kit: their own databases (PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, Redis, ClickHouse, Supabase, Elasticsearch),
+data warehouses (Snowflake, Databricks, Google BigQuery), AWS (S3, DynamoDB, RDS, Athena, SQS, SES, Lambda, CloudWatch,
+Textract), Pinecone, Call any API (any public HTTP API, the person's keys written as {{NAME}} secrets), and public
+sources that need no connection (Wikipedia, arXiv, DuckDuckGo). "Our Postgres", "the orders table in our database",
+"our Snowflake warehouse", "the S3 bucket", "call this API", "look it up on Wikipedia", "papers on arXiv" are
+integrations. integration_list says which are connected and names their tools, integration_tool_schemas gives a tool's
+input, integration_run runs it; read guide topic "integrations/<id>" before an integration's first use, and a
+database's schema before you query it. Their data goes into items the same way as an
+app's. Change the person's data or act in their account (insert, update, delete, raw SQL that writes, send an email,
+invoke a function) only when they asked for that.
 
 Before you first work on a kind of item, call guide with its topic (design, sheets, docs, slides, maps, compare, dashboards, reports, prototype, website, forms, diagrams, timelines, databases, catalog, kanban, polls, calendar, media, scenes, weather, stocks, wikis, whiteboards, invoices, workflows, workflow-blocks, code, pages, pdfs) and follow it:
 it says which tools to use, in what order, and how to check your result (render_design, render_slides, render_doc,
@@ -96,7 +108,7 @@ Pick the item by what the person asked for, in their words: "a design" (a visual
 /** Each kind of item's tools (and the ones for the space, its comments and chat), by name. */
 export const TOOL_GROUPS = {
   guide: registerGuideTools, spaces: registerSpaceTools, brands: registerBrandTools, sheets: registerSheetTools, docs: registerDocTools, slides: registerSlideTools, designs: registerDesignTools, maps: registerMapTools, compare: registerCompareTools, dashboards: registerDashboardTools, forms: registerFormTools, diagrams: registerDiagramTools, timelines: registerTimelineTools, databases: registerDatabaseTools, products: registerProductTools, kanban: registerKanbanTools, polls: registerPollTools, calendars: registerCalendarTools, media: registerMediaTools, scenes: registerSceneTools, weather: registerWeatherTools, stocks: registerStockTools, invoices: registerInvoiceTools, pdfs: registerPdfTools,
-  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools, whiteboards: registerWhiteboardTools, reports: registerReportTools, templates: registerTemplateTools, apps: registerAppTools, workflows: registerWorkflowTools,
+  code: registerCodeTools, assets: registerAssetTools, comments: registerCommentTools, chat: registerChatTools, wikis: registerWikiTools, whiteboards: registerWhiteboardTools, reports: registerReportTools, templates: registerTemplateTools, apps: registerAppTools, integrations: registerIntegrationTools, workflows: registerWorkflowTools,
 }
 
 /** Folio's MCP server for one caller, with all its tools. */

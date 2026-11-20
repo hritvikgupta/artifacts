@@ -28,8 +28,8 @@ hand still runs it at once and does not move the next scheduled run. `edit_workf
 schedule pauses itself.
 
 **App** (`app`). An app of the person's Tool kit, through Composio: `app` (e.g. `gmail`,
-`google-sheets`, `slack`, `hubspot`). It joins the workflow by ordinary edges, one into each Agent that uses
-the app (one App block can serve several Agents, with the same picks):
+`google-sheets`, `slack`, `hubspot`), or an integration (see below). It joins the workflow by ordinary edges,
+one into each Agent that uses the app (one App block can serve several Agents, with the same picks):
 - Connected to an Agent, it gives that Agent all the app's tools.
 - `picks`: the app's own things the person wants used (a spreadsheet and its sheet, a channel, a base…),
   picked by name on the block: `{ "spreadsheet_id": { "title": "Spreadsheet", "items": [{ "id": "1AbC…",
@@ -45,6 +45,15 @@ the app (one App block can serve several Agents, with the same picks):
 - The person the workflow runs as must have the app connected in Tool kit. The event is switched on in
   Composio when the workflow is saved, and again when they connect the app; `read_workflow`'s
   `triggers` says whether it is on, or why not.
+- An **integration** in `app`: a service Artifacts runs itself with the details the person saved in Tool
+  kit: a database (`postgresql`, `mysql`, `mssql`, `oracledb`, `mongodb`, `redis`, `clickhouse`,
+  `supabase`, `elasticsearch`), a data warehouse (`snowflake`, `databricks`, `google_bigquery`), AWS
+  (`s3`, `dynamodb`, `rds`, `athena`, `sqs`, `ses`, `lambda`, `cloudwatch`, `textract`), `pinecone`,
+  `http` (Call any API), or a public source needing no connection (`wikipedia`, `arxiv`, `duckduckgo`).
+  Connected to an Agent, it gives that Agent the integration_ tools over it (`integration_list`,
+  `integration_tool_schemas`, `integration_run`) and its guide topic. It has no `event` and no `picks`:
+  name the table, bucket or query in the Agent's task. `app_events` says whether it is connected and
+  lists its tools.
 
 **Webhook Trigger** (`generic_webhook`). Starts a run each time its URL is called (POST; other methods
 with `acceptOtherMethods`). The URL is made when the workflow is saved: `read_workflow`'s `triggers`
@@ -74,8 +83,9 @@ Artifacts' own built-in skills (internal: not picked, not shown to people). You 
   refused. Without artifacts it reads and answers.
 - Apps: connect App blocks to it, one edge each. It gets their tools as `composio_list_apps`,
   `composio_search_tools`, `composio_get_tool_schemas` and `composio_execute_tool`, over those apps
-  only, and is told to work only with each block's `picks` when it has some. Without an App block it
-  has no apps.
+  only, and is told to work only with each block's `picks` when it has some. An App block with an
+  integration gives it `integration_list`, `integration_tool_schemas` and `integration_run` over those
+  integrations only. Without an App block it has no apps and no integrations.
 - Always on: web search, `guide`, the read tools of the space's items, and the built-in skills, which
   it loads when it needs them.
 - The run's VM (when this server has a VM service: `read_workflow`'s `vm.service`): `read`, `write`,

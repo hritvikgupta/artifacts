@@ -30,7 +30,8 @@ export const CONNECT: Record<string, string> = {
   hubspot: 'hubspot',
   quickbooks: 'quickbooks',
   tableau: 'tableau',
-  snowflake: 'snowflake_basic',
+  // Snowflake is an integration (shared/integrations.ts: Sim's 32 tools, signed in with an access token), not Composio's
+  // snowflake_basic (6 tools): one Snowflake in Tool kit and in the App block.
   jira: 'jira',
   confluence: 'confluence',
   github: 'github',

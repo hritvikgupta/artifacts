@@ -9,8 +9,10 @@ description: How to find facts for a task (in the space, in the connected apps, 
 1. **The input and the space.** What reached the step, then the space's own items: `get_space` lists them, and
    each kind has its read tool (`list_records`, `sheet_read_range`, `read_report`, `read_doc`, `read_wiki`…). The
    team's own data beats anything on the web.
-2. **The connected apps.** Emails, CRM records, files and calendars through `composio_search_tools` and
-   `composio_execute_tool` (skill "connected-apps").
+2. **The connected apps and integrations.** Emails, CRM records, files and calendars through
+   `composio_search_tools` and `composio_execute_tool`; the person's databases, warehouses, S3 and other
+   integrations through `integration_run`; papers and encyclopedia entries through the arXiv and Wikipedia
+   integrations when an App block gives them (skill "connected-apps").
 3. **The web.** `web_search` for public facts: companies, products, prices, people's public roles, news,
    standards, regulations.
 

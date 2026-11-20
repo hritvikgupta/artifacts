@@ -16,7 +16,10 @@
  * runtime/BlockRun.ts): the items it made stay its own to change, and its answer lists them.
  */
 import { type ArtifactEntry, ARTIFACT_KINDS } from '../../../../../shared/workflow-blocks/index.ts'
+import { INTEGRATION_BY_ID } from '../../../../../shared/integrations.ts'
 import { CONNECT } from '../../../../../shared/toolkits.ts'
+import { runTool, toolSchema } from '../../../integrations/run.ts'
+import { integrationsForAgent } from '../../../mcp/tools/integrations.ts'
 import { type Actor } from '../../../auth.ts'
 import { itemUrl } from '../../../items.ts'
 import { PUBLIC_URL } from '../../../mcp/util.ts'
@@ -176,11 +179,14 @@ export class Toolkit {
     const apps = this.o.apps
     const owner = appsOwner(this.o.actor)
     if (!owner) throw new Error('This workflow cannot use connected apps: it runs as someone with no Tool kit.')
-    for (const a of apps) if (!CONNECT[a.app]) throw new Error(`App block "${a.name}" names no Tool kit app; pick its app.`)
-    const toolkits = [...new Set(apps.map((a) => CONNECT[a.app]))]
+    for (const a of apps) if (!CONNECT[a.app] && !INTEGRATION_BY_ID[a.app]) throw new Error(`App block "${a.name}" names no Tool kit app; pick its app.`)
+    const integrations = [...new Set(apps.filter((a) => INTEGRATION_BY_ID[a.app]).map((a) => a.app))]
+    if (integrations.length) this.addIntegrations(owner, integrations, apps.filter((a) => INTEGRATION_BY_ID[a.app]))
+    if (!apps.some((a) => CONNECT[a.app])) return
+    const toolkits = [...new Set(apps.filter((a) => CONNECT[a.app]).map((a) => CONNECT[a.app]))]
     const connectAt = `${PUBLIC_URL}/toolkit`
     const live = new Map((await appsForAgent(owner, toolkits).catch(() => [])).map((x) => [x.toolkit, x.connected]))
-    for (const a of apps) {
+    for (const a of apps.filter((x) => CONNECT[x.app])) {
       // What the person picked on the App block: the only things of that app this step works with.
       const picked = Object.values(a.picks ?? {}).filter((p) => p.items.length)
       const work = picked.length ? ` Work only with these: ${picked.map((p) => `${p.title} ${p.items.map((x) => (x.label && x.label !== x.id ? `"${x.label}" (id ${x.id})` : `"${x.id}"`)).join(', ')}`).join('; ')}.` : ''
@@ -196,6 +202,27 @@ export class Toolkit {
     // Listing, searching and reading schemas only read; executing an app's tool acts in the app.
     for (const t of this.server.list)
       if (run[t.name]) this.add({ name: t.name, description: `${t.description ?? t.name}${only}`, inputSchema: t.inputSchema, fixed: {}, run: run[t.name], ...(t.name === 'composio_execute_tool' ? {} : { replay: 'safe' as const }) })
+  }
+
+  /**
+   * The integrations of the App blocks connected to it (shared/integrations.ts): the three integration_ tools, over those
+   * integrations only, with the saved connections of the person the workflow runs as.
+   */
+  private addIntegrations(owner: string, integrations: string[], blocks: ConnectedApp[]): void {
+    const listed = new Map(integrationsForAgent(owner, integrations).map((i) => [i.integration, i.connected]))
+    for (const a of blocks) {
+      const c = listed.get(a.app)
+      this.appLines.push(`${a.name} (integration ${a.app}): ${c === true ? 'connected' : c === false ? 'NOT connected: the person must connect it in Tool kit' : c}. Its guide: topic "integrations/${a.app}".`)
+    }
+    const run: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+      integration_list: async () => ({ integrations: integrationsForAgent(owner, integrations) }),
+      integration_tool_schemas: async (args) => ({ tools: ((args.tools as string[]) ?? []).map((id) => ({ tool: id, ...toolSchema(id) })) }),
+      integration_run: (args) => runTool(owner, String(args.tool ?? ''), isRecord(args.arguments) ? args.arguments : {}, { only: integrations, spaceId: this.o.spaceId }),
+    }
+    const only = ` Your integrations are only the ones connected to this step: ${integrations.join(', ')}.`
+    for (const t of this.server.list)
+      // A file a tool returns is kept in the workflow's own space.
+      if (run[t.name]) this.add({ name: t.name, description: `${t.description ?? t.name}${only}`, inputSchema: t.inputSchema, fixed: t.name === 'integration_run' ? { space_id: this.o.spaceId } : {}, run: run[t.name], ...(t.name === 'integration_run' ? {} : { replay: 'safe' as const }) })
   }
 
   /** A tool as the model sees it: its schema without the fixed arguments, run with them over the model's. */

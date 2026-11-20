@@ -31,6 +31,8 @@ import {
   type WorkflowState,
 } from '../../../../shared/workflow-blocks/index.ts'
 import { CONNECT } from '../../../../shared/toolkits.ts'
+import { INTEGRATION_BY_ID, INTEGRATIONS } from '../../../../shared/integrations.ts'
+import { integrationAsApp } from './integrations.ts'
 import { dataFile, listData, MAX_DATA_FILE, storeData, usesOf } from '../../assets/data.ts'
 import { downloadPublic } from '../../assets/download.ts'
 import { Journal, RunComputer } from '../../workflows/agent/index.ts'
@@ -61,7 +63,7 @@ const operation = z.object({
         'For add: {"type": "agent", "name": "Write report", "inputs": {"task": "…", "artifacts": [{"action": "create", "kind": "report"}]}, "connections": {"source": "next-block-id"}}.\n' +
         'For edit: {"inputs": {"temperature": 0.5}} NOT {"subBlocks": {"temperature": {"value": 0.5}}}; also "name", "enabled", "errorEnabled", "connections" (replaces all of this block\'s outgoing connections), "removeEdges": [{"targetBlockId": "x", "sourceHandle": "source"}].\n' +
         'For delete: omit params (its edges go with it).\n' +
-        'An App block\'s event is one of app_events\' slugs, its settings in "eventConfig"; its fields are filled in for you.\n' +
+        'An App block\'s "app" is a Tool kit app (gmail, google-sheets, slack, hubspot…) or an integration (postgresql, mysql, mongodb, snowflake, s3, dynamodb, http, wikipedia…: integration_list lists them all). An app\'s event is one of app_events\' slugs, its settings in "eventConfig"; its fields are filled in for you. An integration has no event: its App block only gives the Agents it is connected to its tools.\n' +
         'inputs are the block\'s fields by id (workflow_blocks lists them). connections map a handle to a target block id, {"block": id}, or a list of those: "source" (or "success") when the block worked; "error" when it failed (needs "errorEnabled": true); a Condition\'s "if", "else-if-0", "else-if-1"…, "else"; a Router\'s "route-0", "route-1"… (in the order of its routes).',
     ),
 })
@@ -240,9 +242,11 @@ async function withEventFields(d: WorkflowState | null, operations: EditOperatio
       if ('app' in next && next.app !== was.app && !('event' in next)) next.event = ''
       if ('app' in next && next.app !== was.app && !('picks' in next)) next.picks = {}
       const event = String(next.event ?? was.event ?? '')
+      if (app && !CONNECT[app] && !INTEGRATION_BY_ID[app]) throw new Error(`App block "${op.block_id}": "${app}" is not a Tool kit app or integration. The apps: ${Object.keys(CONNECT).join(', ')}. The integrations: ${INTEGRATIONS.map((i) => i.id).join(', ')}.`)
+      if (event && INTEGRATION_BY_ID[app]) throw new Error(`App block "${op.block_id}": ${INTEGRATION_BY_ID[app].name} is an integration and has no events. Leave "event" empty: the block gives the Agents it is connected to its tools, and another trigger (Start, its schedule, a webhook) starts the run.`)
       if (!event) return { ...op, params: { ...p, inputs: { ...next, event: '', eventConfig: {}, eventOutputs: [] } } }
       const toolkit = CONNECT[app]
-      if (!toolkit) throw new Error(`App block "${op.block_id}": "${app}" is not a Tool kit app. The apps: ${Object.keys(CONNECT).join(', ')}.`)
+      if (!toolkit) throw new Error(`App block "${op.block_id}": pick its app before its event.`)
       const events = await appTriggerTypes(toolkit)
       const e = events.find((x) => x.slug === event)
       if (!e) throw new Error(`${app} has no event "${event}". Its events (app_events gives their settings and fields): ${events.map((x) => x.slug).join(', ') || 'none'}.`)
@@ -326,14 +330,19 @@ export function registerWorkflowTools({ server, actor }: ToolContext) {
     'app_events',
     {
       description:
-        "A Tool kit app as an App block uses it: its picks (the app's own things a person picks on the block, such as a spreadsheet and its sheet or a channel: the connected Agents work only with them, event or no event, and the event uses them), and the events that can start a workflow: each one's slug, what it is, its settings for the block's eventConfig (the required ones marked; a setting a pick covers goes in picks) and the fields each event gives. Also whether the person has the app connected in Tool kit: an event of an app that is not connected is not switched on.",
-      inputSchema: { app: z.string().describe('The Tool kit app, as an App block names it (e.g. gmail, google-sheets, slack, hubspot).') },
+        "A Tool kit app as an App block uses it: its picks (the app's own things a person picks on the block, such as a spreadsheet and its sheet or a channel: the connected Agents work only with them, event or no event, and the event uses them), and the events that can start a workflow: each one's slug, what it is, its settings for the block's eventConfig (the required ones marked; a setting a pick covers goes in picks) and the fields each event gives. Also whether the person has the app connected in Tool kit: an event of an app that is not connected is not switched on. " +
+        'For an integration (postgresql, s3, snowflake, http…): whether it is connected, its guide topic and its tools; it has no picks and no events.',
+      inputSchema: { app: z.string().describe('The Tool kit app or integration, as an App block names it (e.g. gmail, google-sheets, slack, hubspot; postgresql, s3, snowflake, http).') },
       annotations: { readOnlyHint: true },
     },
     async ({ app }: { app: string }) =>
       run(async () => {
+        if (INTEGRATION_BY_ID[app]) {
+          const i = integrationAsApp(appsOwner(actor), app)
+          return { ...i, picks: {}, events: [], note: `${i.note ? `${i.note} ` : ''}${i.integration} is an integration: it has no events and no picks. Connected to an Agent by an edge, it gives that Agent the integration_ tools over it (integration_list, integration_tool_schemas, integration_run), and the Agent reads guide topic "${i.guide}".` }
+        }
         const toolkit = CONNECT[app]
-        if (!toolkit) throw new Error(`"${app}" is not a Tool kit app. The apps: ${Object.keys(CONNECT).join(', ')}.`)
+        if (!toolkit) throw new Error(`"${app}" is not a Tool kit app or integration. The apps: ${Object.keys(CONNECT).join(', ')}. The integrations: ${INTEGRATIONS.map((i) => i.id).join(', ')}.`)
         const owner = appsOwner(actor)
         const [events, connected] = await Promise.all([appTriggerTypes(toolkit), owner ? appConnected(owner, toolkit).catch(() => null) : Promise.resolve(null)])
         return {

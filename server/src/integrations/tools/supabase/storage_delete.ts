@@ -1,0 +1,94 @@
+// From Sim (github.com/simstudioai/sim, apps/sim/tools/supabase/storage_delete.ts, commit 50dd74c0, Apache-2.0); imports point at Artifacts' integrations.
+import { SUPABASE_CREDENTIAL_OAUTH } from '../../kit/saved-credentials.ts'
+import {
+  STORAGE_DELETED_FILE_OUTPUT_PROPERTIES,
+  type SupabaseStorageDeleteParams,
+  type SupabaseStorageDeleteResponse,
+} from './types.ts'
+import { encodeStorageSegment, supabaseBaseUrl } from './utils.ts'
+import type { ToolConfig } from '../../kit/types.ts'
+
+export const storageDeleteTool: ToolConfig<
+  SupabaseStorageDeleteParams,
+  SupabaseStorageDeleteResponse
+> = {
+  id: 'supabase_storage_delete',
+  name: 'Supabase Storage Delete',
+  description: 'Delete files from a Supabase storage bucket',
+  version: '1.0.0',
+  oauth: SUPABASE_CREDENTIAL_OAUTH,
+
+  params: {
+    projectId: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'Your Supabase project ID (e.g., jdrkgepadsdopsntdlom)',
+    },
+    bucket: {
+      type: 'string',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'The name of the storage bucket',
+    },
+    paths: {
+      type: 'array',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'Array of file paths to delete (e.g., ["folder/file1.jpg", "folder/file2.jpg"])',
+    },
+    apiKey: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'Your Supabase service role secret key',
+    },
+  },
+
+  request: {
+    url: (params) => {
+      return `${supabaseBaseUrl(params.projectId)}/storage/v1/object/${encodeStorageSegment(params.bucket)}`
+    },
+    method: 'DELETE',
+    headers: (params) => ({
+      apikey: params.apiKey,
+      Authorization: `Bearer ${params.apiKey}`,
+      'Content-Type': 'application/json',
+    }),
+    body: (params) => {
+      return {
+        prefixes: params.paths,
+      }
+    },
+  },
+
+  transformResponse: async (response: Response) => {
+    let data
+    try {
+      data = await response.json()
+    } catch (parseError) {
+      throw new Error(`Failed to parse Supabase storage delete response: ${parseError}`)
+    }
+
+    return {
+      success: true,
+      output: {
+        message: 'Successfully deleted files from storage',
+        results: data,
+      },
+      error: undefined,
+    }
+  },
+
+  outputs: {
+    message: { type: 'string', description: 'Operation status message' },
+    results: {
+      type: 'array',
+      description: 'Array of deleted file objects',
+      items: {
+        type: 'object',
+        properties: STORAGE_DELETED_FILE_OUTPUT_PROPERTIES,
+      },
+    },
+  },
+}

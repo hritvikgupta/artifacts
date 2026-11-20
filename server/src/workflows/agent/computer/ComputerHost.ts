@@ -21,6 +21,9 @@ const DOCKER_ROOT = '/workspace'
 export const SERVER_LABEL = 'artifacts.server'
 export const RUN_LABEL = 'artifacts.run'
 export const WORKFLOW_LABEL = 'artifacts.workflow'
+/** How many times a connection to a computer's daemon is tried, and the failures (AgentRun's codes) on the way to it that are tried again. */
+const CONNECT_TRIES = 3
+const CONNECT_RETRIED: ReadonlySet<string> = new Set(['timeout', 'unreachable', 'vendor'])
 
 export class ComputerHost {
   private static current: Promise<ComputerHost | undefined> | undefined
@@ -57,7 +60,9 @@ export class ComputerHost {
       }
     }
     const { providerFor } = await import('@parcha/agentrun-computer')
-    return new ComputerHost(settings, await providerFor(settings.provider, settings.o.options))
+    // What the provider notes as it works (a cut daemon upload sent again, a machine a listing left out): in the server's log.
+    const onNote = (n: { computer: string; note: string }) => console.warn(`[workflows] computer ${n.computer}: ${n.note}`)
+    return new ComputerHost(settings, await providerFor(settings.provider, { ...settings.o.options, onNote }))
   }
 
   private image: Promise<string> | undefined
@@ -117,11 +122,19 @@ export class ComputerHost {
     return found.ok ? { id: found.value.id, name: found.value.name } : undefined
   }
 
-  /** A connection to the computer's daemon. */
+  /**
+   * A connection to the computer's daemon, tried again when the way to it failed (a connection that timed out, was cut or
+   * did not open: seen live on Agent37, one connect in about forty silent for its whole 30 s), never when the computer
+   * itself refuses (gone, not running, another daemon).
+   */
   async connect(ref: ComputerRef): Promise<ComputerConnection> {
-    const connected = await this.provider.connect(ref)
-    if (!connected.ok) throw new Error(`The workflow computer ${ref.name} could not be reached: ${connected.error.message}`)
-    return connected.value
+    for (let attempt = 1; ; attempt++) {
+      const connected = await this.provider.connect(ref)
+      if (connected.ok) return connected.value
+      if (attempt >= CONNECT_TRIES || !CONNECT_RETRIED.has(connected.error.code)) throw new Error(`The workflow computer ${ref.name} could not be reached: ${connected.error.message}`)
+      console.warn(`[workflows] computer ${ref.name}: could not be reached (${connected.error.message}); trying again (try ${attempt + 1} of ${CONNECT_TRIES})`)
+      await new Promise((ok) => setTimeout(ok, 1_000 * attempt))
+    }
   }
 
   /** Every computer this server made that the provider still has, with the run each one was made for. */

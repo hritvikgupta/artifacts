@@ -1,0 +1,110 @@
+// From Sim (github.com/simstudioai/sim, apps/sim/tools/elasticsearch/delete_index.ts, commit 50dd74c0, Apache-2.0); imports point at Artifacts' integrations.
+import type {
+  ElasticsearchDeleteIndexParams,
+  ElasticsearchIndexResponse,
+} from './types.ts'
+import { buildAuthHeaders, buildBaseUrl } from './utils.ts'
+import type { ToolConfig } from '../../kit/types.ts'
+
+export const deleteIndexTool: ToolConfig<
+  ElasticsearchDeleteIndexParams,
+  ElasticsearchIndexResponse
+> = {
+  id: 'elasticsearch_delete_index',
+  name: 'Elasticsearch Delete Index',
+  description: 'Delete an index and all its documents. This operation is irreversible.',
+  version: '1.0.0',
+
+  params: {
+    deploymentType: {
+      type: 'string',
+      required: true,
+      description: 'Deployment type: self_hosted or cloud',
+    },
+    host: {
+      type: 'string',
+      required: false,
+      visibility: 'user-only',
+      description: 'Elasticsearch host URL (for self-hosted)',
+    },
+    cloudId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-only',
+      description: 'Elastic Cloud ID (for cloud deployments)',
+    },
+    authMethod: {
+      type: 'string',
+      required: true,
+      description: 'Authentication method: api_key or basic_auth',
+    },
+    apiKey: {
+      type: 'string',
+      required: false,
+      visibility: 'user-only',
+      description: 'Elasticsearch API key',
+    },
+    username: {
+      type: 'string',
+      required: false,
+      visibility: 'user-only',
+      description: 'Username for basic auth',
+    },
+    password: {
+      type: 'string',
+      required: false,
+      visibility: 'user-only',
+      description: 'Password for basic auth',
+    },
+    index: {
+      type: 'string',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'Index name to delete (e.g., "products", "logs-2024")',
+    },
+  },
+
+  request: {
+    url: (params) => {
+      const baseUrl = buildBaseUrl(params)
+      return `${baseUrl}/${encodeURIComponent(params.index)}`
+    },
+    method: 'DELETE',
+    headers: (params) => buildAuthHeaders(params),
+    redirectPolicy: () => ({ mode: 'legacy', sendCredentialsOnCrossOriginRedirect: false }),
+  },
+
+  transformResponse: async (response: Response) => {
+    if (!response.ok) {
+      const errorText = await response.text()
+      let errorMessage = `Elasticsearch error: ${response.status}`
+      try {
+        const errorJson = JSON.parse(errorText)
+        errorMessage = errorJson.error?.reason || errorJson.error?.type || errorMessage
+      } catch {
+        errorMessage = errorText || errorMessage
+      }
+      return {
+        success: false,
+        output: { acknowledged: false },
+        error: errorMessage,
+      }
+    }
+
+    const data = await response.json()
+
+    return {
+      success: true,
+      output: {
+        acknowledged: data.acknowledged,
+      },
+    }
+  },
+
+  outputs: {
+    acknowledged: {
+      type: 'boolean',
+      description: 'Whether the deletion was acknowledged',
+    },
+  },
+}

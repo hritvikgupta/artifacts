@@ -1,0 +1,124 @@
+// From Sim (github.com/simstudioai/sim, apps/sim/tools/supabase/storage_create_signed_url.ts, commit 50dd74c0, Apache-2.0); imports point at Artifacts' integrations.
+import { SUPABASE_CREDENTIAL_OAUTH } from '../../kit/saved-credentials.ts'
+import type {
+  SupabaseStorageCreateSignedUrlParams,
+  SupabaseStorageCreateSignedUrlResponse,
+} from './types.ts'
+import { encodeStoragePath, encodeStorageSegment, supabaseBaseUrl } from './utils.ts'
+import type { ToolConfig } from '../../kit/types.ts'
+
+export const storageCreateSignedUrlTool: ToolConfig<
+  SupabaseStorageCreateSignedUrlParams,
+  SupabaseStorageCreateSignedUrlResponse
+> = {
+  id: 'supabase_storage_create_signed_url',
+  name: 'Supabase Storage Create Signed URL',
+  description: 'Create a temporary signed URL for a file in a Supabase storage bucket',
+  version: '1.0.0',
+  oauth: SUPABASE_CREDENTIAL_OAUTH,
+
+  params: {
+    projectId: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'Your Supabase project ID (e.g., jdrkgepadsdopsntdlom)',
+    },
+    bucket: {
+      type: 'string',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'The name of the storage bucket',
+    },
+    path: {
+      type: 'string',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'The path to the file (e.g., "folder/file.jpg")',
+    },
+    expiresIn: {
+      type: 'number',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'Number of seconds until the URL expires (e.g., 3600 for 1 hour)',
+    },
+    download: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'If true, forces download instead of inline display (default: false)',
+    },
+    apiKey: {
+      type: 'string',
+      required: true,
+      visibility: 'user-only',
+      description: 'Your Supabase service role secret key',
+    },
+  },
+
+  request: {
+    url: (params) => {
+      const bucket = encodeStorageSegment(params.bucket)
+      const path = encodeStoragePath(params.path)
+      return `${supabaseBaseUrl(params.projectId)}/storage/v1/object/sign/${bucket}/${path}`
+    },
+    method: 'POST',
+    headers: (params) => ({
+      apikey: params.apiKey,
+      Authorization: `Bearer ${params.apiKey}`,
+      'Content-Type': 'application/json',
+    }),
+    body: (params) => ({
+      expiresIn: Number(params.expiresIn),
+    }),
+  },
+
+  transformResponse: async (response: Response, params?: SupabaseStorageCreateSignedUrlParams) => {
+    let data
+    try {
+      data = await response.json()
+    } catch (parseError) {
+      throw new Error(`Failed to parse Supabase storage create signed URL response: ${parseError}`)
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        `Failed to create signed URL: ${data.message || data.error || response.statusText}`
+      )
+    }
+
+    const relativePath = data.signedURL || data.signedUrl
+    if (!relativePath) {
+      throw new Error('Supabase did not return a signed URL path in its response')
+    }
+    if (!params?.projectId) {
+      throw new Error('projectId is required to construct the signed URL')
+    }
+    let fullUrl = `${supabaseBaseUrl(params.projectId)}/storage/v1${relativePath}`
+
+    // The Storage API ignores a `download` field in the sign request body —
+    // forcing download is a client-side query param on the resulting URL.
+    // An empty value preserves the original filename; a non-empty value
+    // would override it, so a boolean "true" must never be sent literally.
+    if (params.download) {
+      fullUrl += fullUrl.includes('?') ? '&download=' : '?download='
+    }
+
+    return {
+      success: true,
+      output: {
+        message: 'Successfully created signed URL',
+        signedUrl: fullUrl,
+      },
+      error: undefined,
+    }
+  },
+
+  outputs: {
+    message: { type: 'string', description: 'Operation status message' },
+    signedUrl: {
+      type: 'string',
+      description: 'The temporary signed URL to access the file',
+    },
+  },
+}
