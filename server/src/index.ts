@@ -22,6 +22,7 @@ import { sheets } from './sheets/engine.ts'
 import { decks } from './slides/engine.ts'
 import { words } from './words/engine.ts'
 import { startGrids } from './weather/grids.ts'
+import { templateOf } from './templates.ts'
 import { type PublicHead, publicSlug, withPublicHead } from '../../shared/public-head.ts'
 
 // The built-in agent's API keys (OPENROUTER_API_KEY, PARALLEL_API_KEY), kept out of the code and of git.
@@ -47,7 +48,7 @@ app.get('/health', (c) => c.json({ ok: true }))
 // every other page, with a published page's link preview in its head as the Vite dev server adds it.
 const WEB_DIST = path.resolve(import.meta.dirname, '../../web/dist')
 /** The web app's own pages (web/src/App.tsx), besides published pages, the blog and the docs. */
-const APP_PAGE = /^\/(login|signup|pricing|examples|roles|home|settings|toolkit)?\/?$|^\/(s|render)\/[^/]+(\/[^/]+)?\/?$/
+const APP_PAGE = /^\/(login|signup|pricing|examples|roles|home|settings|toolkit|templates)?\/?$|^\/(s|render)\/[^/]+(\/[^/]+)?\/?$/
 if (fs.existsSync(WEB_DIST)) {
   const indexHtml = fs.readFileSync(path.join(WEB_DIST, 'index.html'), 'utf8')
   const built = (file: string) => (fs.existsSync(path.join(WEB_DIST, file)) ? fs.readFileSync(path.join(WEB_DIST, file), 'utf8') : null)
@@ -115,6 +116,9 @@ if (fs.existsSync(WEB_DIST)) {
       // A published page that isn't there (never was, or unpublished) answers 404; the app still loads and says so.
       return head ? c.html(withPublicHead(indexHtml, head)) : c.html(indexHtml, 404)
     }
+    // A template's page answers 200 when the template is there, 404 when it isn't.
+    const template = /^\/templates\/([^/]+)\/?$/.exec(c.req.path)
+    if (template) return c.html(indexHtml, templateOf(decodeURIComponent(template[1])) ? 200 : 404)
     // Any address that is not one of the app's pages answers 404 too (the app then goes to the home
     // page), so search engines and agents don't take a missing page for a real one.
     return c.html(indexHtml, APP_PAGE.test(c.req.path) ? 200 : 404)
