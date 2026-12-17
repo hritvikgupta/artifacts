@@ -51,10 +51,14 @@ const sitePages = fs.readdirSync(PAGES).filter((f) => f.endsWith('.md')).map((f)
 })
 
 // The landing page's questions and answers, as the build rendered them into its structured data.
-const landing = fs.readFileSync(path.join(DIST, 'landing.html'), 'utf8')
-const faq = [...landing.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
-  .flatMap((m) => JSON.parse(m[1])['@graph'] ?? [])
-  .find((node) => node['@type'] === 'FAQPage')?.mainEntity.map((q) => ({ q: q.name, a: q.acceptedAnswer.text }))
+// When browser prerendering is skipped (Vercel's build image lacks Chromium's NSS libraries), read
+// the same FAQ from its source module instead.
+const landingPath = path.join(DIST, 'landing.html')
+const faq = fs.existsSync(landingPath)
+  ? [...fs.readFileSync(landingPath, 'utf8').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+      .flatMap((m) => JSON.parse(m[1])['@graph'] ?? [])
+      .find((node) => node['@type'] === 'FAQPage')?.mainEntity.map((q) => ({ q: q.name, a: q.acceptedAnswer.text }))
+  : (await import('../src/pages/landing-faq.ts')).LANDING_QUESTIONS.map(([q, a]) => ({ q, a }))
 if (!faq?.length) throw new Error('landing.html has no FAQ to copy')
 
 const SUMMARY = `${ENTITY_LINE} Claude Code, Codex and any other agent that speaks MCP publish real spreadsheets, documents, slides, dashboards, reports, code and ${kinds.length - 6} more kinds of artifacts to one link, and the team edits, comments and chats in them live with the agent. It is a separate product from Claude's artifacts feature, and not made by Anthropic.`
