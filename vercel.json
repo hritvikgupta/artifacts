@@ -6,10 +6,25 @@
   "outputDirectory": "web/dist",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/docs", "destination": "/docs/index.html" },
-    { "source": "/docs/(.*)", "destination": "/docs/$1" },
-    { "source": "/blog", "destination": "/blog/index.html" },
-    { "source": "/blog/(.*)", "destination": "/blog/$1" },
-    { "source": "/((?!assets/|landing/|apps/|docs/|blog/|favicon\\.svg|icons\\.svg|robots\\.txt|sitemap\\.xml|llms\\.txt).*)", "destination": "/index.html" }
+    {
+      "source": "/docs",
+      "destination": "/docs/index.html"
+    },
+    {
+      "source": "/docs/(.*)",
+      "destination": "/docs/$1"
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog/index.html"
+    },
+    {
+      "source": "/blog/(.*)",
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/((?!assets/|landing/|apps/|docs/|blog/|favicon\\.svg|icons\\.svg|robots\\.txt|sitemap\\.xml|llms\\.txt).*)",
+      "destination": "/index.html"
+    }
   ]
 }

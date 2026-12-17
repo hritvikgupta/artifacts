@@ -18,6 +18,13 @@ import { areaOf, industryOf, INDUSTRIES } from '../src/lib/roles/industries.ts'
 import { ROLE_SEO } from '../src/lib/roles/seo.ts'
 import { APP_ALTERNATE_NAMES, ENTITY_LINE, HOME_TITLE, ORGANIZATION } from '../src/lib/site.ts'
 
+// Vercel's build image does not ship Chromium's NSS system libraries. The static site works without
+// the prerendered landing HTML, so skip this optional step there and keep it in local/self-host builds.
+if (process.env.VERCEL) {
+  console.log('prerender: skipped on Vercel (Chromium system libraries unavailable)')
+  process.exit(0)
+}
+
 const SITE = 'https://tryartifacts.com'
 const DIST = path.resolve(import.meta.dirname, '../dist')
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.wasm': 'application/wasm' }

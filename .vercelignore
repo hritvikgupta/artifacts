@@ -1,0 +1,48 @@
+# Only the static web build inputs are deployed. Keep local dependencies, builds, and the backend out.
+.git/
+.vercel/
+node_modules/
+web/node_modules/
+server/node_modules/
+web/dist/
+.DS_Store
+.DS_Store/**
+.agents/
+.claude/
+skills-lock.json
+PLAN-*.md
+
+# Native engines, test fixtures, and agent workspaces are not used by the web build.
+/word/
+/grid/
+/deck/
+/crafts/
+/artifact-agent/
+/design-agent/
+/tests/
+/helper/
+
+# Exclude local backend data and large binary template/font assets. The static build only runs the
+# server's MCP enumeration script, which reads source/template text plus the node wasm engines.
+/server/data/
+/server/vendor/fonts/
+/server/src/code/**/*.png
+/server/src/code/**/*.jpg
+/server/src/code/**/*.jpeg
+/server/src/code/**/*.webp
+/server/src/code/**/*.gif
+/server/src/code/**/*.ico
+/server/src/code/**/*.ttf
+/server/src/code/**/*.otf
+/server/src/code/**/*.mp3
+/server/src/code/**/*.mp4
+/server/src/code/**/*.glb
+/server/src/code/**/*.gltf
+
+# Local env/data files must never be uploaded.
+**/.env
+**/.env.*
+**/*.db
+**/*.sqlite
+**/*.pem
+**/*.key
