@@ -28,3 +28,4 @@ server/data/
 *.sqlite
 *.key
 *.pem
+.vercel
