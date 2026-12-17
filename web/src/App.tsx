@@ -3,6 +3,10 @@ import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from
 import { useAnalyticsPerson } from '@/lib/analytics'
 import { useMe } from '@/lib/auth'
 import { LandingPage } from '@/pages/LandingPage'
+import { display, GITHUB_QUICKSTART_URL, GITHUB_URL, GitHubIcon, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { buttonVariants } from '@/components/ui/button'
+import { STATIC_SITE } from '@/lib/static-site'
+import { cn } from '@/lib/utils'
 
 // The landing page comes in the first download; the app's pages (and their editors) load when opened.
 const PricingPage = lazy(() => import('@/pages/PricingPage').then((m) => ({ default: m.PricingPage })))
@@ -48,13 +52,38 @@ function SpaceRoute() {
   )
 }
 
+function StaticSiteNotice() {
+  return (
+    <div className="min-h-svh bg-background text-foreground">
+      <SiteHeader />
+      <main className="mx-auto flex max-w-2xl flex-col items-center px-4 py-24 text-center sm:py-32">
+        <h1 className={cn('text-3xl font-medium tracking-tight text-balance sm:text-4xl', display)}>
+          This is the static Artifacts site
+        </h1>
+        <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
+          Sign-in, the live workspace and its API run when you self-host Artifacts. The full open-source app is free under the MIT license.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a href={GITHUB_QUICKSTART_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'lg', className: 'rounded-full px-5' }))}>
+            Quick Start on GitHub
+          </a>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: 'rounded-full px-5' }))}>
+            <GitHubIcon className="size-4" />Star on GitHub
+          </a>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}
+
 export function App() {
   useAnalyticsPerson(useMe().data)
   return (
     <Suspense fallback={<div className="h-svh" />}>
       <Routes>
-        <Route path="/login" element={<AuthPage mode="login" />} />
-        <Route path="/signup" element={<AuthPage mode="signup" />} />
+        <Route path="/login" element={STATIC_SITE ? <StaticSiteNotice /> : <AuthPage mode="login" />} />
+        <Route path="/signup" element={STATIC_SITE ? <StaticSiteNotice /> : <AuthPage mode="signup" />} />
         <Route path="/" element={<LandingPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/examples" element={<ExamplesPage />} />
@@ -63,13 +92,13 @@ export function App() {
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/roles/:slug" element={<RolePage />} />
         <Route path="/industries/:slug" element={<IndustryPage />} />
-        <Route path="/home" element={<RequireUser><SpacesPage /></RequireUser>} />
-        <Route path="/settings" element={<RequireUser><SettingsPage /></RequireUser>} />
-        <Route path="/toolkit" element={<RequireUser><ToolkitPage /></RequireUser>} />
-        <Route path="/data" element={<RequireUser><DataPage /></RequireUser>} />
-        <Route path="/s/:spaceId/:itemId?" element={<SpaceRoute />} />
-        <Route path="/p/:slug" element={<PublishedPage />} />
-        <Route path="/render/:spaceId/:itemId" element={<RequireUser><RenderPage /></RequireUser>} />
+        <Route path="/home" element={STATIC_SITE ? <StaticSiteNotice /> : <RequireUser><SpacesPage /></RequireUser>} />
+        <Route path="/settings" element={STATIC_SITE ? <StaticSiteNotice /> : <RequireUser><SettingsPage /></RequireUser>} />
+        <Route path="/toolkit" element={STATIC_SITE ? <StaticSiteNotice /> : <RequireUser><ToolkitPage /></RequireUser>} />
+        <Route path="/data" element={STATIC_SITE ? <StaticSiteNotice /> : <RequireUser><DataPage /></RequireUser>} />
+        <Route path="/s/:spaceId/:itemId?" element={STATIC_SITE ? <StaticSiteNotice /> : <SpaceRoute />} />
+        <Route path="/p/:slug" element={STATIC_SITE ? <StaticSiteNotice /> : <PublishedPage />} />
+        <Route path="/render/:spaceId/:itemId" element={STATIC_SITE ? <StaticSiteNotice /> : <RequireUser><RenderPage /></RequireUser>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

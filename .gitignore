@@ -20,3 +20,11 @@ target/
 
 # The workflow tests' scratch account (tests/workflows/lib/env.ts), local only.
 tests/workflows/.account.json
+.env*
+server/data/
+.agents/
+.claude/
+*.db
+*.sqlite
+*.key
+*.pem

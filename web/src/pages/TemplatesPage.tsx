@@ -9,11 +9,13 @@ import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { TOOLKIT_NAMES } from '@shared/toolkits'
 import { INTEGRATION_BY_ID } from '@shared/integrations'
-import { display, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { display, GITHUB_QUICKSTART_URL, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { WorkflowPreview } from '@/components/space/WorkflowView'
 import { Button } from '@/components/ui/button'
 import { api, type WorkflowView as WorkflowData } from '@/lib/api'
 import { useMe } from '@/lib/auth'
+import { STATIC_SITE } from '@/lib/static-site'
+import { staticTemplateCards, staticTemplatePreview } from '@/lib/static-templates'
 import { CATEGORIES, ROLES } from '@/lib/roles'
 import { APPS } from '@/lib/roles/apps'
 import { cn } from '@/lib/utils'
@@ -35,7 +37,10 @@ const Logos = ({ apps, size = 'size-7' }: { apps: string[]; size?: string }) => 
 
 export function TemplatesPage() {
   const [area, setArea] = useState('all')
-  const list = useQuery({ queryKey: ['templates'], queryFn: () => api.get<{ templates: Card[] }>('/templates') })
+  const list = useQuery({
+    queryKey: ['templates'],
+    queryFn: async () => STATIC_SITE ? { templates: staticTemplateCards() } : api.get<{ templates: Card[] }>('/templates'),
+  })
   const all = list.data?.templates ?? []
   const areas = CATEGORIES.filter((c) => all.some((t) => t.area === c.id))
   const shown = all.filter((t) => area === 'all' || t.area === area)
@@ -110,11 +115,25 @@ export function TemplatePage() {
   const navigate = useNavigate()
   const me = useMe()
   const [cloning, setCloning] = useState(false)
-  const t = useQuery({ queryKey: ['template', slug], queryFn: () => api.get<Detail>(`/templates/${slug}`) })
+  const t = useQuery({
+    queryKey: ['template', slug],
+    queryFn: async () => {
+      if (STATIC_SITE) {
+        const preview = staticTemplatePreview(slug)
+        if (!preview) throw new Error('No such template.')
+        return preview as unknown as Detail
+      }
+      return api.get<Detail>(`/templates/${slug}`)
+    },
+  })
   const roles = useMemo(() => ROLES.filter((r) => t.data?.roles.includes(r.slug)), [t.data])
   const steps = useMemo(() => Object.values(t.data?.blocks ?? {}).filter((b) => b.type !== 'note'), [t.data])
 
   const clone = async () => {
+    if (STATIC_SITE) {
+      window.open(GITHUB_QUICKSTART_URL, '_blank', 'noopener')
+      return
+    }
     if (!me.data) {
       // Signing in or up comes back here, and the clone goes on.
       navigate(`/signup?next=${encodeURIComponent(`/templates/${slug}?clone=1`)}`)
@@ -157,7 +176,7 @@ export function TemplatePage() {
                 <p className="mt-3 text-[15px] leading-relaxed text-pretty text-muted-foreground">{d.description}</p>
                 <div className="mt-4"><Logos apps={d.apps} size="size-8" /></div>
               </div>
-              <Button size="lg" disabled={cloning} onClick={() => void clone()}>{cloning ? 'Cloning…' : 'Use this template'}</Button>
+              <Button size="lg" disabled={cloning} onClick={() => void clone()}>{STATIC_SITE ? 'Self-host to use this template' : cloning ? 'Cloning…' : 'Use this template'}</Button>
             </section>
             {/* The workflow itself, first and in full: what the person gets when they clone it. */}
             <section className="mt-8">

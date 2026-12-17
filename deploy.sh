@@ -12,7 +12,7 @@
 # keeps serving while the new image builds, so the site is down only for the swap.
 set -euo pipefail
 
-HOST=root@159.65.173.134
+HOST="${DEPLOY_HOST:?Set DEPLOY_HOST=root@<your-server-ip>}"
 SSH=(ssh -o BatchMode=yes -o ServerAliveInterval=30)
 cd "$(dirname "$0")"
 

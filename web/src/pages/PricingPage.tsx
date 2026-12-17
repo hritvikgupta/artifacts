@@ -5,11 +5,12 @@ import '@fontsource-variable/rethink-sans/wght.css'
 import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
 import { DotField } from '@/components/landing/DotField'
-import { Band, copySetup, display, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { Band, copySetup, display, GITHUB_URL, pill, Serif, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { ItemIcon, TYPE_LABEL } from '@/components/space/ItemIcon'
 import { buttonVariants } from '@/components/ui/button'
 import type { ItemType } from '@/lib/api'
 import { useMe } from '@/lib/auth'
+import { STATIC_SITE } from '@/lib/static-site'
 import { cn } from '@/lib/utils'
 import { PLANS as plans } from './pricing-data'
 
@@ -63,9 +64,15 @@ export function PricingPage() {
               <p className="mt-3 text-[15px] font-medium">{plan.members}</p>
               <p className="text-[15px] font-medium">{plan.artifacts}</p>
               {plan.live ? (
-                <Link to={start} className={cn(buttonVariants({ className: cn(pill, 'mt-8 w-full sm:w-auto sm:self-start') }))}>
-                  {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-                </Link>
+                STATIC_SITE ? (
+                  <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ className: cn(pill, 'mt-8 w-full sm:w-auto sm:self-start') }))}>
+                    Star on GitHub <ArrowRight />
+                  </a>
+                ) : (
+                  <Link to={start} className={cn(buttonVariants({ className: cn(pill, 'mt-8 w-full sm:w-auto sm:self-start') }))}>
+                    {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+                  </Link>
+                )
               ) : (
                 <span
                   aria-disabled="true"
@@ -107,9 +114,15 @@ export function PricingPage() {
         <Band className="px-4 py-14 text-center sm:px-6 sm:py-20">
           <p className={cn(display, 'text-[1.5rem] leading-snug tracking-[-0.025em]')}>Start free today, and connect your agents.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-            <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
-              {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-            </Link>
+            {STATIC_SITE ? (
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'lg', className: pill }))}>
+                Star on GitHub <ArrowRight />
+              </a>
+            ) : (
+              <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
+                {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+              </Link>
+            )}
             <button
               type="button"
               onClick={copySetup}

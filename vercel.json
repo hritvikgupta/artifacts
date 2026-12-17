@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "VITE_STATIC_SITE=1 npm run build -w web",
+  "outputDirectory": "web/dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/docs", "destination": "/docs/index.html" },
+    { "source": "/docs/(.*)", "destination": "/docs/$1" },
+    { "source": "/blog", "destination": "/blog/index.html" },
+    { "source": "/blog/(.*)", "destination": "/blog/$1" },
+    { "source": "/((?!assets/|landing/|apps/|docs/|blog/|favicon\\.svg|icons\\.svg|robots\\.txt|sitemap\\.xml|llms\\.txt).*)", "destination": "/index.html" }
+  ]
+}

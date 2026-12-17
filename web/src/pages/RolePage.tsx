@@ -14,7 +14,7 @@ import '@fontsource-variable/rethink-sans/wght.css'
 import '@fontsource/dm-mono/400.css'
 import { RoleSample } from '@/components/landing/RoleSample'
 import { RoleChip } from '@/components/landing/RolesPicker'
-import { Band, copySetup, display, pill, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { Band, copySetup, display, GITHUB_URL, pill, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { ItemIcon, TYPE_LABEL } from '@/components/space/ItemIcon'
 import { buttonVariants } from '@/components/ui/button'
@@ -26,6 +26,7 @@ import { industryOf } from '@/lib/roles/industries'
 import { ROLE_SEO } from '@/lib/roles/seo'
 import ONET from '@/lib/roles/onet.json'
 import { WORK } from '@/lib/roles/work'
+import { STATIC_SITE } from '@/lib/static-site'
 import { cn } from '@/lib/utils'
 
 type OnetRole = { occupation: string; description: string; taskCount: number; shown: number[]; tasks: Record<string, string>; apps: string[] }
@@ -107,9 +108,15 @@ export function RolePage() {
             </h1>
             <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-pretty text-zinc-600">{work.lede}</p>
             <div className="mt-8 flex flex-wrap items-center gap-2.5">
-              <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
-                {me.data ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-              </Link>
+              {STATIC_SITE ? (
+                <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'lg', className: pill }))}>
+                  Star on GitHub <ArrowRight />
+                </a>
+              ) : (
+                <Link to={start} className={cn(buttonVariants({ size: 'lg', className: pill }))}>
+                  {me.data ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+                </Link>
+              )}
               <button type="button" onClick={copySetup} className={cn(buttonVariants({ size: 'lg', variant: 'outline', className: pill }))}>
                 Setup for agents <Copy />
               </button>

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, ApiError, type Me } from './api'
+import { STATIC_SITE } from './static-site'
 
 export function useMe() {
   return useQuery({
@@ -12,6 +13,8 @@ export function useMe() {
         throw err
       }
     },
+    enabled: !STATIC_SITE,
+    initialData: STATIC_SITE ? null : undefined,
     staleTime: Infinity,
   })
 }

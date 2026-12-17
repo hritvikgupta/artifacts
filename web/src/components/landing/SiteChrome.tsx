@@ -8,12 +8,25 @@ import { DotWordmark } from '@/components/landing/DotWordmark'
 import { buttonVariants } from '@/components/ui/button'
 import { useMe } from '@/lib/auth'
 import { ENTITY_LINE } from '@/lib/site'
+import { STATIC_SITE } from '@/lib/static-site'
 import { cn } from '@/lib/utils'
 
 /** Rethink Sans, the typeface of the hero and the navbar (as Context.dev sets its own). */
 export const display = "font-['Rethink_Sans_Variable',ui-sans-serif,system-ui,sans-serif]"
 /** The navbar's and hero's buttons: pills. */
 export const pill = 'h-10 rounded-full px-5 text-[15px] font-medium'
+
+export const GITHUB_URL = 'https://github.com/hritvikgupta/artifacts'
+export const GITHUB_QUICKSTART_URL = `${GITHUB_URL}#quick-start`
+
+/** The official GitHub mark, crisp at 18px. */
+export function GitHubIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+    </svg>
+  )
+}
 
 /** A full-width band with the page's column lines. */
 export function Band({ id, className, hidden, children }: { id?: string; className?: string; hidden?: boolean; children: ReactNode }) {
@@ -59,7 +72,14 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="col-start-3 flex items-center gap-2 justify-self-end">
-          {signedIn ? (
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="Artifacts on GitHub"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950">
+            <GitHubIcon className="size-[18px]" />
+            {STATIC_SITE && <span className="hidden sm:inline">GitHub</span>}
+          </a>
+          {STATIC_SITE ? (
+            <a href={GITHUB_QUICKSTART_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ className: cn(pill, 'h-9 px-4 text-sm') }))}>Self-host</a>
+          ) : signedIn ? (
             <Link to="/home" className={cn(buttonVariants({ className: cn(pill, 'h-9 px-4 text-sm') }))}>Open Artifacts</Link>
           ) : (
             <>
@@ -89,8 +109,15 @@ export function SiteFooter() {
             {/* Pages of their own on the server, outside the app. */}
             <a href="/docs" className="hover:text-foreground">Docs</a>
             <a href="/blog" className="hover:text-foreground">Blog</a>
-            <Link to="/login" className="hover:text-foreground">Log in</Link>
-            <Link to="/signup" className="hover:text-foreground">Get started</Link>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-foreground">GitHub</a>
+            {STATIC_SITE ? (
+              <a href={GITHUB_QUICKSTART_URL} target="_blank" rel="noreferrer" className="hover:text-foreground">Self-host</a>
+            ) : (
+              <>
+                <Link to="/login" className="hover:text-foreground">Log in</Link>
+                <Link to="/signup" className="hover:text-foreground">Get started</Link>
+              </>
+            )}
             <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-foreground">
               Back to top
             </button>
@@ -115,6 +142,11 @@ export function SiteFooter() {
 
 /** "Setup for agents": copies a prompt any agent can follow to connect itself. */
 export async function copySetup() {
+  if (STATIC_SITE) {
+    await navigator.clipboard.writeText(`Self-host Artifacts (open source, MIT):\n\n  git clone https://github.com/hritvikgupta/artifacts\n  cd artifacts\n  npm install\n  npx playwright-core install chromium\n  npm run dev\n\nThen connect your agent over MCP at http://localhost:5710/mcp. Quick start: ${GITHUB_QUICKSTART_URL}`)
+    toast.success('Self-host setup copied', { description: 'Paste it into your terminal, or follow the Quick Start on GitHub.' })
+    return
+  }
   await navigator.clipboard.writeText(agentSetupPrompt(location.origin))
   toast.success('Setup prompt copied', { description: 'Paste it into Claude Code, Codex or any MCP agent. It connects itself and asks you for its key.' })
 }

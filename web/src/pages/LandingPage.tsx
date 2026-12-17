@@ -10,7 +10,7 @@ import { type Region, screenshotParts, useSwarmReveal } from '@/components/landi
 import { BrandShowcase } from '@/components/landing/BrandShowcase'
 import { HandNote } from '@/components/landing/HandNote'
 import { RolesPicker } from '@/components/landing/RolesPicker'
-import { copySetup, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
+import { copySetup, GITHUB_URL, SiteFooter, SiteHeader } from '@/components/landing/SiteChrome'
 import { AskArt, BuildArt, ShareStepArt, TalkArt } from '@/components/landing/FlowArt'
 import { body, btnDark, btnLight, card, frame, h2, h3, h3Small, label, lede, mono, shotFrame, tabOff, tabOn } from '@/components/landing/theme'
 import { CommentArt, ConnectArt, CreateArt, FilesArt, MembersArt, MentionArt, PresenceArt, ShareArt, TeamArt } from '@/components/landing/FeatureArt'
@@ -24,6 +24,7 @@ import { hideUntilBuilt } from '@/lib/agentSwarm'
 import { useMe } from '@/lib/auth'
 import { ROLES } from '@/lib/roles'
 import { ENTITY_LINE, HOME_TITLE } from '@/lib/site'
+import { STATIC_SITE } from '@/lib/static-site'
 import { cn } from '@/lib/utils'
 
 /** A section of the page: white, in the page's column, with room above and below (no rules between sections). */
@@ -531,9 +532,13 @@ export function LandingPage() {
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-5 pl-0.5">
-                <Link to={start} className={btnDark}>
-                  {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-                </Link>
+                {STATIC_SITE ? (
+                  <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnDark}>Star on GitHub <ArrowRight /></a>
+                ) : (
+                  <Link to={start} className={btnDark}>
+                    {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+                  </Link>
+                )}
                 <button type="button" onClick={copySetup} className={btnLight}>
                   Setup for agents <Copy />
                 </button>
@@ -626,11 +631,13 @@ export function LandingPage() {
         <Section id="flow">
           <SectionHead
             title="One prompt. A dashboard your whole team works in."
-            action={
+            action={STATIC_SITE ? (
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnDark}>Self-host on GitHub <ArrowRight /></a>
+            ) : (
               <Link to={start} className={btnDark}>
                 {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
               </Link>
-            }
+            )}
           />
           <FlowPanels />
         </Section>
@@ -639,11 +646,13 @@ export function LandingPage() {
           <SectionHead
             title="Six use cases, one office for your agents’ work."
             text="Each is a real space in Artifacts: an agent made every item in it, and the team comments, approves and asks for the next pass."
-            action={
+            action={STATIC_SITE ? (
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnLight}>Star on GitHub <ArrowRight /></a>
+            ) : (
               <Link to={start} className={btnLight}>
                 Start your own space <ArrowRight />
               </Link>
-            }
+            )}
           />
           {/* A row of tabs, then the open use case: what was asked, the agent, what it made (pick one to see it) and the picture. */}
           <div role="tablist" aria-label="Use cases" className={cn(mono, 'mt-10 flex max-w-full gap-1 overflow-x-auto rounded-full border-2 border-black bg-white p-1 [scrollbar-width:none] sm:mt-12 sm:w-fit')}>
@@ -796,9 +805,13 @@ export function LandingPage() {
             <p className={cn(lede, 'mt-5 md:mt-6')}>One link for the work, the team and the agents doing it.</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-5 pl-0.5">
-            <Link to={start} className={btnDark}>
-              {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
-            </Link>
+            {STATIC_SITE ? (
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnDark}>Self-host on GitHub <ArrowRight /></a>
+            ) : (
+              <Link to={start} className={btnDark}>
+                {signedIn ? 'Open Artifacts' : 'Get started'} <ArrowRight />
+              </Link>
+            )}
             <button type="button" onClick={copySetup} className={btnLight}>
               Setup for agents <Copy />
             </button>

@@ -36,6 +36,9 @@ import { withGoogleTag } from './google-tag.mjs'
 import { lastEdited } from './lastmod.mjs'
 
 const SITE = 'https://tryartifacts.com'
+const GITHUB_URL = 'https://github.com/hritvikgupta/artifacts'
+const GITHUB_QUICKSTART_URL = `${GITHUB_URL}#quick-start`
+const STATIC_SITE = process.env.VITE_STATIC_SITE === '1'
 const WEB = path.resolve(import.meta.dirname, '..')
 const SOURCE = path.join(WEB, 'content/blog')
 const COVERS = path.join(SOURCE, 'covers')
@@ -221,7 +224,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <body>
 <header class="top"><div class="bar">
 <a class="brand" href="/" aria-label="Artifacts home">${MARK}Artifacts</a>
-<nav aria-label="Main"><a href="/pricing">Pricing</a><a href="/docs">Docs</a><a href="/blog">Blog</a><a class="quiet" href="/login">Log in</a><a class="button" href="/signup">Get started</a></nav>
+<nav aria-label="Main"><a href="/pricing">Pricing</a><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a>${STATIC_SITE ? `<a class="button" href="${GITHUB_QUICKSTART_URL}" target="_blank" rel="noreferrer">Self-host</a>` : `<a class="quiet" href="/login">Log in</a><a class="button" href="/signup">Get started</a>`}</nav>
 </div></header>
 <main>
 ${main}
@@ -229,7 +232,7 @@ ${main}
 <footer><div class="bar">
 <span>© 2026 Artifacts</span>
 <span class="line">${escape(ENTITY_LINE)}</span>
-<nav aria-label="Footer"><a href="mailto:hritvik@tryartifacts.com">hritvik@tryartifacts.com</a><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="/signup">Get started</a></nav>
+<nav aria-label="Footer"><a href="mailto:hritvik@tryartifacts.com">hritvik@tryartifacts.com</a><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a>${STATIC_SITE ? `<a href="${GITHUB_QUICKSTART_URL}" target="_blank" rel="noreferrer">Self-host</a>` : `<a href="/signup">Get started</a>`}</nav>
 </div></footer>
 </body>
 </html>
@@ -239,7 +242,7 @@ ${main}
 const CTA = `<aside class="cta">
 <p class="cta-title">Give your agents an <em>office.</em></p>
 <p>${escape(ENTITY_LINE.replace(/\.$/, ''))}, is a shared workspace where AI agents such as Claude Code and Codex make spreadsheets, documents and slides your team edits with them.</p>
-<p><a class="button" href="/signup">Try Artifacts</a></p>
+<p><a class="button" href="${STATIC_SITE ? GITHUB_QUICKSTART_URL : '/signup'}"${STATIC_SITE ? ' target="_blank" rel="noreferrer"' : ''}>${STATIC_SITE ? 'Self-host Artifacts' : 'Try Artifacts'}</a></p>
 </aside>`
 
 const card = (a) => `<li><a href="/blog/${a.slug}"><img src="${coverUrl(a.slug)}" alt="" width="1200" height="630" loading="lazy" decoding="async"><span class="card-kicker">${escape(a.category)}</span><span class="card-title">${escape(a.title)}</span><span class="card-text">${escape(a.description)}</span><time datetime="${a.updated}">${dateText(a.updated)}</time></a></li>`

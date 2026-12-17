@@ -44,6 +44,9 @@ import { fillFacts, serverTools, siteFacts } from './facts.mjs'
 import { withGoogleTag } from './google-tag.mjs'
 
 const SITE = 'https://tryartifacts.com'
+const GITHUB_URL = 'https://github.com/hritvikgupta/artifacts'
+const GITHUB_QUICKSTART_URL = `${GITHUB_URL}#quick-start`
+const STATIC_SITE = process.env.VITE_STATIC_SITE === '1'
 const WEB = path.resolve(import.meta.dirname, '..')
 const ROOT = path.resolve(WEB, '..')
 const SOURCE = path.join(WEB, 'content/docs')
@@ -696,8 +699,9 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <nav class="tabs" aria-label="Docs sections">${tabLinks}</nav>
 <div class="nav-right">
 <button type="button" class="icon-btn search-btn" data-search aria-label="Search the docs (⌘K)">${icon('search')}</button>
-<a class="pill outline" href="/login">Log in</a>
-<a class="pill primary" href="/signup">Get started</a>
+<a class="pill outline" href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a>
+${STATIC_SITE ? `<a class="pill primary" href="${GITHUB_QUICKSTART_URL}" target="_blank" rel="noreferrer">Self-host</a>` : `<a class="pill outline" href="/login">Log in</a>
+<a class="pill primary" href="/signup">Get started</a>`}
 <button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Switch between light and dark">${icon('sun', 'i sun')}${icon('moon', 'i moon')}</button>
 </div>
 </header>
@@ -724,7 +728,7 @@ ${tocHtml(page.headings)}
 <div class="foot-brand"><a class="logo" href="/">${MARK}<span>Artifacts</span></a><p>${escape(ENTITY_LINE)}</p></div>
 <div class="foot-cols">
 <div><p>Product</p><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/examples">Examples</a></div>
-<div><p>Resources</p><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="/llms.txt">llms.txt</a></div>
+<div><p>Resources</p><a href="/docs">Docs</a><a href="/blog">Blog</a><a href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a><a href="/llms.txt">llms.txt</a></div>
 <div><p>Contact</p><a href="mailto:hritvik@tryartifacts.com">hritvik@tryartifacts.com</a></div>
 </div>
 </div>
